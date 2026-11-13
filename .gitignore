@@ -51,3 +51,6 @@ models/*
 dataset.csv
 dataset.csv
 sentinel-2 mappings/outputs/sulya/models/_plantation_state.joblib
+
+# Documentation (kept locally only)
+/docs/
