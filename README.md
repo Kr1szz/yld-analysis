@@ -1,81 +1,104 @@
-# Rainfall analysis and machine learning pipeline
+# Rainfall and Yellow Leaf Disease analysis
 
-This project builds a reproducible monthly rainfall data set and exploratory rainfall regression baselines for the supplied Sringeri and Sulya Excel reports. It addresses rainfall only. It does not process satellite imagery, classify invasive species, or make ecological intervention recommendations.
+Python research pipelines for rainfall forecasting, arecanut plantation mapping, and Yellow Leaf Disease (YLD) risk in Karnataka. The combined pipeline connects rainfall predictions to the satellite YLD classifiers. Its current training data supports **Sringeri**. The separate rainfall and plantation pipelines also cover Sulya.
 
-## Inputs and limitations
+## Run the combined model
 
-The only inputs are the two files in `data/`. Each has one worksheet, `RainfallConsolidatedReport`, with a report title, district/taluk/source metadata, and a `Year` column followed by Jan–Dec columns. The sheets name WRD-SMS as the source. There are entries for 2021–2026. Although the Excel headings do not state units, the official [Karnataka WRIS Rainfall Analytics](https://kwris.aciwrm.org/RainfallAnalytics.aspx) page offers `WRD-SMS` as its source and labels rainfall measures in `mm`; the workbook values are therefore treated as millimetres without conversion. The page marks the data provisional and subject to revision. Zero values are retained as recorded observations. Blank cells remain missing; no missing target values are imputed.
-
-The supplied report has missing months, including a long gap for April–December 2023 in both locations, and an incomplete 2026 year. A monthly workbook value is interpreted as that month's total, but its completeness/reporting cutoff is undocumented. These issues constrain model evidence and can make a holdout too small or unrepresentative. Suspicious high positive values are retained and listed as requiring subject-matter review rather than automatically deleted; negative values are rejected.
-
-## Setup and run
-
-Use Python 3.10 or newer. The executed run used Python 3.14.7; compatible package minimums are listed in `requirements.txt`.
+Use Python 3.10 or newer from this repository root:
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python scripts/train_rainfall.py
+python -m pip install -r requirements-combined.txt
+python run_combined.py train --jobs 2 --repeats 1
 ```
 
-The same complete run is available as `python scripts/analyze_rainfall.py`; it additionally regenerates the EDA, temporal analysis, integration CSV, and comprehensive analysis report.
+The command uses the supplied rainfall workbooks, cached satellite point CSV and Sringeri boundary. It does not download imagery or require Google Earth Engine access. All outputs go to `outputs/combined/sringeri/`. Existing output directories must be empty so a later run cannot silently replace an evaluated experiment. Use `--output outputs/combined/experiment-2` for a new run.
 
-The pipeline writes cleaned data, feature exports, a JSON data-quality report, model metrics, chronological holdout predictions, fold-level CV results, plots, saved models, `outputs/training_report.md`, and `outputs/rainfall_analysis_report.md`. Original Excel files are never modified.
+The default compares Random Forest, calibrated SVM and AdaBoost. `--models RandomForest` runs a smaller comparison. `--repeats 3` repeats the spatial validation with three geographic cluster seeds. `--jobs 1` disables process parallelism. Training time depends on these options.
 
-## Cleaning and feature definitions
+## How the models are connected
 
-The loader detects the `Year` header and month columns from the worksheet instead of assuming fixed data row numbers. It converts each populated year/month cell to a first-of-month timestamp. Identical duplicate location-month rows are collapsed; conflicting duplicate values stop the run for review. Each location is reindexed to its full monthly calendar. Empty cells are not treated as zeros. The unit source and provisional-data caveat are recorded in the quality report.
+1. **Rainfall stage:** reuse the original rainfall loader, calendar features, imputation and Random Forest estimator. Fit a separate model before each January–April month in 2023 and 2024, using only observations dated before that target month. The configuration is fixed for this experiment. The later, 2026 holdout-trained models are not reused.
+2. **Monthly join:** pair each forecast with satellite observations from the same month, only at points inside the Sringeri boundary. Rainfall remains taluk-level context. Missing rainfall observations remain missing and forecasts never replace them.
+3. **Combined features:** for each point and year, calculate how NDRE, NDMI and NDVI vary with the predicted rainfall across January–April. These six extra features allow different vegetation histories to respond differently to a shared rainfall series.
+4. **YLD stage:** train the existing classifier families with satellite features and the six forecast interaction features. The final target remains Healthy versus At-risk, where At-risk combines Stressed and Suspected YLD.
+5. **Paired evaluation:** train a satellite baseline on the same locations and geographic folds. Both variants get the same monthly satellite means and observation counts. Only the combined variant gets the rainfall interactions.
 
-The feature export includes month/year, sine and cosine month encodings, rainfall lags at 1, 2, 3, 6, and 12 months, and 3- and 6-month prior rainfall means. Rolling summaries are shifted one month first and require a complete window. Features are computed independently per location over the actual monthly calendar. Missing prior rainfall remains missing and is handled inside the model pipeline using median imputation fit on each training fold; targets are never imputed.
+Each interaction is the population covariance of the monthly vegetation index and predicted rainfall divided by 100 mm:
 
-## Models and validation
+```text
+rain_cov = mean((vegetation - mean(vegetation))
+                * (predicted_rainfall_mm - mean(predicted_rainfall_mm)) / 100)
+```
 
-Each location is modelled separately. Candidates are a seeded Random Forest and RBF Support Vector Regressor. The small documented parameter grids are selected using expanding-window `TimeSeriesSplit`, with imputers and SVR scaling fitted inside each fold. The latest 12 calendar months form the final holdout; only observed targets in those months are scored. The holdout is not used to select parameters. This is a rolling one-month-ahead evaluation: a prediction later within the holdout can use actual rainfall from an earlier holdout month once observed. It is not a fixed-origin 12-month forecast. Seasonal-naive (12-month lag) and persistence (1-month lag) predictions are included wherever the needed prior observation exists. A run with inadequate history leaves metrics empty rather than reporting training scores as test performance.
+A summary needs at least three valid observations in a four-month season. Otherwise it remains missing for imputation inside each training fold. This feature describes co-variation; it is not an estimated causal effect of rainfall on disease. A forecast copied unchanged onto every point would provide no spatial discrimination, which is why the integration uses monthly vegetation histories.
 
-Metrics include MAE and RMSE in mm; R² is NaN when fewer than two nonconstant test observations make it undefined. Holdout and cross-validation rows are distinguished. Cross-validation folds split ordered observed target rows; because missing months are omitted from model fitting, folds contain 12 observations but can span different calendar durations. The report records each validation range. A very short or gappy series cannot support claims of reliable generalization; even a favorable holdout is exploratory.
+## Outputs and interpretation
 
-## Files
+| File | Purpose |
+| --- | --- |
+| `report.md` | Baseline versus combined results, forecast audit and limitations |
+| `classification_comparison.csv` | Held-out spatial metrics for each model and variant |
+| `classification_folds.csv` | Fold sizes, scores and selected parameters |
+| `oof_predictions.csv` | Predictions made while each location was held out |
+| `rainfall_forecasts.csv` | Predictions, training cutoffs, history counts, stale-observation ages and hashes |
+| `monthly_fusion_audit.csv` | Monthly satellite/forecast joins used to build features |
+| `baseline_features.csv`, `combined_features.csv` | Exact classifier inputs |
+| `selected_features.csv` | Whether each final classifier retained rainfall features |
+| `combined_model.joblib` | Both stages, feature order, boundary and metadata |
+| `metadata.json` | Data fingerprints, versions, seeds, dates and label provenance |
+| `final_fit_predictions.csv` | Predictions from models fitted on all labelled training locations; not independent evaluation |
 
-- `outputs/cleaned_rainfall.csv`: one chronological row per calendar month and location, with observed rainfall and quality/unit markers.
-- `outputs/rainfall_features.csv`: modelling features.
-- `outputs/rainfall_monthly_features.csv`: join-friendly location/year/month/date export with observed value, valid prior features, and quality flags. Predictions are never written into the observed-rainfall field.
-- `outputs/data_quality_report.json`: coverage, counts, gaps, duplicate handling, and assumptions.
-- `outputs/model_metrics.csv`, `outputs/holdout_predictions.csv`, `outputs/cross_validation_results.csv`: evaluation artifacts.
-- `outputs/eda/`: workbook/unit source audit, coverage, complete versus partial annual totals, month profiles, and matched-period tables.
-- `outputs/analysis/`: exact-calendar autocorrelation, lag relationships, prior three/six-month accumulations, seasonal totals, and the future-integration-ready `rainfall_monthly_integration.csv`. Observations and predictions are kept separate; this export contains observed values and features only.
-- `outputs/plots/`: historical series, missingness/coverage, monthly distributions, holdout comparisons, residuals, temporal diagnostics, feature importance, and model comparison (available figures depend on whether models can be fit).
-- `outputs/rainfall_analysis_report.md`: integrated data audit, EDA, temporal, fold-level, holdout, baseline, limitations, and plot results.
-- `models/`: joblib holdout-trained model bundles with feature ordering, date span, hyperparameters, validation method, data fingerprint, and dependency versions.
+Use the held-out metrics to assess whether fusion helps. The pipeline reports losses as well as gains and does not assume the combined model is superior. Model selection and feature selection occur inside nested spatial validation. The final fitted models may discard rainfall features if they are redundant.
 
-Use `src.inference.predict(model_path, feature_rows)` to reload a bundle and obtain predictions in mm. Models are fitted only on the pre-holdout data; the holdout is reserved for the recorded evaluation. A separate all-data deployment fit has not been created.
-
-## Tests and reproducibility
-
-Run `pytest -q`. Tests cover workbook parsing, gaps, duplicate behavior, unit-preserving zero behavior, location separation, feature alignment/leakage, metric behavior, and prediction shape. Random Forest uses seed 42. Compatible dependency minimums are specified in `requirements.txt`; exact versions used for training are saved with each model. The training data SHA-256 fingerprint is saved with each model.
-
-## Mathematical implementation and usage guide
-
-See [`docs/rainfall_mathematical_implementation.tex`](docs/rainfall_mathematical_implementation.tex) for the mathematical definitions of the features, imputation and scaling, Random Forest, RBF-SVR, baselines, chronological validation, and evaluation metrics. It also documents the actual run results and shows training and inference commands. Compile it from the project root with:
+## Prediction with the saved combined model
 
 ```bash
-pdflatex -interaction=nonstopmode -halt-on-error docs/rainfall_mathematical_implementation.tex
-pdflatex -interaction=nonstopmode -halt-on-error docs/rainfall_mathematical_implementation.tex
+python run_combined.py predict \
+  --bundle outputs/combined/sringeri/combined_model.joblib \
+  --points "sentinel-2 mappings/data/raw/sringeri_points.csv" \
+  --output outputs/combined/sringeri/predictions-reloaded.csv
 ```
 
-The second pass fills the table of contents. To use a trained bundle from Python, import `predict` from `src.inference` and pass a model path plus a DataFrame containing the recorded feature columns. It returns rainfall predictions in mm.
+This executes the saved rainfall models, rebuilds the combined features, and returns each classifier's At-risk probability and category. The example uses training locations to check the saved pipeline. For spatial inference, supply new locations inside Sringeri with the same monthly input schema and the **same 2023–2024 history window**. Prediction input does not require 2025 outcome observations or labels. The bundle stores the boundary and excludes outside points.
 
-## Separate official IMD rainfall ingestion
+Prediction rows include a `prediction_status`. Locations with fewer than three usable observations in either season, or baseline NDVI below the existing canopy threshold, receive `Not scored` and no probability.
 
-The WRD-SMS Sringeri/Sulya workbooks remain the primary modelling dataset. IMD observations are ingested by a separate path and are never implicitly joined into the existing Random Forest/SVR training tables. Consult [`docs/imd_data_acquisition_report.md`](docs/imd_data_acquisition_report.md) for the source audit, actual network failures, local download procedure, units, limitations, and exact commands. The current source inventory and field definitions are in `outputs/imd/source_catalogue.csv` and `outputs/imd/data_dictionary.md`.
+This model's feature cutoff is **30 April 2024**, and its labels refer to **2025**. It is a historical early-warning experiment, not a current-date disease diagnosis service. Later prediction windows require later labelled data and retraining. Probabilities refer to the training categories, not confirmed infection probabilities.
 
-After downloading official files manually, put untouched originals under `data/official/imd/incoming/`. First inventory a NWDP file without assuming its schema:
+Optional `--rainfall observed.csv` takes original observations with `location,date,rainfall` columns and rainfall in mm. Without it, the supplied workbooks are loaded. Values must be monthly totals with first-of-month dates. The standalone forecast helper rejects duplicate monthly keys. Workbook preparation retains the original duplicate-resolution rules.
+
+For independently collected 2025 YLD labels:
 
 ```bash
-python scripts/ingest_imd_rainfall.py inspect-csv data/official/imd/incoming/rainfall_districtwise_daily_imd.csv
+python run_combined.py train \
+  --yld-labels-file field-labels-2025.csv \
+  --output outputs/combined/field-label-experiment
 ```
 
-Only after reviewing its real headers, source metadata, date coverage, unit, and missing-value convention, ingest with explicit source columns. See the acquisition report for full example syntax. District/state-level rows remain at their native level and are never assigned to a taluk. If the district-wise file contains station rows, verify station identifiers and coordinates before any site mapping. IMD gridded daily data is in mm according to its official source; extraction requires verified coordinates and explicit binary byte order and uses the nearest 0.25-degree cell center without interpolation. The grid cell is an areal estimate, not a gauge reading. Comparison plots are emitted only for matched complete monthly totals and retain the spatial-support caveat.
+The file must contain `lon,lat,label`, with Healthy/0, Stressed, or YLD/1 labels, matched within 30 m of satellite sample points. A precomputed notebook feature table cannot substitute for the monthly histories needed by fusion. The pipeline records supplied label provenance; it cannot verify how those labels were collected.
 
-The NWDP dataset page and both CSV resource links were inspected, but the available web retrieval tool could not return `text/csv`, and shell access could not resolve the host. No NWDP file was downloaded, and no new source result is claimed. Run `python -m pytest -q` to execute the added date, missing-value, unit, source-separation, and duplicate-key tests along with the original project tests.
+## Evidence limits
+
+- The default labels are proxies derived from weather-adjusted NDRE decline between 2023 and 2025. Spatial scores measure agreement with those proxies, not field-confirmed disease accuracy. Proxy construction uses the full study population, so this is not an independent prospective disease evaluation.
+- Only Sringeri has paired satellite samples. Sulya rainfall cannot validate a Sulya disease classifier without corresponding satellite histories and labels.
+- The rainfall data has a long 2023 gap. The January 2024 forecast uses a latest observation ten months earlier; missing lag features are imputed and explicitly reported.
+- Historical forecasts obey observation-month cutoffs. Actual publication times and historical data revisions are unavailable, so this is a retrospective simulation rather than a fully vintage-aware backtest.
+- The experiment contains one outcome year and relatively few labelled locations. It cannot establish performance in future years or other regions.
+- The combined model operates on monthly point histories. The existing raster maps continue to use their original satellite models. Applying the combined model to whole rasters requires matching monthly raster histories; seasonal composite rasters alone cannot reproduce these features.
+
+## Existing pipelines
+
+- [Rainfall analysis](rainfall%20analysis/README.md): independent rainfall training, EDA, temporal analysis and optional IMD ingestion. Run `python train_rainfall.py` from that directory after installing its requirements.
+- [Sentinel-2 mapping](sentinel-2%20mappings/README.md): imagery processing, plantation mapping, satellite-only models and maps. Run its `scripts/run_all.py` after installing its requirements.
+
+The original outputs and saved models are separate from the combined experiment. `rainfall analysis/rainfall_model/core.py` now provides the shared rainfall implementation; the original `pipeline.py` continues to expose its public helper functions.
+
+## Tests
+
+```bash
+python -m pytest tests/test_combined.py -q
+```
+
+With the requirements for both original pipelines also installed, `python -m pytest -q` runs all suites from the repository root. Tests cover future-data exclusion, monthly alignment, duplicate joins, location separation, missing history, feature dependence on rainfall predictions, saved-model inference and boundary filtering.

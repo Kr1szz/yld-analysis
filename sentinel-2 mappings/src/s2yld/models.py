@@ -136,7 +136,16 @@ def classification_metrics(y, pred, prob) -> dict[str, float]:
     return {k: float(v) for k, v in out.items()}
 
 
-def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.CV_REPEATS) -> dict[str, Any]:
+def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.CV_REPEATS,
+                       *, model_names=None, n_jobs: int = -1) -> dict[str, Any]:
+    if repeats < 1:
+        raise ValueError("repeats must be positive")
+    candidates = classifier_pipelines()
+    if model_names is not None:
+        unknown = set(model_names) - set(candidates)
+        if unknown or not model_names:
+            raise ValueError(f"Choose classifier names from {sorted(candidates)}; unknown: {sorted(unknown)}")
+        candidates = {name: candidates[name] for name in model_names}
     lab = labels.set_index("point_id")
     lab = lab[lab["class"] != "Non-canopy"]
     data = X.join(lab[["lon", "lat", "class"]], how="inner")
@@ -146,7 +155,7 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
     coords = data[["lon", "lat"]].values
 
     oof_rows, fold_rows, cms = [], [], {}
-    for name, (pipe, grid) in classifier_pipelines().items():
+    for name, (pipe, grid) in candidates.items():
         cm_total = np.zeros((2, 2), int)
         for rep in range(repeats):
             groups = spatial_groups(coords, seed=C.SEED + rep)
@@ -155,7 +164,7 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
             pred = np.full(len(y), -1)
             for fold, (tr, te) in enumerate(outer.split(Xv, y, groups)):
                 inner = GroupKFold(n_splits=3)
-                gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=inner, n_jobs=-1, error_score=np.nan)
+                gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=inner, n_jobs=n_jobs, error_score="raise")
                 gs.fit(Xv.iloc[tr], y[tr], groups=groups[tr], **_fit_params(name, y[tr]))
                 prob[te] = gs.predict_proba(Xv.iloc[te])[:, 1]
                 pred[te] = gs.predict(Xv.iloc[te])
@@ -185,18 +194,19 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
     # Final models on all labelled points (tuned with spatial GroupKFold) for mapping/deployment.
     final, importances = {}, {}
     groups = spatial_groups(coords)
-    for name, (pipe, grid) in classifier_pipelines().items():
+    for name, (pipe, grid) in candidates.items():
         gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=GroupKFold(n_splits=C.N_SPATIAL_GROUPS),
-                          n_jobs=-1)
+                          n_jobs=n_jobs)
         gs.fit(Xv, y, groups=groups, **_fit_params(name, y))
         final[name] = gs.best_estimator_
-        pi = permutation_importance(gs.best_estimator_, Xv, y, n_repeats=10, random_state=C.SEED, n_jobs=-1,
+        pi = permutation_importance(gs.best_estimator_, Xv, y, n_repeats=10, random_state=C.SEED, n_jobs=n_jobs,
                                     scoring="f1_macro")
         importances[name] = pd.Series(pi.importances_mean, index=feats)
-    rf = final["RandomForest"]
-    kept = np.array(feats)[rf.named_steps["corr"].get_support()]
-    sel = kept[rf.named_steps["select"].get_support()]
-    rf_imp = pd.Series(rf.named_steps["model"].feature_importances_, index=sel).sort_values(ascending=False)
+    reference = final.get("RandomForest", next(iter(final.values())))
+    kept = np.array(feats)[reference.named_steps["corr"].get_support()]
+    sel = kept[reference.named_steps["select"].get_support()]
+    rf_imp = (pd.Series(final["RandomForest"].named_steps["model"].feature_importances_, index=sel)
+              .sort_values(ascending=False) if "RandomForest" in final else pd.Series(dtype=float))
     return {"summary": summary, "folds": pd.DataFrame(fold_rows), "oof": oof, "confusion": cms,
             "final": final, "features": feats, "corr_kept": list(kept), "rf_selected": rf_imp,
             "permutation": pd.DataFrame(importances), "y": pd.Series(y, index=data.index), "X": Xv}
