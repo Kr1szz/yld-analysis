@@ -13,6 +13,12 @@ This pipeline implements the project paper's six steps for **Sringeri** (Chikkam
 
 ## Setup
 
+### Combined rainfall and YLD model
+
+The repository also provides `run_combined.py` at its root. It connects historical rainfall predictions to monthly satellite histories, trains the YLD classifiers with the combined features, and compares them with a satellite baseline on the same spatial folds. See the [combined pipeline guide](../README.md) for installation, training and saved-model prediction.
+
+The combined experiment currently covers Sringeri, with 2023–2024 predictor histories and 2025 outcome labels. Its outputs are separate from the raster maps below, which retain their original satellite-only models.
+
 ```bash
 cd "sentinel-2 mappings"
 python3 -m venv .venv

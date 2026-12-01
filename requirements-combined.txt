@@ -1,0 +1,9 @@
+# Offline combined point pipeline, Python 3.10+.
+numpy>=1.26,<3
+pandas>=2.2,<4
+openpyxl>=3.1
+scikit-learn>=1.7,<2
+joblib>=1.4
+geopandas>=1.0
+tabulate>=0.9
+pytest>=8

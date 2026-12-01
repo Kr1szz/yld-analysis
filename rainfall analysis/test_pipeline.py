@@ -15,7 +15,7 @@ def sample():
 
 
 def test_excel_loading_and_month_dates():
-    path = next(Path(".").glob("*03_04_16*.xlsx"))
+    path = next(Path(__file__).resolve().parent.glob("*03_04_16*.xlsx"))
     loaded = load_workbook(path, "Sringeri")
     assert loaded.date.dt.day.eq(1).all()
     assert loaded.date.dt.year.min() == 2021
