@@ -15,16 +15,16 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-RAINFALL_DIR = "rainfall analysis"
-SENTINEL_DIR = "sentinel-2 mappings"
-RUNNER = "run_pipeline.py"
+RAINFALL_DIR = "rainfall"
+SENTINEL_DIR = "sentinel2"
+RUNNER = "pipeline/run_pipeline.py"
 
 STAGES = ["all", "rainfall", "sentinel"]
 AOIS = ["sringeri", "sulya"]
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 DEFAULT_STEPS = "train,maps,report"
 
-# Palettes mirror sentinel-2 mappings/src/s2yld/config.py, so QGIS matches the PNG maps.
+# Palettes mirror sentinel2/src/s2yld/config.py, so QGIS matches the PNG maps.
 LANDCOVER_CLASSES = [(1, "Arecanut", "#8c2d04"), (2, "Forest & other tree crops", "#1c5cab"),
                      (3, "Other vegetation", "#eda100"), (4, "Non-vegetation", "#898781")]
 CONFIDENCE_CLASSES = [(3, "High confidence", "#8c2d04"), (2, "Moderate confidence", "#e6550d"),
@@ -107,7 +107,7 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
     """Every pipeline output for one taluk that exists on disk, in the order it should appear (top first)."""
     root = validate_repo(root)
     s2 = root / SENTINEL_DIR
-    img, bnd, out = s2 / "data" / "imagery" / aoi, s2 / "data" / "boundaries", s2 / "outputs" / aoi
+    img, bnd, out = s2 / "data" / "imagery" / aoi, s2 / "data" / "boundaries", root / "outputs" / "sentinel2" / aoi
     taluk = aoi.capitalize()
     specs: list[LayerSpec] = []
 
@@ -162,7 +162,7 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
         add("Sentinel-1 VH (dB), 2025", img / "anc_s1_2025_dry.tif", "raster", g, "gray", visible=False, band=2)
 
     g = "Rainfall (WRD-SMS)"
-    add("Monthly rainfall + gauge features", root / RAINFALL_DIR / "rainfall_monthly_integration.csv", "table_csv",
+    add("Monthly rainfall + gauge features", root / "outputs" / "rainfall" / "analysis" / "rainfall_monthly_integration.csv", "table_csv",
         g, "table")
     add(f"Monthly rainfall, {taluk} (ERA5 + gauge)", out / "tables" / "monthly_rainfall_complete.csv", "table_csv",
         g, "table", visible=False)
@@ -171,7 +171,7 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
 
 def acreage_summary(root: str | os.PathLike, aoi: str) -> list[tuple[str, float, float]]:
     """(class, hectares, % of taluk) rows of the final plantation map, or [] if not produced yet."""
-    path = validate_repo(root) / SENTINEL_DIR / "outputs" / aoi / "tables" / "plantation_acreage.csv"
+    path = validate_repo(root) / "outputs" / "sentinel2" / aoi / "tables" / "plantation_acreage.csv"
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as fh:

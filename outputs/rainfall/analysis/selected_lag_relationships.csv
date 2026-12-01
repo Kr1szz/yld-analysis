@@ -1,0 +1,11 @@
+location,lag_months,valid_pairs,pearson_correlation,status,unit
+Sringeri,1,59,0.5647854918664901,descriptive estimate,correlation (unitless)
+Sringeri,2,57,0.10435578689967724,descriptive estimate,correlation (unitless)
+Sringeri,3,55,-0.12781363616715044,descriptive estimate,correlation (unitless)
+Sringeri,6,49,-0.3542583345091996,descriptive estimate,correlation (unitless)
+Sringeri,12,40,0.6505890286302737,descriptive estimate,correlation (unitless)
+Sulya,1,59,0.6114870547593406,descriptive estimate,correlation (unitless)
+Sulya,2,57,0.20946553241710236,descriptive estimate,correlation (unitless)
+Sulya,3,55,-0.14785937149875905,descriptive estimate,correlation (unitless)
+Sulya,6,49,-0.5662555512913425,descriptive estimate,correlation (unitless)
+Sulya,12,40,0.7941675725373621,descriptive estimate,correlation (unitless)

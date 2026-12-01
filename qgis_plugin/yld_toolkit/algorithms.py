@@ -37,7 +37,7 @@ class _Base(QgsProcessingAlgorithm):
         return type(self)()
 
     def _repo_param(self):
-        return QgsProcessingParameterFile("REPO", "YLD repository folder (contains run_pipeline.py)",
+        return QgsProcessingParameterFile("REPO", "YLD repository folder (contains pipeline/run_pipeline.py)",
                                           behavior=QgsProcessingParameterFile.Folder,
                                           defaultValue=saved_repo() or None)
 
@@ -52,10 +52,10 @@ class RunPipelineAlgorithm(_Base):
         return "Run merged pipeline (rainfall → Sentinel-2)"
 
     def shortHelpString(self):
-        return ("Runs <b>run_pipeline.py</b>: the rainfall-analysis stage (WRD-SMS cleaning, features, RF/SVR "
+        return ("Runs <b>pipeline/run_pipeline.py</b>: the rainfall-analysis stage (WRD-SMS cleaning, features, RF/SVR "
                 "models, integration export), then the selected Sentinel-2 steps, whose next-month NDRE "
                 "regression uses the gauge-rainfall features.<br><br>Each stage uses its own virtual environment "
-                "(<i>sentinel-2 mappings/.venv</i>, repository <i>.venv</i>), so QGIS's Python needs no extra "
+                "(<i>sentinel2/.venv</i>, repository <i>.venv</i>), so QGIS's Python needs no extra "
                 "packages. Imagery is cached, so the default steps (train, maps, report) run offline. "
                 "Afterwards use <b>Load YLD outputs</b> to add the layers.")
 

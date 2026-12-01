@@ -1,0 +1,318 @@
+"""Run the Sentinel-2 arecanut / YLD pipeline for one or more taluks.
+
+    python scripts/run_all.py --aoi all --step all
+    python scripts/run_all.py --aoi sringeri --step train --repeats 2
+    python scripts/run_all.py --aoi sulya --step maps
+    python scripts/run_all.py --aoi all --step plantation --reference-file labelled_points.csv
+    python scripts/run_all.py --aoi sringeri --step train --yld-labels-file field_yld.csv
+    python scripts/run_all.py --step maps --boundaries-file data/boundaries/kgis_taluks.shp
+
+Steps (in order): extract, boundaries, imagery, ancillary, plantation, train, maps, report.
+"plantation" also writes the labelling kit and, with --reference-file, the accuracy assessment.
+"train" (YLD models) and the YLD maps run only for AOIs with GEE sample points (Sringeri).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import warnings
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import joblib  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from s2yld import config as C  # noqa: E402
+
+STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
+
+
+def log(msg: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] [{C.AOI}] {msg}", flush=True)
+
+
+def points_or_none():
+    from s2yld.extract import load_points
+    return load_points() if C.HAS_POINTS else None
+
+
+def step_extract():
+    from s2yld.extract import extract
+    _, rep = extract()
+    log(f"extracted {rep['rows']} rows / {rep['points']} points -> {C.POINTS_CSV.relative_to(ROOT.parent)}")
+
+
+def step_boundaries(args):
+    from s2yld.boundaries import load_boundaries, points_inside_taluk
+    L = load_boundaries(taluk_file=args.boundaries_file)
+    inside = None
+    pts = points_or_none()
+    if pts is not None:
+        inside = points_inside_taluk(pts, L["taluk"])
+        inside.to_csv(C.TABLES / "points_in_taluk.csv", index=False)
+    msg = f"boundaries: {C.TALUK_NAME} taluk in {C.DISTRICT_NAME}"
+    if inside is not None:
+        msg += f"; {int(inside.inside.sum())}/{len(inside)} points inside the taluk"
+    log(msg)
+    return L, inside
+
+
+def step_imagery(L):
+    from s2yld.imagery import run_imagery
+    r = run_imagery(L, points_or_none())
+    if len(r["calibration"]):
+        log("imagery calibration (raster vs GEE):\n" + r["calibration"].round(4).to_string(index=False))
+    else:
+        log("imagery done (no GEE points for calibration in this AOI)")
+
+
+def step_ancillary():
+    from s2yld.ancillary import run_ancillary
+    r = run_ancillary(C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif")
+    log("ancillary layers: " + ", ".join(f"{k}={'ok' if v else 'missing'}" for k, v in r.items()))
+
+
+def step_plantation(L, args):
+    from s2yld.labelkit import assess, build_labelkit
+    from s2yld.plantation import run_plantation
+    r = run_plantation(L)
+    base = r.pop("base")
+    log("plantation acreage (ha):\n" + r["area_table"].to_string(index=False))
+    log("arecanut confidence (ha):\n" + r["conf_table"].to_string(index=False))
+    kit = build_labelkit(r["final_cls"], r["conf"], r["prob_rf"], base.meta)
+    log(f"labelling kit: {kit['n_points']} points -> {kit['dir'].relative_to(ROOT.parent)}")
+    est = None
+    if args.reference_file:
+        est = assess(args.reference_file, r["final_cls"], r["conf"], base.meta)
+        if est:
+            log(f"reference assessment (n={est['n']}): OA {est['overall_accuracy']:.3f} "
+                f"(+/- {1.96 * est['overall_accuracy_se']:.3f}), kappa {est['kappa']:.3f}\n"
+                + est["area"].round(1).to_string(index=False))
+    state = {**{k: v for k, v in r.items() if k not in ("maps",)}, "meta": base.meta, "res": base.res,
+             "inside": base.inside, "kit": {k: v for k, v in kit.items() if k != "chips"}, "assessment": est,
+             "model_maps": {k: {"path": v["path"], "stride": v["stride"]} for k, v in r["maps"].items()}}
+    joblib.dump(state, C.MODELS / "_plantation_state.joblib")
+    return state
+
+
+def step_train(args, inside):
+    from s2yld.extract import load_points
+    from s2yld.features import classification_features, clean, regression_frame
+    from s2yld.labels import derive_labels
+    from s2yld.models import run_classification, run_regression, save_bundle
+
+    df = clean(load_points())
+    labels, info = derive_labels(df)
+    X = classification_features(df)
+    info["label_source"] = "proxy (weather-adjusted NDRE decline)"
+    if args.yld_labels_file:
+        from s2yld.yld_labels import features_table_as_inputs, load_yld_file, match_to_points
+        kind, tab = load_yld_file(args.yld_labels_file)
+        if kind == "points":
+            matched = match_to_points(tab, df)
+            labels = labels.drop(columns=["class"]).merge(matched[["point_id", "class"]], on="point_id", how="inner")
+            info["label_source"] = f"field labels from {Path(args.yld_labels_file).name} (matched to GEE points)"
+        else:
+            X, labels = features_table_as_inputs(tab)
+            info["label_source"] = f"notebook feature table {Path(args.yld_labels_file).name}"
+        info["class_counts"] = labels["class"].value_counts().to_dict()
+    if inside is not None and "point_id" in labels:
+        labels = labels.merge(inside[["point_id", "inside"]], on="point_id", how="left")
+        labels["taluk"] = labels["inside"].map({True: C.TALUK_NAME, False: "outside (neighbouring taluk)"})
+    labels.to_csv(C.TABLES / "labels.csv", index=False)
+    log(f"labels ({info['label_source']}): {info['class_counts']}")
+    X.to_csv(C.TABLES / "classification_features.csv")
+    clf = run_classification(X, labels, repeats=args.repeats)
+    clf["summary"].to_csv(C.TABLES / "classification_metrics.csv", index=False)
+    clf["folds"].to_csv(C.TABLES / "classification_folds.csv", index=False)
+    clf["oof"].to_csv(C.TABLES / "classification_oof_predictions.csv", index=False)
+    clf["permutation"].to_csv(C.TABLES / "classification_permutation_importance.csv")
+    pd.DataFrame({"feature": clf["features"], "kept_by_corr_filter": [f in clf["corr_kept"] for f in clf["features"]],
+                  "rf_importance_if_selected": [clf["rf_selected"].get(f) for f in clf["features"]]}
+                 ).to_csv(C.TABLES / "feature_selection.csv", index=False)
+    log("classification:\n" + clf["summary"][["model", "OA_mean", "Kappa_mean", "F1_macro_mean", "ROC_AUC_mean"]]
+        .round(3).to_string(index=False))
+    # Merged pipeline: WRD-SMS gauge features from the rainfall-analysis stage (origin month only).
+    from s2yld.features import regression_features
+    from s2yld.weather import load_gauge_features
+    gauge = load_gauge_features(C.TALUK_NAME) if args.rainfall_features == "on" else None
+    use_gauge = gauge is not None
+    R = regression_frame(df, gauge=gauge)
+    reg = run_regression(R, feats=regression_features(use_gauge))
+    info["regression_rainfall_features"] = ("WRD-SMS gauge features from the rainfall-analysis pipeline"
+                                            if use_gauge else "none (ERA5 point weather only)")
+    if use_gauge:
+        base = run_regression(R, feats=regression_features(False))
+        abl = pd.concat([reg["metrics"].assign(features="with_gauge_rainfall"),
+                         base["metrics"].assign(features="without_gauge_rainfall")], ignore_index=True)
+        abl[["features", "model", "n_train", "n_test", "MAE", "RMSE", "R2"]].to_csv(
+            C.TABLES / "regression_metrics_gauge_ablation.csv", index=False)
+        reg["ablation"] = abl
+        log("gauge-rainfall ablation:\n" + abl[["features", "model", "MAE", "RMSE", "R2"]].round(4)
+            .to_string(index=False))
+    elif args.rainfall_features == "on":
+        log("rainfall-analysis outputs not found for this taluk; regression uses ERA5 point weather only")
+    reg["metrics"].to_csv(C.TABLES / "regression_metrics.csv", index=False)
+    reg["predictions"].to_csv(C.TABLES / "regression_holdout_predictions.csv", index=False)
+    log("regression:\n" + reg["metrics"][["model", "MAE", "RMSE", "R2"]].round(4).to_string(index=False))
+    for name, m in clf["final"].items():
+        save_bundle(m, C.MODELS / f"clf_{name}.joblib", clf["features"], "classifier",
+                    {"target": "At-risk", "label_source": info["label_source"],
+                     "validation": "repeated spatial GroupKFold"}, data=X)
+    for name, m in reg["final"].items():
+        save_bundle(m, C.MODELS / f"reg_{name}.joblib", reg["features"], "regressor",
+                    {"target": "next-month NDRE", "trained_on": "2023-2024 origins",
+                     "rainfall_features": info["regression_rainfall_features"]}, data=R[reg["features"]])
+    state = {"df": df, "labels": labels, "label_info": info, "X": X, "clf": clf, "reg": reg}
+    joblib.dump(state, C.MODELS / "_train_state.joblib")
+    return state
+
+
+def step_maps(L, inside):
+    from s2yld import maps as M
+    from s2yld import plots as P
+    from s2yld.features import season_summary
+    from s2yld.imagery import _utm_to_lonlat_bbox, read_stack, study_extent
+    from s2yld.osm import load_osm
+
+    points = points_or_none()
+    Lu = M.project_layers(L)
+    extent = study_extent(L, points)
+    M.set_extent_aspect(extent)
+    figs, maps, risk, rel_stats = [], [], None, None
+    pstate_p = C.MODELS / "_plantation_state.joblib"
+    pstate = joblib.load(pstate_p) if pstate_p.exists() else None
+    tstate_p = C.MODELS / "_train_state.joblib"
+    tstate = joblib.load(tstate_p) if (C.HAS_POINTS and tstate_p.exists()) else None
+
+    maps.append(M.study_area_map(Lu, points, extent, inside))
+    # Calendar-complete rainfall (ERA5 + gauge) for every AOI
+    try:
+        if points is not None:
+            from s2yld.features import clean
+            from s2yld.weather import monthly_rainfall
+            rain, _ = monthly_rainfall(clean(points))
+            rain = rain.assign(n_grid_points=points["point_id"].nunique())
+        else:
+            from s2yld.weather import taluk_rainfall
+            rain = taluk_rainfall(L["taluk"])
+        figs.append(P.rainfall_figure(rain))
+    except Exception as exc:  # network unavailable
+        log(f"rainfall figure skipped ({exc!s:.80})")
+    if pstate is not None:
+        figs += P.run_plantation_plots(pstate)
+    stacks = {y: C.IMAGERY / f"s2_{y}_dry.tif" for y in C.YEARS}
+    have = {y: p for y, p in stacks.items() if p.exists()}
+    idx = {y: {n: p.with_name(p.stem + f"_{n}.tif") for n in ("NDVI", "NDRE", "NDMI")} for y, p in have.items()}
+    if have:
+        maps += M.composite_maps(Lu, have, extent, points)
+        maps += M.index_maps(Lu, idx, extent)
+    areca_mask = None
+    if pstate is not None:
+        final = pstate["final_cls"]
+        areca_mask = final == 1
+        maps.append(M.landcover_map(Lu, final, pstate["meta"], extent,
+                                    pstate["area_table"].query("map.str.startswith('Final')", engine="python"),
+                                    "map_11_landcover_final",
+                                    f"Land cover and arecanut plantations, {C.TALUK_NAME} taluk",
+                                    f"Random Forest on Sentinel-2 (Jan-Apr {C.PLANTATION_YEAR} + Oct-Dec "
+                                    f"{C.PLANTATION_YEAR - 1}), Sentinel-1 and texture; confidence-graded"))
+        maps.append(M.arecanut_confidence_map(Lu, pstate["conf"], pstate["meta"], extent, pstate["conf_table"]))
+        roads, places = load_osm(_utm_to_lonlat_bbox(extent))
+        a = pstate["area_table"].query("map.str.startswith('Final')", engine="python").set_index("class")["area_ha"]
+        info = {"areca_ha": float(a["Arecanut"]), "taluk_ha": pstate["taluk_ha"],
+                "areca_pct": 100 * float(a["Arecanut"]) / pstate["taluk_ha"],
+                "highlights": pstate["highlights"]["text"]}
+        maps.append(M.taluk_sheet(Lu, C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif", final, pstate["meta"], extent,
+                                  info, roads, places))
+        if min(have, default=None) in idx and max(have, default=None) in idx and len(have) > 1:
+            y0, y1 = min(have), max(have)
+            p, rel_stats = M.relative_dndre_map(Lu, idx[y0]["NDRE"], idx[y1]["NDRE"], areca_mask, extent, (y0, y1))
+            maps.append(p)
+    if tstate is not None:
+        figs += P.run_plots(tstate["df"], tstate["X"], tstate["labels"], tstate["label_info"], tstate["clf"],
+                            tstate["reg"])
+        backdrop = read_stack(have[max(have)]) if have else None
+        maps.append(M.class_point_map(Lu, tstate["labels"], extent, backdrop))
+        maps.append(M.prediction_point_maps(Lu, tstate["clf"]["oof"], tstate["labels"], extent))
+        if C.BASELINE_YEAR in have and C.MID_YEAR in have and set(tstate["clf"]["features"]) <= set(
+                tstate["X"].columns) and "point_id" in tstate["labels"] and \
+                str(tstate["labels"]["point_id"].iloc[0]).startswith("P"):
+            wx = {y: season_summary(tstate["df"], y, months=C.DRY_MONTHS)[C.WEATHER_COLS]
+                  for y in (C.BASELINE_YEAR, C.MID_YEAR)}
+            feat_stacks = {y: have[y] for y in (C.BASELINE_YEAR, C.MID_YEAR)}
+            R = M.raster_features_at_points(feat_stacks, wx, points, tstate["clf"]["features"])
+            M.feature_consistency(tstate["X"], R, tstate["clf"]["final"])
+            risk = M.predict_risk_rasters(tstate["clf"]["final"], tstate["clf"]["features"], feat_stacks, wx, points,
+                                          Lu, mask10=areca_mask)
+            maps += M.risk_maps(Lu, risk, extent, tstate["labels"])
+            log(f"risk priority area (ha), mask = {risk['masked_to']}:\n" + risk["area"].to_string(index=False))
+        else:
+            log("wall-to-wall risk map skipped (needs 2023+2024 composites and GEE-point feature models)")
+    log(f"{len(figs)} figures, {len(maps)} maps written")
+    joblib.dump({"figures": figs, "maps": maps, "risk_area": None if risk is None else risk["area"],
+                 "risk_resolution": None if risk is None else risk["resolution_m"],
+                 "risk_mask": None if risk is None else risk["masked_to"], "rel_dndre": rel_stats},
+                C.MODELS / "_maps_state.joblib")
+
+
+def step_report(inside):
+    from s2yld.report import write_aoi_report
+    ld = lambda p: joblib.load(p) if p.exists() else None  # noqa: E731
+    q_p = C.TABLES / "data_quality.json"
+    cal_p = C.TABLES / "raster_vs_points.csv"
+    p = write_aoi_report(
+        quality=json.loads(q_p.read_text()) if q_p.exists() else None, inside=inside,
+        train=ld(C.MODELS / "_train_state.joblib") if C.HAS_POINTS else None,
+        plantation=ld(C.MODELS / "_plantation_state.joblib"), maps=ld(C.MODELS / "_maps_state.joblib"),
+        calibration=pd.read_csv(cal_p) if cal_p.exists() else None)
+    log(f"report -> {p.relative_to(ROOT.parent)}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
+    ap.add_argument("--step", choices=STEPS + ["all"], default="all")
+    ap.add_argument("--rainfall-features", choices=["on", "off"], default="on",
+                    help="use WRD-SMS gauge features from the rainfall-analysis pipeline in the NDRE regression")
+    ap.add_argument("--repeats", type=int, default=C.CV_REPEATS, help="spatial-CV repeats for YLD classification")
+    ap.add_argument("--boundaries-file", type=Path, default=None,
+                    help="optional KGIS/other taluk polygons replacing the geoBoundaries ADM3 layer")
+    ap.add_argument("--reference-file", type=Path, default=None,
+                    help="labelled reference points (CSV/KML/GeoJSON) for the plantation accuracy assessment")
+    ap.add_argument("--yld-labels-file", type=Path, default=None,
+                    help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
+    args = ap.parse_args(argv)
+    warnings.filterwarnings("ignore", category=UserWarning)
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    steps = STEPS if args.step == "all" else [args.step]
+    aois = list(C.AOIS) if args.aoi == "all" else [args.aoi]
+    for aoi in aois:
+        C.set_aoi(aoi)
+        C.ensure_dirs()
+        if C.HAS_POINTS and ("extract" in steps or not C.POINTS_CSV.exists()):
+            step_extract()
+        L, inside = step_boundaries(args)
+        if "imagery" in steps:
+            step_imagery(L)
+        if "ancillary" in steps:
+            step_ancillary()
+        if "plantation" in steps:
+            step_plantation(L, args)
+        if "train" in steps and C.HAS_POINTS:
+            step_train(args, inside)
+        if "maps" in steps:
+            step_maps(L, inside)
+        if "report" in steps:
+            step_report(inside)
+    if "report" in steps:
+        from s2yld.report import write_index
+        write_index()
+
+
+if __name__ == "__main__":
+    main()

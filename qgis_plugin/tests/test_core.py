@@ -23,7 +23,7 @@ def test_validate_repo_accepts_this_repository_and_rejects_others(tmp_path):
 def test_pipeline_command_is_built_for_run_pipeline():
     cmd = core.pipeline_command(REPO, "/usr/bin/python3", stage="sentinel", aoi="sringeri",
                                 steps="report, train", rainfall_features=False)
-    assert cmd[:3] == ["/usr/bin/python3", "-u", str(REPO / "run_pipeline.py")]
+    assert cmd[:3] == ["/usr/bin/python3", "-u", str(REPO / "pipeline" / "run_pipeline.py")]
     assert cmd[cmd.index("--stage") + 1] == "sentinel"
     assert cmd[cmd.index("--aoi") + 1] == "sringeri"
     assert cmd[cmd.index("--sentinel-step") + 1] == "train,report"   # pipeline order, not input order
@@ -42,12 +42,13 @@ def test_steps_parsing():
 
 def test_run_pipeline_accepts_the_built_arguments():
     """The flags the plugin sends must exist in run_pipeline.py's parser."""
-    src = (REPO / "run_pipeline.py").read_text()
+    src = (REPO / "pipeline" / "run_pipeline.py").read_text()
     for flag in ("--stage", "--aoi", "--sentinel-step", "--rainfall-features"):
         assert f'"{flag}"' in src
 
 
-@pytest.mark.skipif(not (REPO / "sentinel-2 mappings/data/imagery/sringeri").exists(), reason="no pipeline outputs")
+@pytest.mark.skipif(not (REPO / "sentinel2/data/imagery/sringeri/arecanut_confidence_RF.tif").exists(),
+                    reason="imagery cache not built (run the imagery/plantation steps)")
 def test_discover_layers_finds_existing_outputs_in_group_order():
     specs = core.discover_layers(REPO, "sringeri")
     assert specs and all(s.path.exists() for s in specs)
@@ -62,7 +63,8 @@ def test_discover_layers_finds_existing_outputs_in_group_order():
     assert len(lean) < len(specs) and not any(s.group == "Ancillary" for s in lean)
 
 
-@pytest.mark.skipif(not (REPO / "sentinel-2 mappings/outputs/sulya").exists(), reason="no pipeline outputs")
+@pytest.mark.skipif(not (REPO / "sentinel2/data/imagery/sulya/arecanut_confidence_RF.tif").exists(),
+                    reason="imagery cache not built (run the imagery/plantation steps)")
 def test_sulya_has_reference_sample_but_no_gee_points_or_risk():
     specs = core.discover_layers(REPO, "sulya")
     names = {s.name for s in specs}
@@ -86,7 +88,7 @@ def test_csv_uris():
 
 
 def test_palettes_match_pipeline_config():
-    cfg = (REPO / "sentinel-2 mappings/src/s2yld/config.py").read_text()
+    cfg = (REPO / "sentinel2/src/s2yld/config.py").read_text()
     for _, name, color in core.LANDCOVER_CLASSES:
         assert f'"{name}": "{color}"' in cfg
     for name, color in core.YLD_CLASSES:
