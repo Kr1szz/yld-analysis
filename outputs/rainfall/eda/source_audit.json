@@ -1,0 +1,210 @@
+{
+  "workbooks": {
+    "Sringeri": {
+      "location": "Sringeri",
+      "file": "RainfallAnalysisConsolidatedReport06_10_2026_03_04_16.xlsx.xlsx",
+      "sheet_names": [
+        "RainfallConsolidatedReport"
+      ],
+      "worksheet": "RainfallConsolidatedReport",
+      "header_row_excel": 6,
+      "column_headings": [
+        "Year",
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ],
+      "has_explicit_unit_in_headings": false,
+      "district": "Chikkamagaluru",
+      "taluk": "Sringeri",
+      "data_source": "WRD-SMS",
+      "year_column_detected": true,
+      "month_columns_detected": [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ]
+    },
+    "Sulya": {
+      "location": "Sulya",
+      "file": "RainfallAnalysisConsolidatedReport06_10_2026_03_05_01.xlsx.xlsx",
+      "sheet_names": [
+        "RainfallConsolidatedReport"
+      ],
+      "worksheet": "RainfallConsolidatedReport",
+      "header_row_excel": 6,
+      "column_headings": [
+        "Year",
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ],
+      "has_explicit_unit_in_headings": false,
+      "district": "Dakshina Kannada",
+      "taluk": "Sulya",
+      "data_source": "WRD-SMS",
+      "year_column_detected": true,
+      "month_columns_detected": [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ]
+    }
+  },
+  "data_quality": {
+    "units": "Millimetres (mm), confirmed from the Karnataka WRIS Rainfall Analytics page: its data-source selector includes WRD-SMS and the rainfall measures are labelled mm. The Excel exports do not repeat the unit in their headers; the values are already in mm and are not converted.",
+    "unit_source": "https://kwris.aciwrm.org/RainfallAnalytics.aspx",
+    "unit_source_accessed": "2026-10-20",
+    "source_data_status": "The WRIS page marks data provisional and subject to revision.",
+    "duplicate_rows_removed": 0,
+    "conflicting_duplicate_months": [],
+    "negative_values": [],
+    "locations": {
+      "Sringeri": {
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2026-12-01",
+        "first_observed_month": "2021-01-01",
+        "last_observed_month": "2026-10-01",
+        "calendar_months": 72,
+        "valid_observations": 61,
+        "missing_months": [
+          "2023-04-01",
+          "2023-05-01",
+          "2023-06-01",
+          "2023-07-01",
+          "2023-08-01",
+          "2023-09-01",
+          "2023-10-01",
+          "2023-11-01",
+          "2023-12-01",
+          "2026-11-01",
+          "2026-12-01"
+        ],
+        "duplicate_records_in_source": 0,
+        "minimum": 0.0,
+        "maximum": 2376.7,
+        "largest_observations_for_manual_review": [
+          {
+            "date": "2022-07-01",
+            "rainfall": 2376.7
+          },
+          {
+            "date": "2025-07-01",
+            "rainfall": 1796.8
+          },
+          {
+            "date": "2026-08-01",
+            "rainfall": 1588.23
+          },
+          {
+            "date": "2021-07-01",
+            "rainfall": 1476.38
+          },
+          {
+            "date": "2025-06-01",
+            "rainfall": 1379.47
+          }
+        ]
+      },
+      "Sulya": {
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2026-12-01",
+        "first_observed_month": "2021-01-01",
+        "last_observed_month": "2026-10-01",
+        "calendar_months": 72,
+        "valid_observations": 61,
+        "missing_months": [
+          "2023-04-01",
+          "2023-05-01",
+          "2023-06-01",
+          "2023-07-01",
+          "2023-08-01",
+          "2023-09-01",
+          "2023-10-01",
+          "2023-11-01",
+          "2023-12-01",
+          "2026-11-01",
+          "2026-12-01"
+        ],
+        "duplicate_records_in_source": 0,
+        "minimum": 0.0,
+        "maximum": 1561.4,
+        "largest_observations_for_manual_review": [
+          {
+            "date": "2022-07-01",
+            "rainfall": 1561.4
+          },
+          {
+            "date": "2025-07-01",
+            "rainfall": 1331.2
+          },
+          {
+            "date": "2026-08-01",
+            "rainfall": 1181.8
+          },
+          {
+            "date": "2024-07-01",
+            "rainfall": 1178.4
+          },
+          {
+            "date": "2026-07-01",
+            "rainfall": 949.4
+          }
+        ]
+      }
+    },
+    "assumptions": [
+      "Workbook month values are interpreted as monthly totals.",
+      "Blank Excel cells remain missing; recorded 0 values remain zero.",
+      "No interpolation or target imputation is performed.",
+      "The latest-month values may be incomplete; the workbook does not document reporting cut-off."
+    ],
+    "source_files": {
+      "Sringeri": "RainfallAnalysisConsolidatedReport06_10_2026_03_04_16.xlsx.xlsx",
+      "Sulya": "RainfallAnalysisConsolidatedReport06_10_2026_03_05_01.xlsx.xlsx"
+    }
+  },
+  "unit_confirmation": {
+    "unit": "mm",
+    "evidence": "The Excel column headings do not specify a unit. The matching WRD-SMS source on the official Karnataka WRIS Rainfall Analytics page labels the rainfall measures in mm; values are used unchanged.",
+    "source_url": "https://kwris.aciwrm.org/RainfallAnalytics.aspx",
+    "source_accessed": "2026-10-20",
+    "source_status": "Provisional data, subject to revision."
+  }
+}

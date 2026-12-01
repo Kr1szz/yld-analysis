@@ -1,0 +1,13 @@
+location,year,observed_months,expected_months,coverage_fraction,observed_sum_mm,annual_total_mm,is_complete_year,status
+Sringeri,2021,12,12,1.0,5143.58,5143.58,True,complete
+Sringeri,2022,12,12,1.0,4616.039999999999,4616.039999999999,True,complete
+Sringeri,2023,3,12,0.25,2.67,,False,incomplete; sum is partial
+Sringeri,2024,12,12,1.0,1184.67,1184.67,True,complete
+Sringeri,2025,12,12,1.0,5310.910000000001,5310.910000000001,True,complete
+Sringeri,2026,10,12,0.8333333333333334,3371.17,,False,incomplete; sum is partial
+Sulya,2021,12,12,1.0,3839.2,3839.2,True,complete
+Sulya,2022,12,12,1.0,3958.8,3958.8,True,complete
+Sulya,2023,3,12,0.25,0.0,,False,incomplete; sum is partial
+Sulya,2024,12,12,1.0,3238.9999999999995,3238.9999999999995,True,complete
+Sulya,2025,12,12,1.0,4663.400000000001,4663.400000000001,True,complete
+Sulya,2026,10,12,0.8333333333333334,2983.2,,False,incomplete; sum is partial

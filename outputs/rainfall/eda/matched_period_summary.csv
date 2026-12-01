@@ -1,0 +1,2 @@
+matched_months,start,end,pearson_correlation,mean_sringeri_mm,mean_sulya_mm,mean_difference_mm,median_absolute_difference_mm
+61,2021-01-01,2026-10-01,0.8949850764636469,321.78754098360656,306.28852459016383,15.499016393442613,42.2

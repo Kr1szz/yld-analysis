@@ -4,7 +4,7 @@ This plugin adds a **YLD Toolkit** menu, a toolbar button, and a **Processing pr
 
 | Tool | What it does |
 |---|---|
-| **Run merged pipeline (rainfall → Sentinel-2)** | Runs `run_pipeline.py` and streams its log into the Processing dialog. You choose the stage, taluk, Sentinel-2 steps and whether the gauge-rainfall features are used. It can be cancelled. Each stage uses its own virtual environment, so QGIS's Python needs no extra packages. |
+| **Run merged pipeline (rainfall → Sentinel-2)** | Runs `pipeline/run_pipeline.py` and streams its log into the Processing dialog. You choose the stage, taluk, Sentinel-2 steps and whether the gauge-rainfall features are used. It can be cancelled. Each stage uses its own virtual environment, so QGIS's Python needs no extra packages. |
 | **Load YLD outputs** | Adds a styled `YLD - <Taluk>` layer group containing: taluk, district and OSM context; YLD proxy classes and the reference sample; YLD risk probability; arecanut confidence and land cover; NDVI, NDRE and NDMI; Sentinel-2 false colour composites; DEM, WorldCover and Sentinel-1; and the WRD-SMS rainfall tables. Palettes match the pipeline's PNG maps. It also prints the acreage. |
 
 ## Install
@@ -17,7 +17,7 @@ In QGIS, go to *Plugins → Manage and Install Plugins → Install from ZIP*, th
 
 ## Use
 
-1. Open *YLD Toolkit → Run merged pipeline…* and set the repository folder (the folder containing `run_pipeline.py`). The folder is remembered. Then run. The default steps `train,maps,report` reuse cached imagery, so they work offline.
+1. Open *YLD Toolkit → Run merged pipeline…* and set the repository folder (the folder containing `pipeline/` and `rainfall/`). The folder is remembered. Then run. The default steps `train,maps,report` reuse cached imagery, so they work offline.
 2. Open *YLD Toolkit → Load YLD outputs…*, choose Sringeri, Sulya or both, and run.
 
 Both tools are also in the Processing Toolbox under **YLD Toolkit → YLD pipeline**, so you can use them in models and batch runs.

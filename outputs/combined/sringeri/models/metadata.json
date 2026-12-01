@@ -1,0 +1,71 @@
+{
+  "kind": "rainfall_yld_fusion",
+  "schema_version": 1,
+  "location": "Sringeri",
+  "feature_as_of": "2024-04-30",
+  "label_year": 2025,
+  "label_source": "proxy: weather-adjusted 2023-to-2025 NDRE decline",
+  "label_info": {
+    "r2": 0.08754204287247036,
+    "n": 2603,
+    "coef": {
+      "Dewpoint_Mean_C": -0.007328713659975606,
+      "Precip_Total_mm": -7.089875665329407e-05,
+      "Relative_Humidity_Pct": 0.0027356434433611168,
+      "Temp_Mean_C": -0.007419778548551638
+    },
+    "mu": -0.011825407860500016,
+    "sd": 0.0261863935773483,
+    "thresholds": {
+      "z_stressed": -0.5,
+      "z_suspected": -1.5,
+      "ndmi_drought_drop": -0.05,
+      "canopy_ndvi_min": 0.45
+    },
+    "class_counts": {
+      "Healthy": 64,
+      "Stressed": 29,
+      "Non-canopy": 5,
+      "Suspected YLD": 2
+    },
+    "note": "Suspected YLD = proxy label from adjusted NDRE decline, not field-verified"
+  },
+  "n_points": 72,
+  "outside_taluk_excluded": 23,
+  "class_counts": {
+    "Healthy": 49,
+    "Stressed": 22,
+    "Suspected YLD": 1
+  },
+  "rainfall_params": {
+    "n_estimators": 100,
+    "max_depth": 3,
+    "min_samples_leaf": 3,
+    "min_samples_split": 2
+  },
+  "repeats": 1,
+  "seed": 42,
+  "source_points_sha256": "7ce26e858f1da45a404648ec7458d87f3cc41cce4eaaa8dbbe6af0e6c8c22953",
+  "source_boundary_sha256": "d9faadb94d1229656bf1cc362c441d0e0f4bbaa704d8858e497a4a88a09f7822",
+  "source_labels_sha256": null,
+  "feature_sha256": "c476cc740fbeb0b80a1729df8d4b3facd7ec09178eb9b32642f1880a773988b1",
+  "versions": {
+    "python": "3.14.7",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2"
+  },
+  "validation": "paired nested spatial GroupKFold, same points and geographic folds",
+  "limitations": [
+    "Proxy agreement is not disease diagnosis accuracy.",
+    "Proxy construction uses the full study population; these are not independently collected outcomes.",
+    "Only Sringeri has paired satellite training data.",
+    "Monthly observations are assumed available at month end; publication vintages are unavailable.",
+    "Rainfall is taluk-level context, not a measurement at each plant.",
+    "The 2023 rainfall gap leaves some forecast lag inputs missing.",
+    "Features cover Jan-Apr 2023/2024; outcomes refer to 2025.",
+    "One outcome year and a small spatial sample cannot establish temporal generalization.",
+    "Historical rainfall measurements may have been revised after their nominal month.",
+    "The cached 2018 boundary defines the included study area."
+  ]
+}

@@ -19,43 +19,58 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Raw research data - retain original files locally
-data/raw/*
-data/external/*
-!data/raw/.gitkeep
-!data/external/.gitkeep
-
-# Generated datasets and outputs
-data/processed/*
-outputs/*
-models/*
-
-# Preserve directory placeholders
-!data/processed/.gitkeep
-!outputs/.gitkeep
-!models/.gitkeep
-
 # Temporary files and logs
 *.log
 *.tmp
 .ipynb_checkpoints/
+~$*
+.~lock*
 
 # Large archives
 *.zip
 *.7z
 
-# Rainfall analysis artifacts are kept beside the source files in its flat folder
-/rainfall analysis/*.csv
-/rainfall analysis/*.png
-/rainfall analysis/*.pkl
-/rainfall analysis/*.json
-dataset.csv
-dataset.csv
-sentinel-2 mappings/outputs/sulya/models/_plantation_state.joblib
+# LaTeX build by-products (the report PDF itself is tracked)
+docs/report/*.aux
+docs/report/*.toc
+docs/report/*.lof
+docs/report/*.lot
+docs/report/*.out
+docs/report/*.synctex.gz
+rainfall/docs/*.aux
+rainfall/docs/*.toc
+rainfall/docs/*.out
 
-# Documentation (kept locally only)
-/docs/
+# ---------------------------------------------------------------------------
+# Large or regenerable data (files stay on disk; rerun the pipeline to rebuild)
+# ---------------------------------------------------------------------------
+# Raw rasters and gridded downloads: Sentinel-2/S1/DEM composites, IMD grids
+sentinel2/data/imagery/
+sentinel2/data/boundaries/source/
+*.tif
+*.tiff
+*.vrt
+*.nc
+*.grd
+*.zarr/
+*.SAFE/
+*.jp2
 
-/rvce-report-format 
+# Sentinel-2 intermediate pipeline state (up to ~90 MB, machine-specific paths)
+outputs/sentinel2/*/models/_*_state.joblib
+# Print-ready PDF copies of the maps (~10-25 MB each); the 300 dpi PNGs are tracked
+outputs/sentinel2/*/maps/*.pdf
+# Experiments beside the tracked default run
+outputs/combined/*
+!outputs/combined/sringeri/
+# Rainfall: original IMD downloads (ingested results in outputs/rainfall/imd/ are small and tracked)
+rainfall/data/external/
+
 # QGIS plugin build output
 qgis_plugin/dist/
+
+# Local-only working material
+/rvce-report-format
+
+# Scratch exports
+dataset.csv

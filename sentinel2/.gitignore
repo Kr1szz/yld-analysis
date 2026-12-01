@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# large / re-downloadable data (rebuilt by `run_all.py --step imagery,ancillary,boundaries`)
+data/boundaries/source/
+data/imagery/
+*.log
