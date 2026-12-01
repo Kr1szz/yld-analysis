@@ -113,10 +113,10 @@ No reference labels have been supplied yet, so no accuracy assessment is availab
 ## Figures
 
 - [eda_rainfall_monthly](figures/eda_rainfall_monthly.png)
-- [plant_acreage](figures/plant_acreage.png)
-- [plant_class_signatures](figures/plant_class_signatures.png)
-- [plant_rf_importance](figures/plant_rf_importance.png)
 - [plant_rule_agreement_confusion](figures/plant_rule_agreement_confusion.png)
+- [plant_acreage](figures/plant_acreage.png)
+- [plant_rf_importance](figures/plant_rf_importance.png)
+- [plant_class_signatures](figures/plant_class_signatures.png)
 
 ## Maps (PNG 300 dpi + PDF)
 

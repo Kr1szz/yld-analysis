@@ -217,8 +217,9 @@ def regression_metrics(y, pred) -> dict[str, float]:
             "R2": float(r2_score(y, pred)) if len(y) > 1 else float("nan")}
 
 
-def run_regression(frame: pd.DataFrame, test_year: int = C.FINAL_YEAR) -> dict[str, Any]:
-    feats = REGRESSION_FEATURES
+def run_regression(frame: pd.DataFrame, test_year: int = C.FINAL_YEAR,
+                   feats: list[str] | None = None) -> dict[str, Any]:
+    feats = list(feats or REGRESSION_FEATURES)
     train = frame[frame.year < test_year]
     test = frame[frame.year >= test_year]
     rows, preds, models = [], [], {}

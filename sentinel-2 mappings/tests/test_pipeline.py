@@ -183,3 +183,43 @@ def test_map_frame_renders(tmp_path, monkeypatch):
     p = M.study_area_map(L, points, (505000, 1460000, 555000, 1495000), inside)
     assert p.exists() and p.stat().st_size > 10_000
     assert p.with_suffix(".pdf").exists()
+
+
+# ------------------------------------------------------------------ merged rainfall pipeline
+def test_gauge_features_join_on_origin_month_not_target():
+    from s2yld.features import GAUGE_FEATURES, regression_features
+    df = clean(synthetic_points())
+    months = pd.date_range(df.date.min(), df.date.max(), freq="MS")
+    # unique value per month, so origin-month and target-month joins are distinguishable
+    gauge = pd.DataFrame({c: 100.0 + np.arange(len(months)) for c in GAUGE_FEATURES}, index=months)
+    gauge.loc[months[2], "gauge_rain_mm"] = np.nan  # a missing gauge month must stay missing, never 0
+    R = regression_frame(df, gauge=gauge)
+    origin = R["date"].dt.to_period("M").dt.to_timestamp()
+    target = R["target_date"].dt.to_period("M").dt.to_timestamp()
+    ok = R["gauge_rain_mm"].notna()
+    assert np.allclose(R.loc[ok, "gauge_rain_mm"], origin[ok].map(gauge["gauge_rain_mm"]))
+    assert (R.loc[ok, "gauge_rain_mm"].values != target[ok].map(gauge["gauge_rain_mm"]).values).all()
+    assert R.loc[origin == months[2], "gauge_rain_mm"].isna().all()
+    assert (R["gauge_rain_mm"] != 0).all()
+    assert set(GAUGE_FEATURES) <= set(regression_features(True))
+    assert not set(GAUGE_FEATURES) & set(regression_features(False))
+
+
+def test_regression_frame_without_gauge_has_no_gauge_columns():
+    from s2yld.features import GAUGE_FEATURES
+    R = regression_frame(clean(synthetic_points()))
+    assert not set(GAUGE_FEATURES) & set(R.columns)
+
+
+def test_load_gauge_features_keeps_missing_as_nan(tmp_path):
+    from s2yld.weather import load_gauge_features
+    csv = tmp_path / "integration.csv"
+    pd.DataFrame({"location": ["Sringeri"] * 3 + ["Sulya"], "date": ["2023-01-01", "2023-02-01", "2023-03-01",
+                                                                     "2023-01-01"],
+                  "rainfall": [10.0, np.nan, 0.0, 5.0], "rainfall_missing": [False, True, False, False],
+                  "rainfall_lag_1": [np.nan, 10.0, np.nan, np.nan], "rainfall_roll_sum_3": [np.nan] * 4,
+                  "rainfall_roll_sum_6": [np.nan] * 4}).to_csv(csv, index=False)
+    g = load_gauge_features("Sringeri", csv)
+    assert len(g) == 3 and np.isnan(g["gauge_rain_mm"].iloc[1]) and g["gauge_rain_mm"].iloc[2] == 0.0
+    assert load_gauge_features("Nowhere", csv) is None
+    assert load_gauge_features("Sringeri", tmp_path / "missing.csv") is None

@@ -198,7 +198,14 @@ def yld_section(train: dict, quality: dict, inside: pd.DataFrame, calibration, m
         "",
         _md(reg_tab, ".4f"),
         "",
+        f"- **Rainfall features (merged pipeline):** {li.get('regression_rainfall_features', 'not recorded')}. "
+        "The gauge columns (month-t total, previous month, prior 3- and 6-month sums) come from "
+        "`rainfall analysis/rainfall_monthly_integration.csv` and are joined on the origin month only.",
+        "",
     ]
+    if reg.get("ablation") is not None:
+        lines += ["#### Ablation: with vs without gauge rainfall features", "",
+                  _md(reg["ablation"][["features", "model", "MAE", "RMSE", "R2"]], ".4f"), ""]
     if calibration is not None and len(calibration):
         lines += ["### Imagery calibration (Planetary Computer composites vs GEE point values)", "",
                   _md(calibration, ".4f"), ""]

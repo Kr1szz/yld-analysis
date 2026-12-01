@@ -55,3 +55,7 @@ sentinel-2 mappings/outputs/sulya/models/_plantation_state.joblib
 
 # Documentation (kept locally only)
 /docs/
+
+/rvce-report-format 
+# QGIS plugin build output
+qgis_plugin/dist/

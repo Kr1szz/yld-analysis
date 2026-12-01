@@ -22,5 +22,6 @@
     "Suspected YLD": 2
   },
   "note": "Suspected YLD = proxy label from adjusted NDRE decline, not field-verified",
-  "label_source": "proxy (weather-adjusted NDRE decline)"
+  "label_source": "proxy (weather-adjusted NDRE decline)",
+  "regression_rainfall_features": "WRD-SMS gauge features from the rainfall-analysis pipeline"
 }

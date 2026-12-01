@@ -23,6 +23,11 @@ from . import config as C
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 HEADERS = {"User-Agent": "s2yld-sentinel2-mapping/1.0 (research)"}
 GAUGE_CSV = C.ROOT.parent / "rainfall analysis" / "cleaned_rainfall.csv"
+GAUGE_FEATURES_CSV = C.ROOT.parent / "rainfall analysis" / "rainfall_monthly_integration.csv"
+# Columns of the rainfall pipeline's integration export used as Sentinel-2 regression features.
+# All describe month t or earlier (rolling sums are shifted by one month in the rainfall pipeline).
+GAUGE_SOURCE_COLS = {"rainfall": "gauge_rain_mm", "rainfall_lag_1": "gauge_rain_lag1_mm",
+                     "rainfall_roll_sum_3": "gauge_rain_prior3_mm", "rainfall_roll_sum_6": "gauge_rain_prior6_mm"}
 
 
 def fetch_era5_monthly(points: pd.DataFrame, start: str, end: str, out: Path | None = None,
@@ -64,6 +69,25 @@ def load_gauge(location: str = "Sringeri", path: Path = GAUGE_CSV) -> pd.Series 
     g = pd.read_csv(path, parse_dates=["date"])
     g = g[g["location"].str.lower() == location.lower()]
     return g.set_index("date")["rainfall"].rename("gauge_mm")
+
+
+def load_gauge_features(location: str | None = None, path: Path = GAUGE_FEATURES_CSV) -> pd.DataFrame | None:
+    """Monthly WRD-SMS gauge features for one taluk from the rainfall pipeline (merged-pipeline link).
+
+    Returns a frame indexed by first-of-month ``date`` with the ``gauge_*`` columns, or None when the
+    rainfall pipeline has not been run or has no rows for this taluk. Missing months stay NaN (never 0).
+    """
+    location = location or C.TALUK_NAME
+    if not Path(path).exists():
+        return None
+    g = pd.read_csv(path, parse_dates=["date"])
+    g = g[g["location"].str.lower() == location.lower()]
+    if g.empty:
+        return None
+    out = g.set_index("date")[list(GAUGE_SOURCE_COLS)].rename(columns=GAUGE_SOURCE_COLS)
+    if "rainfall_missing" in g:
+        out.loc[g.set_index("date")["rainfall_missing"].astype(bool), "gauge_rain_mm"] = np.nan
+    return out.sort_index()
 
 
 def monthly_rainfall(points_df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:

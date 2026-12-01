@@ -146,14 +146,29 @@ No reference labels have been supplied yet, so no accuracy assessment is availab
 ### Regression: next-month NDRE (Random Forest, SVR, AdaBoost)
 
 - **Split:** chronological. Training origins are 2023-24 and test origins are 2025.
-- **Best model:** RandomForest, MAE 0.0281, compared with persistence 0.0323 (13% lower error).
+- **Best model:** RandomForest, MAE 0.0287, compared with persistence 0.0323 (11% lower error).
 
-| model        |   n_train |   n_test |    MAE |   RMSE |     R2 | best_params                                                        |
-|:-------------|----------:|---------:|-------:|-------:|-------:|:-------------------------------------------------------------------|
-| RandomForest |      1647 |      594 | 0.0281 | 0.0367 | 0.7828 | {'model__max_depth': None, 'model__min_samples_leaf': 5}           |
-| SVR          |      1647 |      594 | 0.0308 | 0.0398 | 0.7441 | {'model__C': 0.3, 'model__epsilon': 0.01, 'model__gamma': 'scale'} |
-| AdaBoost     |      1647 |      594 | 0.0295 | 0.0386 | 0.7589 | {'model__learning_rate': 0.05, 'model__n_estimators': 100}         |
-| Persistence  |         0 |      594 | 0.0323 | 0.0413 | 0.7236 | nan                                                                |
+| model        |   n_train |   n_test |    MAE |   RMSE |     R2 | best_params                                                         |
+|:-------------|----------:|---------:|-------:|-------:|-------:|:--------------------------------------------------------------------|
+| RandomForest |      1647 |      594 | 0.0287 | 0.0374 | 0.7743 | {'model__max_depth': None, 'model__min_samples_leaf': 5}            |
+| SVR          |      1647 |      594 | 0.0554 | 0.0744 | 0.1050 | {'model__C': 0.3, 'model__epsilon': 0.005, 'model__gamma': 'scale'} |
+| AdaBoost     |      1647 |      594 | 0.0295 | 0.0388 | 0.7561 | {'model__learning_rate': 0.05, 'model__n_estimators': 100}          |
+| Persistence  |         0 |      594 | 0.0323 | 0.0413 | 0.7236 | nan                                                                 |
+
+- **Rainfall features (merged pipeline):** WRD-SMS gauge features from the rainfall-analysis pipeline. The gauge columns (month-t total, previous month, prior 3- and 6-month sums) come from `rainfall analysis/rainfall_monthly_integration.csv` and are joined on the origin month only.
+
+#### Ablation: with vs without gauge rainfall features
+
+| features               | model        |    MAE |   RMSE |     R2 |
+|:-----------------------|:-------------|-------:|-------:|-------:|
+| with_gauge_rainfall    | RandomForest | 0.0287 | 0.0374 | 0.7743 |
+| with_gauge_rainfall    | SVR          | 0.0554 | 0.0744 | 0.1050 |
+| with_gauge_rainfall    | AdaBoost     | 0.0295 | 0.0388 | 0.7561 |
+| with_gauge_rainfall    | Persistence  | 0.0323 | 0.0413 | 0.7236 |
+| without_gauge_rainfall | RandomForest | 0.0281 | 0.0367 | 0.7828 |
+| without_gauge_rainfall | SVR          | 0.0308 | 0.0398 | 0.7441 |
+| without_gauge_rainfall | AdaBoost     | 0.0295 | 0.0386 | 0.7589 |
+| without_gauge_rainfall | Persistence  | 0.0323 | 0.0413 | 0.7236 |
 
 ### Imagery calibration (Planetary Computer composites vs GEE point values)
 
@@ -203,26 +218,26 @@ The raw ΔNDRE over arecanut has a median of -0.033. This is a taluk-wide weathe
 
 ## Figures
 
-- [clf_confusion_matrices](figures/clf_confusion_matrices.png)
-- [clf_metric_comparison](figures/clf_metric_comparison.png)
-- [clf_permutation_importance](figures/clf_permutation_importance.png)
-- [clf_rf_importance](figures/clf_rf_importance.png)
-- [clf_roc_pr](figures/clf_roc_pr.png)
+- [eda_rainfall_monthly](figures/eda_rainfall_monthly.png)
+- [plant_rule_agreement_confusion](figures/plant_rule_agreement_confusion.png)
+- [plant_acreage](figures/plant_acreage.png)
+- [plant_rf_importance](figures/plant_rf_importance.png)
+- [plant_class_signatures](figures/plant_class_signatures.png)
 - [eda_availability_heatmap](figures/eda_availability_heatmap.png)
-- [eda_feature_correlation](figures/eda_feature_correlation.png)
 - [eda_index_timeseries_rainfall](figures/eda_index_timeseries_rainfall.png)
 - [eda_monthly_boxplots](figures/eda_monthly_boxplots.png)
+- [eda_feature_correlation](figures/eda_feature_correlation.png)
 - [eda_ndre_vs_rainfall](figures/eda_ndre_vs_rainfall.png)
-- [eda_rainfall_monthly](figures/eda_rainfall_monthly.png)
 - [labels_dndre_histogram](figures/labels_dndre_histogram.png)
-- [plant_acreage](figures/plant_acreage.png)
-- [plant_class_signatures](figures/plant_class_signatures.png)
-- [plant_rf_importance](figures/plant_rf_importance.png)
-- [plant_rule_agreement_confusion](figures/plant_rule_agreement_confusion.png)
+- [clf_confusion_matrices](figures/clf_confusion_matrices.png)
+- [clf_roc_pr](figures/clf_roc_pr.png)
+- [clf_metric_comparison](figures/clf_metric_comparison.png)
+- [clf_rf_importance](figures/clf_rf_importance.png)
+- [clf_permutation_importance](figures/clf_permutation_importance.png)
 - [reg_actual_vs_predicted](figures/reg_actual_vs_predicted.png)
+- [reg_residuals](figures/reg_residuals.png)
 - [reg_holdout_timeseries](figures/reg_holdout_timeseries.png)
 - [reg_metric_comparison](figures/reg_metric_comparison.png)
-- [reg_residuals](figures/reg_residuals.png)
 - [reg_rf_importance](figures/reg_rf_importance.png)
 
 ## Maps (PNG 300 dpi + PDF)

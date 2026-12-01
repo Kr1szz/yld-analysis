@@ -50,8 +50,13 @@ def classification_features(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def regression_frame(df: pd.DataFrame, max_gap: int = C.NEXT_MONTH_MAX_GAP) -> pd.DataFrame:
-    """One row per point-month: features at month t, target NDRE at the next observation (<= max_gap months)."""
+def regression_frame(df: pd.DataFrame, max_gap: int = C.NEXT_MONTH_MAX_GAP,
+                     gauge: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per point-month: features at month t, target NDRE at the next observation (<= max_gap months).
+
+    gauge: optional monthly WRD-SMS rain-gauge features from the rainfall pipeline
+    (``weather.load_gauge_features``), joined on the ORIGIN month t only, never the target month.
+    """
     d = df[~df.qa_contaminated].sort_values(["point_id", "date"]).copy()
     d["mnum"] = d["date"].dt.year * 12 + d["date"].dt.month
     g = d.groupby("point_id")
@@ -67,7 +72,19 @@ def regression_frame(df: pd.DataFrame, max_gap: int = C.NEXT_MONTH_MAX_GAP) -> p
     # Weather of the target month (known at forecast time from forecasts/reanalysis) is NOT used;
     # only month-t weather is a predictor.
     d = d[d["gap_ahead"].between(1, max_gap)].reset_index(drop=True)
+    if gauge is not None:
+        month = d["date"].dt.to_period("M").dt.to_timestamp()
+        g = gauge.copy()
+        g.index = pd.DatetimeIndex(g.index).to_period("M").to_timestamp()
+        for col in GAUGE_FEATURES:
+            d[col] = month.map(g[col]) if col in g else np.nan
     return d
 
 
 REGRESSION_FEATURES = SPECTRAL + C.WEATHER_COLS + ["NDRE_lag1", "NDVI_lag1", "month_sin", "month_cos", "gap_ahead"]
+GAUGE_FEATURES = ["gauge_rain_mm", "gauge_rain_lag1_mm", "gauge_rain_prior3_mm", "gauge_rain_prior6_mm"]
+
+
+def regression_features(use_gauge: bool = False) -> list[str]:
+    """Regression predictors; with use_gauge the rainfall-pipeline gauge features are appended."""
+    return REGRESSION_FEATURES + (GAUGE_FEATURES if use_gauge else [])

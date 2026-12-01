@@ -1,0 +1,16 @@
+[general]
+name=YLD Toolkit
+qgisMinimumVersion=3.22
+description=Run the merged rainfall + Sentinel-2 arecanut Yellow Leaf Disease pipeline and load its styled maps.
+version=0.1.0
+author=Gopal Krishna JS
+email=kriszzgfx@gmail.com
+about=Processing tools for the YLD repository (Sringeri and Sulya taluks, Karnataka). "Run merged pipeline" runs run_pipeline.py (WRD-SMS rainfall analytics, then Sentinel-2 plantation mapping, YLD risk and next-month NDRE forecasting) with the pipeline's own virtual environments, and streams the log. "Load YLD outputs" adds arecanut confidence, land cover, YLD risk, vegetation indices, false colour composites, ancillary layers, boundaries, OSM context, field points and rainfall tables in a styled layer group. Risk layers come from proxy labels and are relative field-check priorities, not diagnoses.
+tracker=https://github.com/Kr1szz/yld-analysis/issues
+repository=https://github.com/Kr1szz/yld-analysis
+tags=remote sensing,sentinel-2,agriculture,plant disease,rainfall,processing
+category=Analysis
+icon=icon.png
+experimental=True
+deprecated=False
+hasProcessingProvider=yes

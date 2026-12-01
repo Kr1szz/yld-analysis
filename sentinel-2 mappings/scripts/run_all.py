@@ -136,8 +136,26 @@ def step_train(args, inside):
                  ).to_csv(C.TABLES / "feature_selection.csv", index=False)
     log("classification:\n" + clf["summary"][["model", "OA_mean", "Kappa_mean", "F1_macro_mean", "ROC_AUC_mean"]]
         .round(3).to_string(index=False))
-    R = regression_frame(df)
-    reg = run_regression(R)
+    # Merged pipeline: WRD-SMS gauge features from the rainfall-analysis stage (origin month only).
+    from s2yld.features import regression_features
+    from s2yld.weather import load_gauge_features
+    gauge = load_gauge_features(C.TALUK_NAME) if args.rainfall_features == "on" else None
+    use_gauge = gauge is not None
+    R = regression_frame(df, gauge=gauge)
+    reg = run_regression(R, feats=regression_features(use_gauge))
+    info["regression_rainfall_features"] = ("WRD-SMS gauge features from the rainfall-analysis pipeline"
+                                            if use_gauge else "none (ERA5 point weather only)")
+    if use_gauge:
+        base = run_regression(R, feats=regression_features(False))
+        abl = pd.concat([reg["metrics"].assign(features="with_gauge_rainfall"),
+                         base["metrics"].assign(features="without_gauge_rainfall")], ignore_index=True)
+        abl[["features", "model", "n_train", "n_test", "MAE", "RMSE", "R2"]].to_csv(
+            C.TABLES / "regression_metrics_gauge_ablation.csv", index=False)
+        reg["ablation"] = abl
+        log("gauge-rainfall ablation:\n" + abl[["features", "model", "MAE", "RMSE", "R2"]].round(4)
+            .to_string(index=False))
+    elif args.rainfall_features == "on":
+        log("rainfall-analysis outputs not found for this taluk; regression uses ERA5 point weather only")
     reg["metrics"].to_csv(C.TABLES / "regression_metrics.csv", index=False)
     reg["predictions"].to_csv(C.TABLES / "regression_holdout_predictions.csv", index=False)
     log("regression:\n" + reg["metrics"][["model", "MAE", "RMSE", "R2"]].round(4).to_string(index=False))
@@ -147,7 +165,8 @@ def step_train(args, inside):
                      "validation": "repeated spatial GroupKFold"}, data=X)
     for name, m in reg["final"].items():
         save_bundle(m, C.MODELS / f"reg_{name}.joblib", reg["features"], "regressor",
-                    {"target": "next-month NDRE", "trained_on": "2023-2024 origins"}, data=R[reg["features"]])
+                    {"target": "next-month NDRE", "trained_on": "2023-2024 origins",
+                     "rainfall_features": info["regression_rainfall_features"]}, data=R[reg["features"]])
     state = {"df": df, "labels": labels, "label_info": info, "X": X, "clf": clf, "reg": reg}
     joblib.dump(state, C.MODELS / "_train_state.joblib")
     return state
@@ -258,6 +277,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
     ap.add_argument("--step", choices=STEPS + ["all"], default="all")
+    ap.add_argument("--rainfall-features", choices=["on", "off"], default="on",
+                    help="use WRD-SMS gauge features from the rainfall-analysis pipeline in the NDRE regression")
     ap.add_argument("--repeats", type=int, default=C.CV_REPEATS, help="spatial-CV repeats for YLD classification")
     ap.add_argument("--boundaries-file", type=Path, default=None,
                     help="optional KGIS/other taluk polygons replacing the geoBoundaries ADM3 layer")
