@@ -6,7 +6,8 @@ from pathlib import Path
 from qgis.core import QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
-from .algorithms import LoadOutputsAlgorithm, RunPipelineAlgorithm
+from .algorithms import (LabellingLayerAlgorithm, LoadOutputsAlgorithm, PredictCombinedAlgorithm,
+                         RunPipelineAlgorithm)
 
 ICON = str(Path(__file__).with_name("icon.png"))
 
@@ -24,3 +25,5 @@ class YLDProvider(QgsProcessingProvider):
     def loadAlgorithms(self):
         self.addAlgorithm(RunPipelineAlgorithm())
         self.addAlgorithm(LoadOutputsAlgorithm())
+        self.addAlgorithm(PredictCombinedAlgorithm())
+        self.addAlgorithm(LabellingLayerAlgorithm())

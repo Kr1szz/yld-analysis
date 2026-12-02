@@ -43,6 +43,8 @@ SENTINEL_MAPS = {
               "map_11_landcover_final"],
 }
 COMBINED = ["metric_comparison", "roc_baseline_vs_fused", "rainfall_forecasts", "rain_cov_by_class"]
+EXPERIMENTS = ["delta_kappa_by_variant", "permutation_null"]
+ANIMATION_SHEETS = {"sringeri": ["ndvi", "ndre", "fcc", "yld_spread", "rainfall"], "sulya": ["yld_spread"]}
 
 
 def jobs():
@@ -57,6 +59,11 @@ def jobs():
     yield OUT / "sentinel2" / "sringeri" / "labelling" / "chips_001.png", "sringeri_chips_001.jpg"
     for name in COMBINED:
         yield OUT / "combined" / "sringeri" / "figures" / f"{name}.png", f"combined_{name}.png"
+    for name in EXPERIMENTS:
+        yield OUT / "combined" / "sringeri" / "experiments" / "figures" / f"{name}.png", f"combined_experiments_{name}.png"
+    for aoi, names in ANIMATION_SHEETS.items():
+        for name in names:   # contact sheets of the month-by-month GIFs (a PDF cannot animate)
+            yield OUT / "sentinel2" / aoi / "animations" / f"{name}_sheet.png", f"{aoi}_anim_{name}_sheet.jpg"
 
 
 def main(argv=None) -> None:

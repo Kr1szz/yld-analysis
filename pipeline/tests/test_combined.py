@@ -156,3 +156,62 @@ def test_combined_bundle_runs_both_stages_and_excludes_outside_points(history, p
     p4 = fusion.predict_combined(path, non_canopy, history).set_index("point_id")
     assert p4.loc["P001", "prediction_status"] == "non_canopy"
     assert pd.isna(p4.loc["P001", "RandomForest_prob_atrisk"])
+
+
+# ----------------------------------------------------------------------------- robustness experiments
+from s2yld import fusion_experiments as fx  # noqa: E402
+
+
+def test_shuffled_forecasts_only_permute_values(history):
+    f, _ = rain.forecast_months(history, "Sringeri", fusion.forecast_dates())
+    s = fx.shuffled_forecasts(f, seed=3)
+    pd.testing.assert_frame_equal(s.drop(columns="predicted_rainfall_mm"), f.drop(columns="predicted_rainfall_mm"))
+    assert sorted(s.predicted_rainfall_mm) == sorted(f.predicted_rainfall_mm)
+    assert not np.array_equal(s.predicted_rainfall_mm, f.predicted_rainfall_mm)
+    pd.testing.assert_frame_equal(s, fx.shuffled_forecasts(f, seed=3))
+
+
+def test_era5_fill_keeps_observations_and_only_feeds_later_targets(history):
+    gap = history.date.between("2023-04-01", "2023-12-01")
+    h = history.assign(rainfall=history.rainfall.where(~gap))
+    era5 = pd.Series(7777., index=pd.date_range("2023-01-01", "2025-12-01", freq="MS"))
+    filled = fx.fill_gauge_gaps(h, era5)
+    pd.testing.assert_series_equal(filled.loc[~gap, "rainfall"], h.loc[~gap, "rainfall"])
+    assert (filled.loc[gap, "rainfall"] == 7777.).all() and filled.filled_from_era5.sum() == gap.sum()
+    base, _ = rain.forecast_months(h, "Sringeri", fusion.forecast_dates())
+    alt = fx.era5_filled_forecasts(h, era5)
+    early = alt.date < pd.Timestamp("2023-05-01")   # 2023 targets precede the gap: unchanged
+    pd.testing.assert_series_equal(alt.loc[early, "predicted_rainfall_mm"], base.loc[early, "predicted_rainfall_mm"])
+    assert (alt.loc[~early, "months_since_observation"] == 1).all()
+
+
+def test_oracle_uses_same_month_observations_and_needs_oracle_mode(history, points):
+    gap = history.date.eq(pd.Timestamp("2023-04-01"))
+    h = history.assign(rainfall=history.rainfall.where(~gap))
+    o = fx.observed_oracle(h)
+    assert o.predicted_rainfall_mm.isna().sum() == 1
+    assert (o.issued_at > o.date).all()          # not available before the month: an upper bound only
+    with pytest.raises(ValueError):
+        fusion.build_features(points, o)
+    _, fused, _ = fusion.build_features(points, o, oracle=True)
+    assert fused.filter(like="rain_cov_").notna().any().any()
+
+
+def _oof(pred_by_repeat, y):
+    rows = [{"model": "RandomForest", "repeat": r, "point_id": f"P{i:02d}", "y_true": y[i], "y_pred": p[i],
+             "prob_atrisk": float(p[i])} for r, p in enumerate(pred_by_repeat) for i in range(len(y))]
+    return pd.DataFrame(rows)
+
+
+def test_bootstrap_is_seeded_and_mcnemar_matches_exact_binomial():
+    from scipy.stats import binomtest
+    y = np.array([0, 1] * 15)
+    base = _oof([np.zeros(30, int)] * 3, y)
+    better = _oof([y.copy()] * 3, y)
+    a = fx.bootstrap_delta(base, better, "RandomForest", n_boot=200, seed=1)
+    b = fx.bootstrap_delta(base, better, "RandomForest", n_boot=200, seed=1)
+    assert a == b and a["delta_kappa"] == pytest.approx(1.0) and a["kappa_ci_low"] > 0
+    m = fx.mcnemar(base, better, "RandomForest")
+    assert (m["baseline_only_correct"], m["variant_only_correct"]) == (0, 15)
+    assert m["p_value_exact"] == pytest.approx(binomtest(15, 15, 0.5).pvalue)
+    assert fx._kappa(y, y) == pytest.approx(1.0)

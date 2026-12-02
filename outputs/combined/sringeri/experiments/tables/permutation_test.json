@@ -1,0 +1,9 @@
+{
+  "model": "RandomForest",
+  "repeats": 2,
+  "permutations": 19,
+  "real_delta_kappa": -0.008175195794163814,
+  "null_mean": -0.027835320592034144,
+  "null_std": 0.06987089915292065,
+  "p_value": 0.35
+}

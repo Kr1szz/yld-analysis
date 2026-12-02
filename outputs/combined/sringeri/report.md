@@ -10,24 +10,24 @@ Both variants use the same labelled locations, spatial folds and classifier grid
 
 | variant            | model        |   OA_mean |   Kappa_mean |   F1_macro_mean |   Recall_atrisk_mean |   ROC_AUC_mean |
 |:-------------------|:-------------|----------:|-------------:|----------------:|---------------------:|---------------:|
-| satellite_baseline | AdaBoost     |    0.4861 |      -0.0936 |          0.4476 |               0.3478 |         0.4516 |
-| satellite_baseline | RandomForest |    0.5556 |       0.0835 |          0.5325 |               0.5217 |         0.6202 |
-| satellite_baseline | SVM          |    0.6528 |      -0.0227 |          0.4302 |               0.0435 |         0.6211 |
-| rainfall_fused     | AdaBoost     |    0.5278 |       0.0057 |          0.4963 |               0.4348 |         0.5164 |
-| rainfall_fused     | RandomForest |    0.6250 |       0.2346 |          0.6080 |               0.6522 |         0.6211 |
-| rainfall_fused     | SVM          |    0.6250 |      -0.0429 |          0.4450 |               0.0870 |         0.5989 |
+| satellite_baseline | AdaBoost     |    0.5889 |       0.1123 |          0.5523 |               0.4783 |         0.5939 |
+| satellite_baseline | RandomForest |    0.6056 |       0.1627 |          0.5766 |               0.5391 |         0.6171 |
+| satellite_baseline | SVM          |    0.6750 |       0.0795 |          0.5028 |               0.1391 |         0.6034 |
+| rainfall_fused     | AdaBoost     |    0.5611 |       0.0637 |          0.5236 |               0.4609 |         0.5600 |
+| rainfall_fused     | RandomForest |    0.6111 |       0.1715 |          0.5813 |               0.5391 |         0.6110 |
+| rainfall_fused     | SVM          |    0.6417 |       0.0143 |          0.4789 |               0.1304 |         0.5975 |
 
 ![Baseline vs fused metrics](figures/metric_comparison.png)
 
-For context, predicting Healthy everywhere would achieve 68.1% accuracy and 0% At-risk recall. Accuracy alone is therefore a poor way to judge this imbalanced task. This run uses 1 spatial repeat(s) with five held-out geographic groups per repeat.
+For context, predicting Healthy everywhere would achieve 68.1% accuracy and 0% At-risk recall. Accuracy alone is therefore a poor way to judge this imbalanced task. This run uses 5 spatial repeat(s) with five held-out geographic groups per repeat.
 
 Changes below are fused minus baseline. A positive change is better for these metrics. These are descriptive results, not a statistical significance claim.
 
 | model        |   delta_macro_F1 |   delta_kappa |   delta_recall_atrisk |
 |:-------------|-----------------:|--------------:|----------------------:|
-| AdaBoost     |           0.0486 |        0.0993 |                0.0870 |
-| RandomForest |           0.0755 |        0.1511 |                0.1304 |
-| SVM          |           0.0148 |       -0.0202 |                0.0435 |
+| AdaBoost     |          -0.0287 |       -0.0486 |               -0.0174 |
+| RandomForest |           0.0047 |        0.0088 |                0.0000 |
+| SVM          |          -0.0239 |       -0.0652 |               -0.0087 |
 
 ![Out-of-fold ROC curves](figures/roc_baseline_vs_fused.png)
 

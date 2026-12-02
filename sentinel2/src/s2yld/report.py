@@ -197,8 +197,9 @@ def yld_section(train: dict, quality: dict, inside: pd.DataFrame, calibration, m
         "### Classification: Random Forest, SVM (calibrated RBF-SVC) and AdaBoost",
         "",
         "- **Features:** 2023 and 2024 Jan-Apr data only, for early warning.",
-        f"- **Validation:** repeated spatial GroupKFold ({C.N_SPATIAL_GROUPS} KMeans clusters × {C.CV_REPEATS} "
-        "repeats), with the correlation filter and RF top-8 selection inside each fold.",
+        f"- **Validation:** repeated blocked spatial CV ({C.N_SPATIAL_GROUPS} folds × {C.CV_REPEATS} repeats; "
+        f"{C.N_SPATIAL_GROUPS * C.BLOCKS_PER_FOLD} KMeans blocks re-allocated to folds in each repeat, every "
+        "partition distinct), with the correlation filter and RF top-8 selection inside each fold.",
         f"- **Best model:** {best_clf['model']}, OA {best_clf['OA_mean']:.2f} and κ {best_clf['Kappa_mean']:.2f}. "
         f"Targets are OA ≥ {C.TARGET_OA} and κ ≥ {C.TARGET_KAPPA}.",
         "",
@@ -290,8 +291,15 @@ def write_index() -> Path:
     for aoi in C.AOIS:
         C.set_aoi(aoi)
         p = C.MODELS / "_plantation_state.joblib"
+        acreage = C.TABLES / "plantation_acreage.csv"
         ha = pct = "n/a"
-        if p.exists():
+        if acreage.exists():
+            # The tracked table is enough; the (untracked) state file may be absent on a fresh checkout.
+            t = pd.read_csv(acreage)
+            row = t[t["map"].str.startswith("Final") & t["class"].eq("Arecanut")]
+            if len(row):
+                ha, pct = f"{row.area_ha.iloc[0]:,.0f}", f"{row.pct_of_taluk.iloc[0]:.1f}"
+        elif p.exists():
             pl = joblib.load(p)
             a = _final_area(pl).get("Arecanut", 0)
             ha, pct = f"{a:,.0f}", f"{100 * a / pl['taluk_ha']:.1f}"

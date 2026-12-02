@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from qgis.core import QgsApplication
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction
 
 from .algorithms import saved_repo
+from .compat import QAction
 from .provider import ICON, YLDProvider
 
 MENU = "&YLD Toolkit"
@@ -18,13 +18,16 @@ class YLDToolkitPlugin:
         self.actions = []
 
     def initProcessing(self):
-        self.provider = YLDProvider()
-        QgsApplication.processingRegistry().addProvider(self.provider)
+        if self.provider is None:  # QGIS may call this before initGui; register once
+            self.provider = YLDProvider()
+            QgsApplication.processingRegistry().addProvider(self.provider)
 
     def initGui(self):
         self.initProcessing()
         for text, alg_id, toolbar in (("Load YLD outputs…", "yld:load_outputs", True),
-                                      ("Run merged pipeline…", "yld:run_pipeline", False)):
+                                      ("Run merged pipeline…", "yld:run_pipeline", False),
+                                      ("Score points with the combined model…", "yld:predict_combined", False),
+                                      ("Prepare reference labelling layer…", "yld:labelling_layer", False)):
             action = QAction(QIcon(ICON), text, self.iface.mainWindow())
             action.triggered.connect(lambda _checked=False, a=alg_id: self._open(a))
             self.iface.addPluginToMenu(MENU, action)
@@ -45,5 +48,6 @@ class YLDToolkitPlugin:
     def _open(alg_id):
         import processing  # QGIS's processing plugin; available once QGIS has started
 
-        params = {"REPO": saved_repo()} if saved_repo() else {}
+        repo = saved_repo()
+        params = {"REPO": repo} if repo else {}
         processing.execAlgorithmDialog(alg_id, params)

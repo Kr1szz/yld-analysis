@@ -6,7 +6,7 @@
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-RF%20%7C%20SVM%20%7C%20AdaBoost-F7931E?logo=scikitlearn&logoColor=white)
 ![Sentinel-2](https://img.shields.io/badge/Sentinel--2-L2A%2C%2010%20m-1c5cab)
 ![QGIS](https://img.shields.io/badge/QGIS-plugin-589632?logo=qgis&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-72%20passing-0ca30c)
+[![tests](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml)
 
 ![Project overview: study area, data sources, headline results and the three-stage pipeline](docs/figures/project_overview.png)
 
@@ -44,16 +44,17 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 | **Sentinel-2 pipeline** | Cloud-masked composites from Microsoft Planetary Computer, calibrated against Earth Engine values (r = 0.90–0.97), and 15 vegetation indices. |
 | **Plantation map** | Random Forest, SVM and AdaBoost trained on rule-based weak labels, following the NRSC *Coffee Plantation Atlas* method; confidence-graded, with a stratified labelling kit for design-based accuracy assessment. |
 | **YLD risk** | NDRE decline adjusted for weather and season, classifiers evaluated with spatially blocked cross-validation, and field-check priority maps restricted to arecanut. |
-| **Rainfall–satellite fusion** | Month-by-month rainfall forecasts, each fitted only on earlier observations, enter the YLD classifiers as index–rainfall covariance features and are compared with a satellite-only baseline on identical spatial folds. |
+| **Rainfall–satellite fusion** | Month-by-month rainfall forecasts, each fitted only on earlier observations, enter the YLD classifiers as index–rainfall covariance features and are compared with a satellite-only baseline on identical spatial folds, with significance tests and a shuffled-rainfall control. |
 | **QGIS plugin** | Runs the pipeline and loads every output as styled layers. |
 
 ## What is new
 
-- **Rainfall–satellite fusion for YLD risk, evaluated as a paired experiment.** Forecast rainfall is linked to each garden's own January–April vegetation history, and the fused model is tested against a satellite-only model on the same points, folds and parameter grids. With Random Forest, Cohen's κ rises from 0.08 to 0.23 and at-risk recall from 0.52 to 0.65.
+- **Rainfall–satellite fusion for YLD risk, tested as a paired, leakage-free experiment with controls.** Forecast rainfall is linked to each garden's own January–April vegetation history, and the fused model is compared with a satellite-only model on the same points, folds and parameter grids. The comparison adds bootstrap intervals, a McNemar test, a shuffled-rainfall control, an ERA5-filled variant and an observed-rainfall upper bound. **Result: rainfall forecasts add no measurable skill** (Random Forest Δκ = +0.01, 95% CI −0.11 to 0.11). Even same-month observed rainfall gives only +0.08 (CI −0.04 to 0.19).
 - **A weather-adjusted YLD proxy at taluk scale from free satellite data.** Published YLD detection relies on UAV or leaf-photograph imagery. Here red-edge decline is adjusted for rainfall and season and mapped only on arecanut.
 - **A confidence-graded arecanut map for Sringeri and Sulya from Sentinel-2.** The NRSC coffee-atlas workflow is adapted to arecanut at 10 m, together with the sampling design needed to turn it into accuracy-assessed acreage.
-- **A documented negative result.** Gauge rainfall does not improve next-month NDRE forecasting. Rainfall helps in the risk classifier, not in short-term canopy forecasting.
-- **Leakage-free, reproducible evaluation.** Chronological hold-outs for time series, spatial blocking for points, origin-month joins between stages, and fingerprinted model bundles.
+- **Two documented negative results.** Gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. An earlier single-split estimate (κ 0.08 → 0.23) did not survive repeated, distinct spatial folds.
+- **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for both taluks (2023–2025), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
+- **Leakage-free, reproducible evaluation.** Chronological hold-outs for time series, repeated blocked spatial CV with distinct partitions, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, and CI that also tests the QGIS plugin inside QGIS.
 
 ## Pipeline
 
@@ -135,20 +136,48 @@ Random Forest improves on persistence by 13%. Adding gauge rainfall does not hel
 
 ### YLD risk and rainfall–satellite fusion (Sringeri)
 
-Satellite-only YLD classification with 95 proxy-labelled points reaches κ = 0.24 (Random Forest, five spatial repeats), far below the κ ≥ 0.80 target. The fusion experiment uses the 72 points inside the taluk boundary with complete January–April histories. It compares the same classifiers with and without the six rainfall-forecast features, on identical spatial folds:
+Satellite-only YLD classification with 95 proxy-labelled points reaches κ = 0.22 ± 0.09 (Random Forest, five distinct spatial repeats), far below the κ ≥ 0.80 target. The fusion experiment uses the 72 points inside the taluk boundary with complete January–April histories. It compares the same classifiers with and without the six rainfall-forecast features on identical spatial folds (mean ± std over five repeats):
 
 | Model | Variant | Overall accuracy | κ | Macro F1 | At-risk recall | ROC AUC |
 |---|---|---:|---:|---:|---:|---:|
-| Random Forest | Satellite only | 0.556 | 0.084 | 0.532 | 0.522 | 0.620 |
-| Random Forest | **+ rainfall forecasts** | **0.625** | **0.235** | **0.608** | **0.652** | 0.621 |
-| AdaBoost | Satellite only | 0.486 | −0.094 | 0.448 | 0.348 | 0.452 |
-| AdaBoost | + rainfall forecasts | 0.528 | 0.006 | 0.496 | 0.435 | 0.516 |
-| SVM | Satellite only | 0.653 | −0.023 | 0.430 | 0.043 | 0.621 |
-| SVM | + rainfall forecasts | 0.625 | −0.043 | 0.445 | 0.087 | 0.599 |
+| Random Forest | Satellite only | 0.606 ± 0.021 | 0.163 ± 0.032 | 0.577 ± 0.018 | 0.539 ± 0.024 | 0.617 ± 0.018 |
+| Random Forest | + rainfall forecasts | 0.611 ± 0.038 | 0.172 ± 0.066 | 0.581 ± 0.035 | 0.539 ± 0.039 | 0.611 ± 0.025 |
+| AdaBoost | Satellite only | 0.589 ± 0.029 | 0.112 ± 0.043 | 0.552 ± 0.023 | 0.478 ± 0.053 | 0.594 ± 0.037 |
+| AdaBoost | + rainfall forecasts | 0.561 ± 0.053 | 0.064 ± 0.089 | 0.524 ± 0.047 | 0.461 ± 0.125 | 0.560 ± 0.030 |
+| SVM | Satellite only | 0.675 ± 0.025 | 0.079 ± 0.084 | 0.503 ± 0.051 | 0.139 ± 0.071 | 0.603 ± 0.029 |
+| SVM | + rainfall forecasts | 0.642 ± 0.023 | 0.014 ± 0.064 | 0.479 ± 0.036 | 0.130 ± 0.043 | 0.598 ± 0.035 |
 
 ![Baseline versus fused metrics](outputs/combined/sringeri/figures/metric_comparison.png)
 
-The fused features improve κ, macro F1 and at-risk recall for Random Forest and AdaBoost; ROC AUC is unchanged. These are descriptive results from one spatial repeat on proxy labels, not a significance test. The bottleneck remains field-verified labels, which both pipelines accept (`--yld-labels-file`).
+**Robustness and significance** ([full report](outputs/combined/sringeri/experiments/report.md)):
+
+| Rainfall input (Random Forest unless noted) | Δκ vs satellite only | 95% bootstrap CI | Repeats with Δκ > 0 | McNemar p |
+|---|---:|---|---:|---:|
+| Forecasts (the deployable model) | +0.009 | −0.108 to 0.112 | 3 of 5 | 1.00 |
+| Forecasts, AdaBoost | −0.049 | −0.169 to 0.068 | 1 of 5 | 0.42 |
+| Forecasts, SVM | −0.065 | −0.151 to 0.021 | 1 of 5 | 0.69 |
+| Forecasts with the 2023 gauge gap filled from ERA5 | −0.004 | −0.132 to 0.110 | 2 of 5 | 1.00 |
+| Same-month *observed* rainfall (upper bound, not deployable) | +0.078 | −0.040 to 0.193 | 5 of 5 | 1.00 |
+
+In a shuffled-rainfall control, 19 random permutations of the forecasts perform about as well as the real ones (permutation p = 0.35). Rainfall forecasts therefore add no measurable information to the YLD classifier on these data. Observed rainfall, which is not available at forecast time, shows at most a small, non-significant gain.
+
+An earlier single-split run reported κ 0.08 → 0.23. That figure was an artefact of one favourable fold partition. Re-seeding KMeans for each repeat also turned out to reproduce the same three partitions, so the repeats were not independent. Repeats now re-allocate fixed spatial blocks and are checked to be distinct. The limiting factor remains field-verified labels, which both pipelines accept (`--yld-labels-file`).
+
+![Robustness of the fusion result](outputs/combined/sringeri/experiments/figures/delta_kappa_by_variant.png)
+
+### Month by month (2023–2025)
+
+Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the relative YLD-like decline on arecanut and rainfall change through the seasons. The strip under each map shows all 36 months and highlights the current one, so the trend stays readable through monsoon months without clear-sky imagery (shown in grey).
+
+| NDVI | NDRE |
+|---|---|
+| ![Monthly NDVI, Sringeri](outputs/sentinel2/sringeri/animations/ndvi.gif) | ![Monthly NDRE, Sringeri](outputs/sentinel2/sringeri/animations/ndre.gif) |
+| **YLD-like decline on arecanut (proxy)** | **Rainfall** |
+| ![Monthly decline, Sringeri](outputs/sentinel2/sringeri/animations/yld_spread.gif) | ![Monthly rainfall, Sringeri](outputs/sentinel2/sringeri/animations/rainfall.gif) |
+
+![Monthly false colour composite, Sringeri](outputs/sentinel2/sringeri/animations/fcc.gif)
+
+The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2023, standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months since January 2024 (minimum three). In Sringeri the persistent share rises to 2.8% of arecanut by mid-2024, then falls back to about 1.1% by December 2025 as many of those gardens record clear months without decline, so the layer shows where decline repeats, not an irreversible spread. The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
 
 <details>
 <summary><b>More figures</b></summary>
@@ -188,7 +217,11 @@ python3 pipeline/run_pipeline.py --stage rainfall        # rainfall stage only
 python3 pipeline/run_pipeline.py --stage sentinel --aoi sringeri --sentinel-step train,report
 python3 pipeline/run_pipeline.py --rainfall-features off # NDRE regression without gauge features
 python3 pipeline/run_pipeline.py --stage combined        # rainfall–satellite fusion experiment
+python3 pipeline/run_pipeline.py --stage combined --experiments   # + bootstrap, McNemar, ERA5/oracle, shuffled control
+python3 pipeline/run_pipeline.py --stage animate --aoi all        # monthly composites (network, ~1 h) + GIFs
 ```
+
+Every completed stage is recorded in `outputs/run_manifest.json`, together with the git commit, interpreter, package versions and SHA-256 hashes of its inputs.
 
 The fusion stage refuses to overwrite an evaluated run. Pass `--combined-output outputs/combined/<name>` for a new experiment. To score new Sringeri locations with the saved two-stage model:
 
@@ -231,8 +264,11 @@ Every stage writes to its own subfolder of `outputs/`:
 | `outputs/sentinel2/<taluk>/labelling/` | Blind 300-point reference sample (CSV/KML) with image chips |
 | `outputs/combined/sringeri/report.md` | Fusion experiment write-up |
 | `outputs/combined/sringeri/figures/`, `tables/`, `models/` | Comparison, ROC, forecast and feature plots; forecasts, features, metrics, out-of-fold predictions; the two-stage model bundle |
+| `outputs/combined/sringeri/experiments/` | Robustness of the fusion result: per-repeat deltas, bootstrap CIs, McNemar, ERA5-filled and oracle variants, shuffled-rainfall control |
+| `outputs/sentinel2/<taluk>/animations/` | Month-by-month GIFs (and MP4s) of NDVI, NDRE, false colour, YLD-like decline and rainfall, plus static contact sheets |
+| `outputs/run_manifest.json` | Provenance of the latest run of each stage |
 
-GeoTIFF rasters (composites, indices, land cover, confidence, risk) stay in `sentinel2/data/imagery/<taluk>/`. They are not tracked in git, and neither are the print-ready map PDFs or intermediate state files. Rerunning the pipeline regenerates them.
+GeoTIFF rasters (composites, indices, land cover, confidence, risk, and the monthly composites under `monthly/`) stay in `sentinel2/data/imagery/<taluk>/`. They are not tracked in git, and neither are the print-ready map PDFs or intermediate state files. Rerunning the pipeline regenerates them.
 
 ## Repository layout
 
@@ -250,7 +286,7 @@ yld-analysis/
 │   ├── docs/                 #   mathematical implementation (LaTeX), IMD acquisition notes
 │   └── tests/
 ├── sentinel2/                # Sentinel-2 arecanut and YLD mapping
-│   ├── src/s2yld/            #   extract, imagery, indices, plantation, labels, models, fusion, maps, report
+│   ├── src/s2yld/            #   extract, imagery, indices, plantation, labels, models, fusion, maps, animate, report
 │   ├── scripts/run_all.py    #   Sentinel-2 CLI
 │   ├── data/                 #   boundaries, raw points and ERA5, cached imagery (not tracked)
 │   └── tests/
@@ -260,7 +296,9 @@ yld-analysis/
 │   ├── figures/              #   project overview figure and its generator
 │   ├── presentation/         #   project slides
 │   └── references/           #   NRSC atlas, reference notes, earlier notebook
-├── qgis_plugin/              # YLD Toolkit plugin, tests and packaging
+├── qgis_plugin/              # YLD Toolkit plugin, tests (incl. real-QGIS tests via Docker) and packaging
+├── .github/workflows/        # CI: all test suites, plus the plugin inside qgis/qgis
+├── LICENSE                   # MIT
 └── pytest.ini
 ```
 
@@ -268,16 +306,18 @@ Component documentation: [rainfall/README.md](rainfall/README.md), [sentinel2/RE
 
 ## QGIS plugin
 
-The **YLD Toolkit** plugin (QGIS 3.22+) adds two Processing tools and a menu:
+The **YLD Toolkit** plugin (QGIS 3.22 or later, including QGIS 4 / Qt6) adds a menu and four Processing tools:
 
-- **Run merged pipeline:** runs `pipeline/run_pipeline.py` with a live log and a cancel button.
-- **Load YLD outputs:** adds a styled `YLD - <Taluk>` group with risk, arecanut confidence, land cover, indices, false-colour composites, DEM, WorldCover and Sentinel-1, boundaries, OSM roads and places, field points and rainfall tables. The colours match the PNG maps.
+- **Run merged pipeline:** runs any stage of `pipeline/run_pipeline.py` (including `combined` and `animate`) with a live log. Cancel stops the whole process tree.
+- **Load YLD outputs:** adds a styled `YLD - <Taluk>` group with risk, the combined model's point probabilities, arecanut confidence, land cover, indices, false-colour composites, DEM, WorldCover and Sentinel-1, boundaries, OSM roads and places, field points and rainfall tables. Optionally it also adds the monthly NDVI, NDRE and YLD-decline rasters with temporal ranges, so the QGIS Temporal Controller can play them. Colours match the PNG maps.
+- **Score points with the combined model:** wraps `run_combined.py predict`.
+- **Prepare reference labelling layer:** creates an editable GeoPackage with a class drop-down for the accuracy assessment.
 
 ```bash
-python3 qgis_plugin/package_plugin.py   # → qgis_plugin/dist/yld_toolkit-0.1.0.zip
+python3 qgis_plugin/package_plugin.py   # → qgis_plugin/dist/yld_toolkit-0.2.0.zip
 ```
 
-Install it with *Plugins → Manage and Install Plugins → Install from ZIP*.
+Install it with *Plugins → Manage and Install Plugins → Install from ZIP*. See [qgis_plugin/README.md](qgis_plugin/README.md).
 
 ## Project report
 
@@ -292,9 +332,10 @@ cd docs/report && tectonic YLD_Consolidated_Report.tex   # or: pdflatex (run twi
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest -q                              # rainfall (17) + fusion (13)
-(cd sentinel2 && .venv/bin/python -m pytest -q)            # Sentinel-2 (33)
-.venv/bin/python -m pytest -q qgis_plugin/tests            # plugin (9; 2 more need the imagery cache)
+.venv/bin/python -m pytest -q                              # rainfall (17) + fusion, experiments and run manifest (19)
+(cd sentinel2 && .venv/bin/python -m pytest -q)            # Sentinel-2 (43, including the animations)
+.venv/bin/python -m pytest -q qgis_plugin/tests            # plugin without QGIS (35)
+qgis_plugin/scripts/qgis_docker_test.sh                    # plugin inside QGIS (+9, Docker image qgis/qgis)
 ```
 
 All suites run offline. They cover:
@@ -302,15 +343,18 @@ All suites run offline. They cover:
 - workbook parsing, and gap and zero handling
 - leakage-free calendar features, chronological hold-outs, and forecasts that cannot see their target month
 - PDF extraction, index formulas and the reflectance offset
-- weak-label rules
+- weak-label rules, and repeated spatial folds that are distinct, balanced and never split a block
 - the stratified accuracy estimator, which reproduces Olofsson et al. (2014)
-- the origin-month gauge join, round trips of the fused-model bundle, and boundary filtering
-- the plugin's layer discovery
+- the origin-month gauge join, round trips of the fused-model bundle, boundary filtering, and the fusion experiments (shuffled control, ERA5 filling, bootstrap, McNemar)
+- the monthly decline proxy, persistence, ERA5 gap filling and GIF writing
+- the plugin: commands, layer discovery, the process-tree cancel, palettes and stage names against the pipeline, and packaging; inside QGIS, every layer's styling, the layer tree, temporal properties and the labelling layer
+
+[GitHub Actions](.github/workflows/tests.yml) runs every suite on each push and pull request, including the plugin inside `qgis/qgis:latest` and `qgis/qgis:ltr`.
 
 ## Limitations
 
 - **YLD labels are proxies** derived from spectral change, not field diagnoses. Treat the risk maps as a relative ranking for field visits.
-- **The fusion gain is preliminary.** It comes from one outcome year, 72 points and one spatial repeat, on proxy labels.
+- **Rainfall fusion shows no reliable gain** on 72 proxy-labelled points in one outcome year. A real effect smaller than about Δκ 0.1 cannot be excluded at this sample size.
 - **The arecanut map is a first pass** trained on weak labels; its area depends on the confidence threshold until the reference sample is labelled.
 - **10 m pixels** are larger than a single palm; arecanut, coffee, pepper and shade trees mix within a pixel.
 - **Monsoon cloud** removes most June–September optical observations.

@@ -107,6 +107,7 @@ SEED = 42
 CORR_THRESHOLD = 0.90
 N_SPATIAL_GROUPS = 5
 CV_REPEATS = 5
+BLOCKS_PER_FOLD = 3  # spatial blocks per outer fold; repeats re-allocate whole blocks to folds
 TARGET_OA = 0.85
 TARGET_KAPPA = 0.80
 NEXT_MONTH_MAX_GAP = 2

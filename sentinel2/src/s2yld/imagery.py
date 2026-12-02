@@ -7,6 +7,7 @@ temporal median. Saved as int16 (reflectance x 10000) GeoTIFFs.
 """
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -20,6 +21,12 @@ from . import config as C
 from .indices import raster_indices
 
 NODATA = -32768
+
+# Remote COG reads: without a timeout a stalled HTTPS connection blocks a worker forever.
+for _k, _v in {"GDAL_HTTP_TIMEOUT": "60", "GDAL_HTTP_CONNECTTIMEOUT": "20", "GDAL_HTTP_MAX_RETRY": "5",
+               "GDAL_HTTP_RETRY_DELAY": "3", "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+               "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.tiff"}.items():
+    os.environ.setdefault(_k, _v)
 
 
 def dn_to_reflectance(dn, baseline: float, offset: int = C.BOA_OFFSET, scale: float = C.QUANTIFICATION):
@@ -284,3 +291,95 @@ def run_imagery(boundaries: dict, points: pd.DataFrame | None, years=C.YEARS) ->
     if len(cmp):
         cmp.to_csv(C.TABLES / "raster_vs_points.csv", index=False)
     return {"composites": results, "post_monsoon": post, "calibration": cmp, "bounds_utm": bounds}
+
+
+# ----------------------------------------------------------------------------- monthly composites (animations)
+MONTHLY_BANDS = ["B03", "B04", "B05", "B08"]
+MONTHLY_MAX_CLOUD = 80        # scene-level filter; pixels are masked with SCL, so cloudy months still contribute
+MONTHLY_MIN_VALID = 0.05      # below this clear fraction (inside the taluk) a month counts as "no clear data"
+MONTHLY_RESOLUTION = 40       # m; an animation frame shows ~50 m per pixel, and 40 m reads 4x less than 20 m
+MONTHLY_MAX_DATES = 4
+
+
+def monthly_paths(year: int, month: int, out_dir: Path | None = None) -> dict[str, Path]:
+    d = (out_dir or C.IMAGERY / "monthly")
+    stem = f"s2_{year}_{month:02d}"
+    return {"NDVI": d / f"{stem}_NDVI.tif", "NDRE": d / f"{stem}_NDRE.tif", "FCC": d / f"{stem}_fcc.tif",
+            "empty": d / f"{stem}_empty.json"}
+
+
+def build_monthly_indices(year: int, month: int, bounds_utm, inside_mask_fn=None, out_dir: Path | None = None,
+                          resolution: int = MONTHLY_RESOLUTION, max_dates: int = MONTHLY_MAX_DATES) -> dict:
+    """Cloud-masked median composite of one calendar month: NDVI, NDRE and a NIR/Red/Green FCC stack.
+
+    Writes ``s2_<year>_<MM>_{NDVI,NDRE}.tif`` (float32) and ``s2_<year>_<MM>_fcc.tif`` (int16 reflectance x 1e4,
+    bands B08/B04/B03). Months without scenes, or with less than ``MONTHLY_MIN_VALID`` clear pixels inside the
+    taluk (``inside_mask_fn(meta) -> bool array``), are recorded as ``s2_<year>_<MM>_empty.json`` instead.
+    Existing outputs are reused, so an interrupted run resumes.
+    """
+    import json
+
+    from odc.stac import load as odc_load
+
+    from .indices import ndre, ndvi
+
+    p = monthly_paths(year, month, out_dir)
+    if p["empty"].exists():
+        return {"year": year, "month": month, "empty": True, **json.loads(p["empty"].read_text())}
+    if p["NDVI"].exists() and p["NDRE"].exists() and p["FCC"].exists():
+        with rasterio.open(p["NDVI"]) as src:
+            tags, res = src.tags(), src.res[0]
+        if abs(res - resolution) < 1e-6:  # a cache built at another resolution is rebuilt (grids must match)
+            return {"year": year, "month": month, "empty": False, "n_dates": int(tags.get("n_dates", 0)),
+                    "valid_fraction": float(tags.get("valid_fraction", "nan")), "paths": p}
+    p["NDVI"].parent.mkdir(parents=True, exist_ok=True)
+    start = f"{year}-{month:02d}-01"
+    end = (pd.Timestamp(start) + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
+
+    def empty(reason: str, **extra) -> dict:
+        info = {"reason": reason, **extra}
+        p["empty"].write_text(json.dumps(info))
+        return {"year": year, "month": month, "empty": True, **info}
+
+    items = search_items(_utm_to_lonlat_bbox(bounds_utm), start, end, max_cloud=MONTHLY_MAX_CLOUD,
+                         max_items=max_dates)
+    if not items:
+        return empty("no Sentinel-2 scenes below the scene cloud limit", n_dates=0, valid_fraction=0.0)
+    baselines = sorted({float(it.properties.get("s2:processing_baseline", "0")) for it in items})
+    if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
+        raise RuntimeError(f"Mixed processing baselines in {start}..{end}: {baselines}")
+    n_dates = len({it.datetime.date() for it in items})
+    ds = odc_load(_sign_items(items), bands=MONTHLY_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
+                  x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]), groupby="solar_day",
+                  chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"},
+                  fail_on_error=False)  # an unreadable scene becomes no-data instead of failing the month
+    valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
+    comp = xr.Dataset({b: dn_to_reflectance(ds[b], min(baselines)).where(valid).median("time", skipna=True)
+                       for b in MONTHLY_BANDS}).compute()
+    xs, ys = comp.x.values, comp.y.values
+    res = float(xs[1] - xs[0])
+    transform = rasterio.transform.from_origin(xs[0] - res / 2, ys[0] + res / 2, res, res)
+    meta = {"transform": transform, "crs": C.UTM, "shape": (len(ys), len(xs))}
+    finite = np.isfinite(comp["B08"].values) & np.isfinite(comp["B04"].values)
+    inside = inside_mask_fn(meta) if inside_mask_fn else np.ones(meta["shape"], bool)
+    vf = float(finite[inside].mean()) if inside.any() else 0.0
+    if vf < MONTHLY_MIN_VALID:
+        return empty(f"clear fraction {vf:.3f} below {MONTHLY_MIN_VALID}", n_dates=n_dates, valid_fraction=vf)
+    tags = {"year": str(year), "month": str(month), "n_dates": str(n_dates), "valid_fraction": f"{vf:.4f}",
+            "processing_baselines": ",".join(map(str, baselines)),
+            "source": "Sentinel-2 L2A, Microsoft Planetary Computer; SCL-masked monthly median"}
+    b3, b4, b5, b8 = (comp[b].values.astype("float32") for b in MONTHLY_BANDS)
+    for name, arr in (("NDVI", ndvi(b8, b4)), ("NDRE", ndre(b8, b5))):
+        _write_single(np.asarray(arr, dtype="float32"), meta, p[name], name)
+        with rasterio.open(p[name], "r+") as dst:
+            dst.update_tags(**tags)
+    fcc = np.stack([b8, b4, b3])
+    data = np.where(np.isfinite(fcc), np.round(fcc * C.QUANTIFICATION), NODATA).astype("int16")
+    with rasterio.open(p["FCC"], "w", driver="GTiff", height=data.shape[1], width=data.shape[2], count=3,
+                       dtype="int16", crs=C.UTM, transform=transform, nodata=NODATA, compress="deflate",
+                       predictor=2, tiled=True, blockxsize=512, blockysize=512) as dst:
+        dst.write(data)
+        for i, b in enumerate(("B08", "B04", "B03"), start=1):
+            dst.set_band_description(i, b)
+        dst.update_tags(**tags, scale="reflectance = value / 10000")
+    return {"year": year, "month": month, "empty": False, "n_dates": n_dates, "valid_fraction": vf, "paths": p}

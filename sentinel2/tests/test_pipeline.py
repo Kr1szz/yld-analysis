@@ -223,3 +223,22 @@ def test_load_gauge_features_keeps_missing_as_nan(tmp_path):
     assert len(g) == 3 and np.isnan(g["gauge_rain_mm"].iloc[1]) and g["gauge_rain_mm"].iloc[2] == 0.0
     assert load_gauge_features("Nowhere", csv) is None
     assert load_gauge_features("Sringeri", tmp_path / "missing.csv") is None
+
+
+# ------------------------------------------------------------------ repeated spatial CV
+def test_spatial_folds_are_distinct_balanced_and_block_preserving():
+    from s2yld.models import spatial_folds
+    rng = np.random.default_rng(1)
+    xy = np.column_stack([75.2 + rng.random(72) * 0.2, 13.35 + rng.random(72) * 0.15])
+    folds, blocks = spatial_folds(xy, repeats=5)
+    assert len(folds) == 5
+    parts = {frozenset(frozenset(np.flatnonzero(f == k)) for k in range(C.N_SPATIAL_GROUPS)) for f in folds}
+    assert len(parts) == 5                                  # no duplicated repeat
+    for f in folds:
+        assert set(np.unique(f)) == set(range(C.N_SPATIAL_GROUPS))
+        assert all(len(np.unique(f[blocks == b])) == 1 for b in np.unique(blocks))  # blocks never split
+        sizes = np.bincount(f)
+        assert sizes.max() - sizes.min() <= np.bincount(blocks).max()  # greedy balance
+    # deterministic, and a shorter run is a prefix of a longer one (permutation tests use repeats 0..1)
+    again, _ = spatial_folds(xy, repeats=2)
+    assert all((a == b).all() for a, b in zip(again, folds[:2]))

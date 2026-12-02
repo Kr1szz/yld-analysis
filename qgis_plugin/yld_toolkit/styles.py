@@ -1,18 +1,22 @@
 """Open and style the pipeline layers in QGIS (palettes match the pipeline's PNG maps)."""
 from __future__ import annotations
 
-from qgis.core import (QgsCategorizedSymbolRenderer, QgsColorRampShader, QgsContrastEnhancement,
-                       QgsFillSymbol, QgsLineSymbol, QgsMarkerSymbol, QgsMultiBandColorRenderer,
-                       QgsPalettedRasterRenderer, QgsPalLayerSettings, QgsRasterBandStats, QgsRasterLayer,
-                       QgsRasterShader, QgsRectangle, QgsRendererCategory, QgsSingleBandGrayRenderer,
-                       QgsSingleBandPseudoColorRenderer, QgsTextBufferSettings, QgsTextFormat, QgsVectorLayer,
+import math
+
+from qgis.core import (QgsCategorizedSymbolRenderer, QgsColorRampShader, QgsContrastEnhancement, QgsDateTimeRange,
+                       QgsEditorWidgetSetup, QgsFillSymbol, QgsGradientColorRamp, QgsGraduatedSymbolRenderer,
+                       QgsLineSymbol, QgsMarkerSymbol, QgsMultiBandColorRenderer, QgsPalettedRasterRenderer,
+                       QgsPalLayerSettings, QgsRasterLayer, QgsRasterShader, QgsRectangle, QgsRendererCategory,
+                       QgsRendererRange, QgsSingleBandGrayRenderer, QgsSingleBandPseudoColorRenderer,
+                       QgsSingleSymbolRenderer, QgsTextBufferSettings, QgsTextFormat, QgsVectorLayer,
                        QgsVectorLayerSimpleLabeling)
+from qgis.PyQt.QtCore import QDate, QDateTime, QTime
 from qgis.PyQt.QtGui import QColor, QFont
 
-from . import core
+from . import compat, core
 
-# value ranges for continuous rasters (None = 2-98 % cumulative cut of the data)
-INDEX_RANGES = {"index_ndvi": (0.2, 0.9), "index_ndre": (0.1, 0.6), "index_ndmi": (-0.1, 0.5)}
+# value ranges for continuous rasters (others use a 2-98 % cumulative cut of the data)
+INDEX_RANGES = {f"index_{ix.lower()}": rng for ix, (_, rng) in core.INDEX_STYLES.items()}
 
 
 def open_layer(spec: core.LayerSpec):
@@ -28,14 +32,44 @@ def open_layer(spec: core.LayerSpec):
         layer = QgsVectorLayer(core.csv_table_uri(spec.path), spec.name, "delimitedtext")
     else:
         raise ValueError(f"unknown layer kind {spec.kind!r}")
-    return layer if layer.isValid() else None
+    if not layer.isValid():
+        return None
+    if spec.subset and not layer.setSubsetString(spec.subset):
+        return None
+    return layer
 
 
 def apply_style(layer, spec: core.LayerSpec) -> None:
     fn = _STYLES.get(spec.style)
     if fn is not None:
         fn(layer, spec)
-        layer.triggerRepaint()
+    if spec.temporal:
+        apply_temporal(layer, *spec.temporal)
+    if spec.editable and spec.sublayer == "reference_points":
+        set_label_value_map(layer)
+    layer.triggerRepaint()
+
+
+def apply_temporal(layer, start_iso: str, end_iso: str) -> None:
+    """Show the layer only for [start, end) in the Temporal Controller (monthly rasters)."""
+    props = layer.temporalProperties()
+    props.setMode(compat.FIXED_TEMPORAL_RANGE)
+    props.setFixedTemporalRange(QgsDateTimeRange(_qdt(start_iso), _qdt(end_iso), True, False))
+    props.setIsActive(True)
+
+
+def _qdt(iso: str):
+    y, m, d = (int(v) for v in iso[:10].split("-"))
+    return QDateTime(QDate(y, m, d), QTime(0, 0))
+
+
+def set_label_value_map(layer) -> None:
+    """Drop-down of the four reference classes on the 'label' field (what labelkit.read_reference accepts)."""
+    idx = layer.fields().indexOf("label")
+    if idx < 0:
+        return
+    layer.setEditorWidgetSetup(idx, QgsEditorWidgetSetup(
+        "ValueMap", {"map": [{name: name} for name in core.REFERENCE_LABELS]}))
 
 
 # ------------------------------------------------------------------ rasters
@@ -47,11 +81,17 @@ def _paletted(classes):
 
 
 def _cut(layer, band, lo=0.02, hi=0.98):
+    """2-98 % cumulative cut, falling back to min/max; (0, 1) if the band has no valid data at all."""
+    vmin = vmax = float("nan")
     try:
         vmin, vmax = layer.dataProvider().cumulativeCut(band, lo, hi, QgsRectangle(), 250000)
-    except Exception:  # noqa: BLE001 - fall back to full statistics
-        stats = layer.dataProvider().bandStatistics(band, QgsRasterBandStats.Min | QgsRasterBandStats.Max)
+    except Exception:  # noqa: BLE001 - provider without histogram support
+        pass
+    if not (math.isfinite(vmin) and math.isfinite(vmax)) or vmin >= vmax:
+        stats = layer.dataProvider().bandStatistics(band, compat.STATS_MIN | compat.STATS_MAX)
         vmin, vmax = stats.minimumValue, stats.maximumValue
+    if not (math.isfinite(vmin) and math.isfinite(vmax)) or vmin >= vmax:
+        return 0.0, 1.0
     return vmin, vmax
 
 
@@ -62,7 +102,7 @@ def _pseudocolor(colors, vrange=None):
         items = [QgsColorRampShader.ColorRampItem(vmin + (vmax - vmin) * i / n, QColor(c),
                                                   f"{vmin + (vmax - vmin) * i / n:.2f}") for i, c in enumerate(colors)]
         ramp = QgsColorRampShader(vmin, vmax)
-        ramp.setColorRampType(QgsColorRampShader.Interpolated)
+        ramp.setColorRampType(compat.INTERPOLATED)
         ramp.setColorRampItemList(items)
         shader = QgsRasterShader()
         shader.setRasterShaderFunction(ramp)
@@ -98,16 +138,21 @@ def _fcc(layer, spec):
 
 
 # ------------------------------------------------------------------ vectors
+# Each style sets a fresh renderer instead of editing layer.renderer(), which is not always single-symbol.
+def _single(layer, symbol):
+    layer.setRenderer(QgsSingleSymbolRenderer(symbol))
+
+
 def _outline(color, width, dashed=False):
     def style(layer, spec):
-        sym = QgsFillSymbol.createSimple({"color": "0,0,0,0", "outline_color": color, "outline_width": str(width),
-                                          "outline_style": "dash" if dashed else "solid"})
-        layer.renderer().setSymbol(sym)
+        _single(layer, QgsFillSymbol.createSimple({"color": "0,0,0,0", "outline_color": color,
+                                                   "outline_width": str(width),
+                                                   "outline_style": "dash" if dashed else "solid"}))
     return style
 
 
 def _roads(layer, spec):
-    layer.renderer().setSymbol(QgsLineSymbol.createSimple({"color": "#7a7a7a", "width": "0.35"}))
+    _single(layer, QgsLineSymbol.createSimple({"color": "#7a7a7a", "width": "0.35"}))
 
 
 def _labels(layer, field, size=9):
@@ -127,7 +172,7 @@ def _labels(layer, field, size=9):
 
 
 def _places(layer, spec):
-    layer.renderer().setSymbol(QgsMarkerSymbol.createSimple({"name": "circle", "color": "#111111", "size": "1.6"}))
+    _single(layer, QgsMarkerSymbol.createSimple({"name": "circle", "color": "#111111", "size": "1.6"}))
     if layer.fields().indexOf("name") >= 0:
         _labels(layer, "name")
 
@@ -143,22 +188,40 @@ def _yld_points(layer, spec):
     for value, color in core.YLD_CLASSES:
         sym = QgsMarkerSymbol.createSimple({"name": "circle", "color": color, "outline_color": "white", "size": "2.6"})
         cats.append(QgsRendererCategory(value, sym, value))
+    # anything else (a renamed class, an empty cell) stays visible as a grey "other" point
+    cats.append(QgsRendererCategory(None, QgsMarkerSymbol.createSimple(
+        {"name": "circle", "color": "#cccccc", "outline_color": "white", "size": "2.0"}), "Other"))
     layer.setRenderer(QgsCategorizedSymbolRenderer("class", cats))
 
 
 def _reference(layer, spec):
-    layer.renderer().setSymbol(QgsMarkerSymbol.createSimple({"name": "cross2", "color": "#d40000", "size": "2.4"}))
+    _single(layer, QgsMarkerSymbol.createSimple({"name": "cross2", "color": "#d40000", "size": "2.4"}))
+
+
+def _combined_points(layer, spec):
+    """Fused-model points graded by Random Forest P(At-risk) on the risk ramp (five equal 0.2 bins)."""
+    field = "RandomForest_prob_atrisk"
+    if layer.fields().indexOf(field) < 0:
+        return
+    ranges = []
+    for i, color in enumerate(core.RISK_RAMP):
+        lo, hi = i / len(core.RISK_RAMP), (i + 1) / len(core.RISK_RAMP)
+        sym = QgsMarkerSymbol.createSimple({"name": "circle", "color": color, "outline_color": "#333333",
+                                            "size": "2.8"})
+        ranges.append(QgsRendererRange(lo, hi, sym, f"{lo:.1f} - {hi:.1f}"))
+    renderer = QgsGraduatedSymbolRenderer(field, ranges)
+    renderer.setSourceColorRamp(QgsGradientColorRamp(QColor(core.RISK_RAMP[0]), QColor(core.RISK_RAMP[-1])))
+    layer.setRenderer(renderer)
 
 
 _STYLES = {
     "landcover": _paletted(core.LANDCOVER_CLASSES),
     "confidence": _paletted(core.CONFIDENCE_CLASSES),
+    "decline": _paletted(core.DECLINE_CLASSES),
     "worldcover": _paletted(core.WORLDCOVER_CLASSES),
     "risk": _pseudocolor(core.RISK_RAMP, (0.0, 1.0)),
     "areca_prob": _pseudocolor(core.ARECA_RAMP, (0.0, 1.0)),
-    "index_ndvi": _pseudocolor(core.INDEX_RAMP),
-    "index_ndre": _pseudocolor(core.INDEX_RAMP),
-    "index_ndmi": _pseudocolor(core.INDEX_RAMP),
+    **{f"index_{ix.lower()}": _pseudocolor(ramp, rng) for ix, (ramp, rng) in core.INDEX_STYLES.items()},
     "dem": _pseudocolor(["#1a9850", "#a6d96a", "#fee08b", "#d9a066", "#8c5a3c", "#f5f5f5"]),
     "slope": _pseudocolor(["#ffffcc", "#fd8d3c", "#800026"], (0.0, 40.0)),
     "gray": _gray,
@@ -170,4 +233,5 @@ _STYLES = {
     "places": _places,
     "yld_points": _yld_points,
     "reference": _reference,
+    "combined_points": _combined_points,
 }

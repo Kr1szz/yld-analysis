@@ -1,0 +1,58 @@
+"""Test helpers: paths, and a synthetic repository with every output the plugin looks for."""
+from __future__ import annotations
+
+from pathlib import Path
+
+PLUGIN = Path(__file__).resolve().parents[1] / "yld_toolkit"
+REPO = PLUGIN.parents[1]
+
+ACREAGE = ("map,class,area_ha,pct_of_taluk\n"
+           "Final (RF + terrain),Arecanut,12910,29.1\n"
+           "Final (RF + terrain),Forest & other tree crops,20000,45.0\n"
+           "Final (RF + terrain),Other vegetation,10000,22.5\n"
+           "Final (RF + terrain),Non-vegetation,1500,3.4\n"
+           "Final (RF + terrain),No data,1,0.0\n"
+           "RandomForest (unconstrained),Arecanut,21000,47.3\n")
+
+
+def make_repo(root: Path, *, aoi: str = "sringeri", dry_years=(2022, 2024), post_years=(2024,),
+              s1_years=(2025,), monthly=((2024, 12), (2025, 1)), combined: bool = True) -> Path:
+    """Empty files at every path discover_layers looks for (years deliberately not the hard-coded 2023-2025)."""
+    def touch(rel: str, text: str = "") -> None:
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+    touch("pipeline/run_pipeline.py")
+    (root / "rainfall").mkdir(exist_ok=True)
+    s2, img = "sentinel2/data", f"sentinel2/data/imagery/{aoi}"
+    touch(f"{s2}/boundaries/admin_boundaries_{aoi}.gpkg")
+    touch(f"{s2}/boundaries/osm_{aoi}.gpkg")
+    for name in ("arecanut_confidence_RF", "landcover_final", "p_arecanut_RandomForest", "anc_dem", "anc_worldcover",
+                 *(f"landcover_{m}" for m in ("RandomForest", "SVM", "AdaBoost")),
+                 *(f"risk_probability_{m}" for m in ("RandomForest", "SVM", "AdaBoost"))):
+        touch(f"{img}/{name}.tif")
+    for y in dry_years:
+        touch(f"{img}/s2_{y}_dry.tif")
+        for ix in ("NDVI", "NDRE", "NDMI"):
+            touch(f"{img}/s2_{y}_dry_{ix}.tif")
+    for y in post_years:
+        touch(f"{img}/s2_{y}_post.tif")
+    for y in s1_years:
+        touch(f"{img}/anc_s1_{y}_dry.tif")
+    for y, m in monthly:
+        for kind in ("NDVI", "NDRE", "decline", "fcc"):
+            touch(f"{img}/monthly/s2_{y}_{m:02d}_{kind}.tif")
+    out = f"outputs/sentinel2/{aoi}"
+    touch(f"{out}/tables/labels.csv", "point_id,lon,lat,class\n")
+    touch(f"{out}/labelling/reference_points.csv", "id,lon,lat,label,notes\n")
+    touch(f"{out}/tables/plantation_acreage.csv", ACREAGE)
+    touch(f"{out}/tables/monthly_rainfall_complete.csv", "date,era5_mm\n")
+    touch("outputs/rainfall/analysis/rainfall_monthly_integration.csv", "date,location,rainfall\n")
+    if combined:
+        c = f"outputs/combined/{aoi}"
+        touch(f"{c}/tables/final_fit_predictions.csv", "point_id,lon,lat,RandomForest_prob_atrisk\n")
+        touch(f"{c}/tables/classification_comparison.csv", "model\n")
+        touch(f"{c}/experiments/tables/delta_summary.csv", "model\n")
+        touch(f"{c}/models/combined_model.joblib")
+    return root

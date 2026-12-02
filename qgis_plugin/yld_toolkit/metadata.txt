@@ -1,16 +1,28 @@
 [general]
 name=YLD Toolkit
 qgisMinimumVersion=3.22
+qgisMaximumVersion=4.99
+supportsQt6=True
 description=Run the merged rainfall + Sentinel-2 arecanut Yellow Leaf Disease pipeline and load its styled maps.
-version=0.1.0
+version=0.2.0
 author=Gopal Krishna JS
 email=kriszzgfx@gmail.com
 about=Processing tools for the YLD repository (Sringeri and Sulya taluks, Karnataka). "Run merged pipeline" runs run_pipeline.py (WRD-SMS rainfall analytics, then Sentinel-2 plantation mapping, YLD risk and next-month NDRE forecasting) with the pipeline's own virtual environments, and streams the log. "Load YLD outputs" adds arecanut confidence, land cover, YLD risk, vegetation indices, false colour composites, ancillary layers, boundaries, OSM context, field points and rainfall tables in a styled layer group. Risk layers come from proxy labels and are relative field-check priorities, not diagnoses.
 tracker=https://github.com/Kr1szz/yld-analysis/issues
 repository=https://github.com/Kr1szz/yld-analysis
+homepage=https://github.com/Kr1szz/yld-analysis/tree/main/qgis_plugin
 tags=remote sensing,sentinel-2,agriculture,plant disease,rainfall,processing
 category=Analysis
 icon=icon.png
 experimental=True
 deprecated=False
 hasProcessingProvider=yes
+changelog=0.2.0
+    - QGIS 4 / Qt6 support (scoped enums with fallbacks for 3.22-3.34)
+    - Cancel now stops the whole pipeline process tree, also during silent steps; unbuffered UTF-8 log
+    - New stages in "Run merged pipeline": combined (with robustness experiments) and animate
+    - New tools: score points with the combined rainfall + satellite model; editable reference labelling layer
+    - Load YLD outputs: combined-model points, monthly NDVI/NDRE/YLD-decline layers for the Temporal Controller,
+      years discovered from disk, rainfall table filtered per taluk, palettes and index ranges matching the maps
+    0.1.0
+    - First release: run the merged pipeline and load its styled outputs

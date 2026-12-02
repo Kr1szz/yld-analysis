@@ -1,0 +1,6 @@
+variant,model,baseline_only_correct,variant_only_correct,both_correct,both_wrong,p_value_exact
+forecast,AdaBoost,9,5,35,23,0.4239501953125
+forecast,RandomForest,3,3,41,25,1.0
+forecast,SVM,4,2,43,23,0.6875
+era5_filled,RandomForest,3,3,41,25,1.0
+observed_oracle,RandomForest,3,4,41,24,1.0

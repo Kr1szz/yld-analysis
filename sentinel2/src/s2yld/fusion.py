@@ -53,9 +53,14 @@ def restrict_to_boundary(points: pd.DataFrame, boundary) -> tuple[pd.DataFrame, 
     return points[points.point_id.isin(ids)].copy(), len(pts) - len(ids)
 
 
-def build_features(points: pd.DataFrame, forecasts: pd.DataFrame,
-                   location: str = "Sringeri") -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def build_features(points: pd.DataFrame, forecasts: pd.DataFrame, location: str = "Sringeri",
+                   *, oracle: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Return paired baseline/fused feature tables and monthly audit rows.
+
+    ``oracle=True`` is only for the robustness experiment that feeds same-month *observed* rainfall
+    instead of forecasts: such values may be missing and are not issued before their month, so the
+    missing-value and information-cutoff checks on the rainfall column are skipped by design. The
+    result is an upper bound, never a deployable model.
 
     Both variants get the same satellite means and coverage counts. Only the
     fused variant gets rain/vegetation covariances, so any difference cannot be
@@ -73,16 +78,19 @@ def build_features(points: pd.DataFrame, forecasts: pd.DataFrame,
         raise ValueError(f"Forecast audit table requires {sorted(required)}")
     for name in ("date", "issued_at", "model_training_end"):
         f[name] = pd.to_datetime(f[name])
-    if f[list(required)].isna().any().any():
+    checked = [c for c in required if not (oracle and c == "predicted_rainfall_mm")]
+    if f[checked].isna().any().any():
         raise ValueError("Forecast audit contains missing values")
     if not f.location.eq(location).all() or f.date.duplicated().any():
         raise ValueError("Forecasts must contain one location and unique monthly keys")
     if set(f.date) != set(forecast_dates()):
         raise ValueError("Forecast months do not match the trained 2023/2024 dry-season window")
-    if not ((f.model_training_end < f.date) & (f.issued_at < f.date)
-            & (f.model_training_end <= f.issued_at)).all():
+    if not oracle and not ((f.model_training_end < f.date) & (f.issued_at < f.date)
+                           & (f.model_training_end <= f.issued_at)).all():
         raise ValueError("Forecasts contain a future training observation or invalid issue date")
     rain = f.predicted_rainfall_mm.to_numpy(dtype=float)
+    if oracle:
+        rain = rain[~np.isnan(rain)]
     if not np.isfinite(rain).all() or (rain < 0).any():
         raise ValueError("Forecast rainfall must be finite and nonnegative")
     monthly = d[d.year.isin(YEARS) & d.month.isin(C.DRY_MONTHS) & ~d.qa_contaminated]

@@ -29,7 +29,11 @@
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figures/}}
+% ragged-right table columns: narrow justified cells leave large gaps
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash\hspace{0pt}}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash\hspace{0pt}}X}
 \onehalfspacing
+\setlength{\emergencystretch}{3em} % avoid overfull lines around long \texttt names
 \setlength{\parskip}{4pt}
 \captionsetup{font=small,labelfont=bf}
 
@@ -161,7 +165,7 @@ Yellow Leaf Disease (YLD), caused by a phytoplasma, can reduce arecanut (\emph{A
 
 The \emph{rainfall stage} cleans the Karnataka WRD-SMS monthly rain-gauge records for 2021--2026 without imputing missing months, builds calendar-aligned lag and accumulation features, and evaluates Random Forest and RBF Support Vector Regression on a strictly chronological 12-month hold-out. The \emph{Sentinel-2 stage} (i) parses a Google Earth Engine export of 2{,}624 point-month observations at 100 sample points (2023--2025), (ii) builds cloud-masked Sentinel-2 Level-2A median composites from Microsoft Planetary Computer, calibrated against the Earth Engine values ($r = 0.90$--$0.97$ for all six bands), (iii) computes the 15 vegetation indices of the project specification, (iv) maps arecanut plantations into four land-cover classes with Random Forest, Support Vector Machine and AdaBoost classifiers trained on rule-based weak labels and graded by confidence, following the methodology of the NRSC Coffee Plantation Atlas, (v) derives weather-adjusted YLD-risk labels and trains Random Forest, SVM and AdaBoost classifiers and regressors, and (vi) produces atlas-style maps with district and taluk borders, False Colour Composites, risk-priority maps and acreage statistics. The \emph{fusion stage} refits a rainfall forecaster before every January--April month of 2023 and 2024 using only earlier observations, summarises how each garden's NDRE, NDMI and NDVI co-vary with those forecasts in six features, and compares YLD classifiers with and without them on identical spatial folds.
 
-The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}529~ha (33.8\%) of Sulya under arecanut (high and moderate confidence), with a stated uncertainty range; a stratified labelling kit and a design-based accuracy estimator (Olofsson et al., 2014) are provided to convert this into an accuracy-assessed estimate. Random Forest forecasts monthly rainfall with a hold-out MAE of 253~mm at Sringeri and 203~mm at Sulya, ahead of seasonal-naive and persistence baselines. Next-month NDRE forecasting with Random Forest achieves a hold-out MAE of 0.0281 ($R^2 = 0.78$), 13\% better than persistence; adding gauge-rainfall features does not improve it (0.0287). Satellite-only classification of proxy YLD-risk labels reaches $\kappa = 0.24$. In the paired fusion experiment on 72 points, the rainfall-forecast features raise Random Forest $\kappa$ from 0.08 to 0.23 and At-risk recall from 0.52 to 0.65, with ROC-AUC unchanged. All values remain well short of the target $\kappa \ge 0.80$, which identifies field-verified labels as the critical next step. The report documents the system design, the mathematical foundations with proofs, the mapping and polygon techniques, the classification categories, and the testing of the system.
+The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}529~ha (33.8\%) of Sulya under arecanut (high and moderate confidence), with a stated uncertainty range; a stratified labelling kit and a design-based accuracy estimator (Olofsson et al., 2014) are provided to convert this into an accuracy-assessed estimate. Random Forest forecasts monthly rainfall with a hold-out MAE of 253~mm at Sringeri and 203~mm at Sulya, ahead of seasonal-naive and persistence baselines. Next-month NDRE forecasting with Random Forest achieves a hold-out MAE of 0.0281 ($R^2 = 0.78$), 13\% better than persistence; adding gauge-rainfall features does not improve it (0.0287). Satellite-only classification of proxy YLD-risk labels reaches $\kappa = 0.22$ under repeated blocked spatial validation. In a paired, leakage-free fusion experiment on 72 points with bootstrap intervals, McNemar tests and a shuffled-rainfall control, rainfall forecasts add no measurable skill (Random Forest $\Delta\kappa = +0.01$, 95\% CI $-0.11$ to $0.11$; permutation $p = 0.35$); an earlier single-split gain did not survive these checks. Month-by-month animations of NDVI, NDRE, false colour, relative YLD-like decline and rainfall are produced for both taluks. All values remain well short of the target $\kappa \ge 0.80$, which identifies field-verified labels as the critical next step. The report documents the system design, the mathematical foundations with proofs, the mapping and polygon techniques, the classification categories, and the testing of the system.
 
 \noindent\textbf{Keywords:} Arecanut, Yellow Leaf Disease, Sentinel-2, rainfall forecasting, data fusion, time-series validation, False Colour Composite, vegetation indices, NDRE, Random Forest, SVM, AdaBoost, plantation mapping, stratified accuracy assessment.
 
@@ -173,7 +177,7 @@ The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}5
 % ---------------- abbreviations ------------------------------------------
 \chapter*{List of Abbreviations}
 \addcontentsline{toc}{chapter}{List of Abbreviations}
-\begin{longtable}{@{}p{3cm}p{11cm}@{}}
+\begin{longtable}{@{}L{3cm}L{11cm}@{}}
 \toprule
 \textbf{Abbreviation} & \textbf{Expansion}\\ \midrule
 \endhead
@@ -267,13 +271,13 @@ Develop an automated, reproducible system that uses free satellite imagery and o
 \section{Contributions of This Work}\label{sec:contrib}
 Relative to the existing practice and the literature reviewed in Chapter~2, the work makes five contributions.
 \begin{enumerate}[label=\textbf{C\arabic*.}]
-  \item \textbf{Rainfall--satellite fusion for YLD risk, evaluated as a paired experiment.} Rainfall forecasts, each fitted only on observations made before its month, are linked to every garden's own January--April vegetation history through six covariance features. The fused classifiers are compared with satellite-only classifiers on the same points, spatial folds and parameter grids, so any difference is attributable to the rainfall information alone (Sections~\ref{sec:fusion} and~\ref{sec:fusion_results}).
+  \item \textbf{A rigorous test of rainfall--satellite fusion for YLD risk.} Rainfall forecasts, each fitted only on observations made before its month, are linked to every garden's own January--April vegetation history through six covariance features. The fused classifiers are compared with satellite-only classifiers on the same points, spatial folds and parameter grids, with bootstrap intervals, McNemar tests, an ERA5-filled variant, an observed-rainfall upper bound and a shuffled-rainfall control. The answer is negative: on these data rainfall forecasts add no measurable skill (Sections~\ref{sec:fusion}, \ref{sec:fusion_results} and~\ref{sec:robust}).
   \item \textbf{A weather-adjusted YLD proxy at taluk scale from free satellite data.} Reported YLD detection relies on UAV or leaf-photograph imagery; here the red-edge decline of each garden is adjusted for rainfall and season, and risk is mapped only on arecanut as field-check priority.
   \item \textbf{A confidence-graded arecanut map of Sringeri and Sulya from Sentinel-2,} adapting the NRSC coffee-atlas workflow to arecanut at 10~m and supplying the stratified sample and estimator needed to convert it into accuracy-assessed acreage.
-  \item \textbf{A documented negative result:} gauge rainfall does not improve next-month NDRE forecasting. Rainfall helps the risk classifier but not short-term canopy forecasting, which indicates where future rainfall data are worth collecting.
-  \item \textbf{A leakage-free, reproducible system:} chronological hold-outs for the time series, spatially blocked validation for the points, origin-month joins between stages, fingerprinted model bundles, 74 automated tests and a QGIS plugin, all from free data.
+  \item \textbf{Documented negative results:} gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. Reporting both, together with the single-split result that did not replicate, tells future work where rainfall data are \emph{not} worth collecting at taluk scale and why repeated, distinct spatial folds matter on small samples.
+  \item \textbf{A leakage-free, reproducible system:} chronological hold-outs for the time series, spatially blocked validation for the points, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, continuous integration (including the QGIS plugin tested inside QGIS), month-by-month animations and a QGIS plugin with Temporal Controller support, all from free data.
 \end{enumerate}
-The YLD labels used throughout are proxies derived from spectral change, and the fusion gain is measured on 72 points in one outcome year; it is promising but not yet statistically established (Section~\ref{sec:limits}).
+The YLD labels used throughout are proxies derived from spectral change, and the fusion experiment uses 72 points in one outcome year; it can exclude a large rainfall effect but not a small one (Section~\ref{sec:limits}).
 
 \section{Scope of the Project}
 \begin{itemize}
@@ -310,7 +314,7 @@ Monthly rainfall in the Western Ghats is dominated by the south-west monsoon, so
 \centering\small
 \caption{Summary of the literature reviewed.}
 \label{tab:lit}
-\begin{tabularx}{\linewidth}{@{}p{2.6cm}p{2.4cm}Xp{2.6cm}@{}}
+\begin{tabularx}{\linewidth}{@{}L{2.9cm}L{2.3cm}YL{2.9cm}@{}}
 \toprule
 \textbf{Work} & \textbf{Sensor / data} & \textbf{Method and result} & \textbf{Relevance}\\ \midrule
 YLD surveys \cite{yld2018,yld2022} & Field survey & 87--96\% incidence; $\sim$50\% yield loss in 3 years & Motivation, ground truth need\\
@@ -377,9 +381,9 @@ Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a sepa
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[node distance=4mm and 4.5mm,
-  box/.append style={font=\footnotesize,text width=27mm,minimum height=11mm},
-  data/.append style={font=\footnotesize,text width=24mm,minimum height=11mm}]
+\begin{tikzpicture}[node distance=4mm and 4mm,
+  box/.append style={font=\footnotesize,text width=25.5mm,minimum height=11mm},
+  data/.append style={font=\footnotesize,text width=22.5mm,minimum height=11mm}]
 \node[data] (wb) {WRD-SMS workbooks};
 \node[box,right=of wb,fill=blue!6] (rc) {clean \& audit,\\ calendar features};
 \node[box,right=of rc,fill=blue!6] (rm) {RF / RBF-SVR,\\ chronological hold-out};
@@ -392,13 +396,13 @@ Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a sepa
 \node[box,right=of sp,fill=green!8] (sn) {next-month NDRE,\\ $\pm$ gauge features};
 \node[fit=(sd)(sn),draw,dashed,inner sep=4pt,label={[font=\scriptsize]right:\rotatebox{-90}{Sentinel-2}}] (S2) {};
 
-\node[box,below=14mm of sd,fill=orange!10,text width=24mm] (ff) {monthly\\ rainfall\\ forecasts};
+\node[box,below=14mm of sd,fill=orange!10,text width=22.5mm] (ff) {monthly\\ rainfall\\ forecasts};
 \node[box,right=of ff,fill=orange!10] (fc) {\texttt{rain\_cov} features};
 \node[box,right=of fc,fill=orange!10] (fv) {paired\\ spatial CV:\\ baseline vs fused};
 \node[data,right=of fv] (fo) {two-stage model bundle};
 \node[fit=(ff)(fo),draw,dashed,inner sep=4pt,label={[font=\scriptsize]right:\rotatebox{-90}{Fusion}}] (S3) {};
 
-\node[ext,below=6mm of S3,text width=124mm,font=\footnotesize] (out) {\texttt{outputs/}: \texttt{rainfall/} \,$\cdot$\, \texttt{sentinel2/<taluk>/} \,$\cdot$\, \texttt{combined/sringeri/} \quad$\rightarrow$\quad maps, tables, reports, QGIS plugin};
+\node[ext,below=6mm of S3,text width=116mm,font=\footnotesize] (out) {\texttt{outputs/}: \texttt{rainfall/} \,$\cdot$\, \texttt{sentinel2/<taluk>/} \,$\cdot$\, \texttt{combined/sringeri/} \quad$\rightarrow$\quad maps, tables, reports, QGIS plugin};
 
 \draw[arr] (wb)--(rc); \draw[arr] (rc)--(rm); \draw[arr] (rm)--(ri);
 \draw[arr] (sd)--(sc); \draw[arr] (sc)--(sp); \draw[arr] (sp)--(sn);
@@ -416,7 +420,7 @@ Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a sepa
 \centering\small
 \caption{Repository organisation.}
 \label{tab:layout}
-\begin{tabularx}{\linewidth}{@{}p{2.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}YL{4.1cm}@{}}
 \toprule
 \textbf{Folder} & \textbf{Contents} & \textbf{Writes to}\\ \midrule
 \texttt{pipeline/} & Merged runner \texttt{run\_pipeline.py}; fusion CLI \texttt{run\_combined.py} (train, predict, figures); fusion tests & \texttt{outputs/\allowbreak combined/\allowbreak sringeri/}\\
@@ -434,34 +438,34 @@ Figure~\ref{fig:arch} shows the layered architecture of the Sentinel-2 stage. Ex
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[node distance=5mm and 4mm]
-\node[ext,text width=24mm] (gee) {GEE point export (PDF)};
-\node[ext,text width=24mm,right=of gee] (pc) {Planetary Computer (S2, S1, DEM, WorldCover)};
-\node[ext,text width=24mm,right=of pc] (gb) {geoBoundaries / KGIS};
-\node[ext,text width=24mm,right=of gb] (om) {Open-Meteo ERA5, OSM, rain gauge};
+\node[ext,text width=23mm] (gee) {GEE point export (PDF)};
+\node[ext,text width=23mm,right=of gee] (pc) {Planetary Computer\\ (S2, S1, DEM,\\ WorldCover)};
+\node[ext,text width=23mm,right=of pc] (gb) {geoBoundaries\\ / KGIS};
+\node[ext,text width=23mm,right=of gb] (om) {Open-Meteo ERA5,\\ OSM, rain gauge};
 \node[box,fit=(gee)(om),inner sep=6pt,fill=none,dashed,label={[font=\scriptsize]above:External data sources}] (L0) {};
 
-\node[box,below=12mm of gee,text width=24mm] (ex) {extract.py};
-\node[box,right=of ex,text width=24mm] (im) {imagery.py\\ ancillary.py};
-\node[box,right=of im,text width=24mm] (bd) {boundaries.py};
-\node[box,right=of bd,text width=24mm] (wx) {weather.py\\ osm.py};
+\node[box,below=12mm of gee,text width=23mm] (ex) {extract.py};
+\node[box,right=of ex,text width=23mm] (im) {imagery.py\\ ancillary.py};
+\node[box,right=of im,text width=23mm] (bd) {boundaries.py};
+\node[box,right=of bd,text width=23mm] (wx) {weather.py\\ osm.py};
 \node[fit=(ex)(wx),draw,dashed,inner sep=6pt,label={[font=\scriptsize]left:\rotatebox{90}{Acquisition}}] (L1) {};
 
-\node[box,below=10mm of ex,text width=24mm] (ix) {indices.py};
-\node[box,right=of ix,text width=24mm] (ft) {features.py};
-\node[box,right=of ft,text width=24mm] (lb) {labels.py\\ yld\_labels.py};
-\node[box,right=of lb,text width=24mm] (lk) {labelkit.py};
+\node[box,below=10mm of ex,text width=23mm] (ix) {indices.py};
+\node[box,right=of ix,text width=23mm] (ft) {features.py};
+\node[box,right=of ft,text width=23mm] (lb) {labels.py\\ yld\_labels.py};
+\node[box,right=of lb,text width=23mm] (lk) {labelkit.py};
 \node[fit=(ix)(lk),draw,dashed,inner sep=6pt,label={[font=\scriptsize]left:\rotatebox{90}{Processing}}] (L2) {};
 
-\node[box,below=10mm of ix,text width=24mm,fill=green!8] (pl) {plantation.py (RF/SVM/AdaBoost)};
-\node[box,right=of pl,text width=24mm,fill=green!8] (md) {models.py (RF/SVM/SVR/AdaBoost)};
-\node[box,right=of md,text width=24mm,fill=green!8] (ac) {accuracy.py};
-\node[box,right=of ac,text width=24mm,fill=green!8] (cf) {config.py};
+\node[box,below=10mm of ix,text width=23mm,fill=green!8] (pl) {plantation.py\\ (RF, SVM,\\ AdaBoost)};
+\node[box,right=of pl,text width=23mm,fill=green!8] (md) {models.py\\ (RF, SVM, SVR,\\ AdaBoost)};
+\node[box,right=of md,text width=23mm,fill=green!8] (ac) {accuracy.py};
+\node[box,right=of ac,text width=23mm,fill=green!8] (cf) {config.py};
 \node[fit=(pl)(cf),draw,dashed,inner sep=6pt,label={[font=\scriptsize]left:\rotatebox{90}{Modelling}}] (L3) {};
 
-\node[box,below=10mm of pl,text width=24mm,fill=orange!10] (mp) {maps.py};
-\node[box,right=of mp,text width=24mm,fill=orange!10] (pt) {plots.py, style.py};
-\node[box,right=of pt,text width=24mm,fill=orange!10] (rp) {report.py};
-\node[box,right=of rp,text width=24mm,fill=orange!10] (cl) {scripts/run\_all.py (CLI)};
+\node[box,below=10mm of pl,text width=23mm,fill=orange!10] (mp) {maps.py};
+\node[box,right=of mp,text width=23mm,fill=orange!10] (pt) {plots.py, style.py};
+\node[box,right=of pt,text width=23mm,fill=orange!10] (rp) {report.py};
+\node[box,right=of rp,text width=23mm,fill=orange!10] (cl) {scripts/\\ run\_all.py (CLI)};
 \node[fit=(mp)(cl),draw,dashed,inner sep=6pt,label={[font=\scriptsize]left:\rotatebox{90}{Presentation}}] (L4) {};
 
 \draw[arr] (L0.south) -- (L1.north);
@@ -605,7 +609,7 @@ The system stores data as files: tabular data in CSV, vector data in GeoPackage,
 \centering\small
 \caption{Schema of \texttt{data/raw/sringeri\_points.csv} (2{,}624 rows).}
 \label{tab:points_schema}
-\begin{tabularx}{\linewidth}{@{}lp{2cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}lL{2cm}Y@{}}
 \toprule
 \textbf{Column} & \textbf{Type} & \textbf{Description}\\ \midrule
 point\_id & string & Stable identifier P001--P100 derived from coordinates rounded to $10^{-6}$ degree\\
@@ -623,20 +627,29 @@ system\_index, month\_index & string, int & Original Earth Engine row index (not
 
 \begin{table}[H]
 \centering\small
-\caption{Data stores of the system.}
+\caption{Data stores of the system. Paths under \texttt{outputs/} are tracked in git; the imagery cache is regenerated by the pipeline.}
 \label{tab:stores}
-\begin{tabularx}{\linewidth}{@{}p{4.6cm}p{2.2cm}X@{}}
+\newcommand{\fp}[1]{{\ttfamily\footnotesize #1}}
+\begin{tabularx}{\linewidth}{@{}L{5.4cm}L{2.1cm}Y@{}}
 \toprule
 \textbf{Store} & \textbf{Format} & \textbf{Content}\\ \midrule
-admin\_boundaries\_<aoi>.gpkg & GeoPackage & Layers state, districts, district, taluks, taluk (WGS~84)\\
-osm\_<aoi>.gpkg & GeoPackage & Major roads and places (OpenStreetMap)\\
-s2\_<year>\_dry.tif, s2\_<year>\_post.tif & GeoTIFF int16 & 10-band composites, reflectance $\times 10^4$, UTM 43N, 10~m\\
-s2\_<year>\_dry\_<index>.tif & GeoTIFF float32 & NDVI, NDRE, NDMI rasters\\
-anc\_dem.tif, anc\_worldcover.tif, anc\_s1\_2025\_dry.tif & GeoTIFF & Elevation, slope, relative elevation, TPI; WorldCover class; VV, VH, VH/VV\\
-landcover\_final.tif, arecanut\_confidence\_RF.tif & GeoTIFF uint8 & Final 4-class map; confidence levels 0--3\\
-risk\_probability\_<model>.tif & GeoTIFF float32 & P(At-risk) on arecanut, 20~m\\
-tables/*.csv & CSV & Metrics, acreage, labels, calibration, rainfall\\
-models/*.joblib & joblib & Model, feature order, data hash, library versions\\
+\multicolumn{3}{@{}l}{\emph{Rainfall stage}}\\
+\fp{outputs/rainfall/data/\allowbreak cleaned\_rainfall.csv} & CSV & Calendar-complete monthly series; missing months stay missing\\
+\fp{outputs/rainfall/analysis/\allowbreak rainfall\_monthly\_\allowbreak integration.csv} & CSV & Gauge features per month, read by the Sentinel-2 stage\\
+\fp{outputs/rainfall/models/\allowbreak *\_holdout.pkl} & joblib & RF/SVR bundles with feature order, date span, data hash\\ \midrule
+\multicolumn{3}{@{}l}{\emph{Sentinel-2 stage} (data under \texttt{sentinel2/data/})}\\
+\fp{boundaries/\allowbreak admin\_boundaries\_\allowbreak <aoi>.gpkg} & GeoPackage & Layers state, districts, district, taluks, taluk (WGS~84)\\
+\fp{boundaries/\allowbreak osm\_<aoi>.gpkg} & GeoPackage & Major roads and places (OpenStreetMap)\\
+\fp{imagery/<aoi>/\allowbreak s2\_<year>\_dry.tif, \allowbreak s2\_<year>\_post.tif} & GeoTIFF int16 & 10-band composites, reflectance $\times 10^4$, UTM 43N, 10~m\\
+\fp{imagery/<aoi>/\allowbreak s2\_<year>\_dry\_\allowbreak <index>.tif} & GeoTIFF float32 & NDVI, NDRE, NDMI rasters\\
+\fp{imagery/<aoi>/\allowbreak anc\_dem.tif, \allowbreak anc\_worldcover.tif, \allowbreak anc\_s1\_2025\_dry.tif} & GeoTIFF & Elevation, slope, relative elevation, TPI; WorldCover class; VV, VH, VH/VV\\
+\fp{imagery/<aoi>/\allowbreak landcover\_final.tif, \allowbreak arecanut\_confidence\_RF.tif} & GeoTIFF uint8 & Final 4-class map; confidence levels 0--3\\
+\fp{imagery/<aoi>/\allowbreak risk\_probability\_\allowbreak <model>.tif} & GeoTIFF float32 & P(At-risk) on arecanut, 20~m\\
+\fp{outputs/sentinel2/<aoi>/\allowbreak tables/*.csv} & CSV & Metrics, acreage, labels, calibration, rainfall\\
+\fp{outputs/sentinel2/<aoi>/\allowbreak models/*.joblib} & joblib & Model, feature order, data hash, library versions\\ \midrule
+\multicolumn{3}{@{}l}{\emph{Fusion stage}}\\
+\fp{outputs/combined/sringeri/\allowbreak tables/*.csv} & CSV & Forecast audit, paired features, metrics, out-of-fold predictions\\
+\fp{outputs/combined/sringeri/\allowbreak models/\allowbreak combined\_model.joblib} & joblib & Eight rainfall models, fused classifiers, boundary, metadata\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -674,7 +687,7 @@ Additional datasets are listed in Table~\ref{tab:datasets}.
 \centering\small
 \caption{Datasets used.}
 \label{tab:datasets}
-\begin{tabularx}{\linewidth}{@{}p{3.6cm}p{2.6cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}L{3.6cm}L{2.6cm}Y@{}}
 \toprule
 \textbf{Dataset} & \textbf{Resolution} & \textbf{Use}\\ \midrule
 Sentinel-2 L2A & 10/20~m, 5-day & Composites, FCC, indices, classification\\
@@ -785,7 +798,7 @@ Table~\ref{tab:indices} lists the 15 indices of the specification. Eleven can be
 \centering\small
 \caption{The 15 vegetation indices ($\rho_k$ = reflectance of band $k$).}
 \label{tab:indices}
-\begin{tabularx}{\linewidth}{@{}lp{6.6cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}lL{6.6cm}Y@{}}
 \toprule
 \textbf{Index} & \textbf{Formula} & \textbf{Meaning}\\ \midrule
 NDVI \cite{rouse1974} & $(\rho_8-\rho_4)/(\rho_8+\rho_4)$ & Greenness, canopy density\\
@@ -841,7 +854,7 @@ YLD diagnosis applies only to arecanut, so the first task is to find the gardens
 \centering\small
 \caption{Weak-label rules (all conditions must hold; pixels matching two classes are discarded).}
 \label{tab:rules}
-\begin{tabularx}{\linewidth}{@{}p{3.4cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}L{3.4cm}Y@{}}
 \toprule
 \textbf{Class} & \textbf{Rule}\\ \midrule
 Arecanut & WorldCover tree; $\le 15$~m above the local (500~m) valley floor; slope $\le 10^\circ$; NDVI $\ge 0.6$ in both seasons; within 1~km of built-up, cropland or valley-floor grass\\
@@ -884,11 +897,11 @@ Three model families are used for all tasks, as specified (Table~\ref{tab:models
 \centering\small
 \caption{Models, configurations and validation designs.}
 \label{tab:models}
-\begin{tabularx}{\linewidth}{@{}p{2.3cm}p{4.3cm}X@{}}
+\begin{tabularx}{\linewidth}{@{}L{2.3cm}L{4.3cm}Y@{}}
 \toprule
 \textbf{Task} & \textbf{Models and grids} & \textbf{Validation}\\ \midrule
 Plantation (4 classes) & RF (300 trees, depth 12/None, leaf 1/3); calibrated RBF-SVM ($C$ 1/10); AdaBoost (depth-4 trees, 200 rounds, rate 0.1/0.5) & GroupKFold over 1~km blocks (5 folds), inner 3-fold\\
-YLD At-risk (binary) & Impute $\rightarrow$ correlation filter $\rightarrow$ RF top-8 selection $\rightarrow$ [scale] $\rightarrow$ RF (200 trees) / calibrated RBF-SVM ($C$ 0.3--10, $\gamma$) / AdaBoost (depth-2 trees) & Spatial GroupKFold over 5 KMeans clusters of coordinates, repeated 5 times; inner 3-fold\\
+YLD At-risk (binary) & Impute $\rightarrow$ correlation filter $\rightarrow$ RF top-8 selection $\rightarrow$ [scale] $\rightarrow$ RF (200 trees) / calibrated RBF-SVM ($C$ 0.3--10, $\gamma$) / AdaBoost (depth-2 trees) & Blocked spatial CV: 15 KMeans blocks re-allocated to 5 folds in each of 5 repeats (all partitions distinct); inner 3-fold over blocks\\
 Next-month NDRE & RF regressor; RBF-SVR (scaled); AdaBoost regressor (depth-4 trees); persistence baseline & Chronological: train 2023--24 origins, test 2025; inner GroupKFold by point\\
 \bottomrule
 \end{tabularx}
@@ -922,7 +935,7 @@ The mapping is monotone, so the order of reflectance values is preserved (Propos
 \centering\small
 \caption{Composite band combinations.}
 \label{tab:fcc}
-\begin{tabular}{@{}llp{7cm}@{}}
+\begin{tabular}{@{}llL{7cm}@{}}
 \toprule
 \textbf{Composite} & \textbf{R-G-B} & \textbf{Interpretation}\\ \midrule
 Standard FCC & B8-B4-B3 & Vegetation red (denser canopy = deeper red); bare/built cyan; water dark\\
@@ -977,7 +990,7 @@ Polygons are central to the system:
 \section{Classification Categories}\label{sec:categories}
 Table~\ref{tab:categories} summarises every classification scheme in the system.
 
-\begin{longtable}{@{}p{3.2cm}p{4.0cm}p{7.0cm}@{}}
+\begin{longtable}{@{}L{3.2cm}L{4.0cm}L{7.0cm}@{}}
 \caption{Classification categories used in the system.}\label{tab:categories}\\
 \toprule
 \textbf{Scheme} & \textbf{Category} & \textbf{Definition / count}\\ \midrule
@@ -1029,7 +1042,7 @@ The rainfall stage exports, for every month $t$, the gauge total $y_t$, the prev
 \end{equation}
 where $\bar v_{p,y}$ and $\bar r_{p,y}$ are means over $M_{p,y}$; otherwise the feature is missing and is median-imputed inside each training fold. The six features ($3$ indices $\times$ $2$ years) measure how each garden's canopy moved with the expected rainfall. Because every point shares one taluk-level forecast, a forecast copied onto each point would carry no spatial information; Equation~\eqref{eq:raincov} makes the rainfall information point-specific through each garden's own history. It describes co-variation, not a causal effect.
 
-\paragraph{Paired evaluation.} The target is the binary Healthy versus At-risk label (Stressed $\cup$ Suspected YLD) of 2025, derived as in Section~\ref{sec:categories}; non-canopy points are removed, leaving 72 points (23 At-risk). Two feature sets are compared: the \emph{satellite baseline} (the classification features plus monthly index means and observation counts for both seasons) and the \emph{fused} set (the baseline plus the six $\mathrm{rain\_cov}$ features). Both variants use the same points, the same geographic folds (spatially clustered \texttt{GroupKFold}), the same parameter grids and the same nested model selection, so any difference is attributable to the rainfall features. The final fused classifiers, the eight rainfall models and the taluk boundary are saved as one bundle that scores new Sringeri locations for the same time window.
+\paragraph{Paired evaluation.} The target is the binary Healthy versus At-risk label (Stressed $\cup$ Suspected YLD) of 2025, derived as in Section~\ref{sec:categories}; non-canopy points are removed, leaving 72 points (23 At-risk). Two feature sets are compared: the \emph{satellite baseline} (the classification features plus monthly index means and observation counts for both seasons) and the \emph{fused} set (the baseline plus the six $\mathrm{rain\_cov}$ features). Both variants use the same points, the same geographic folds (blocked spatial CV: 15 fixed KMeans blocks re-allocated to 5 folds in each of five repetitions, every partition distinct), the same parameter grids and the same nested model selection, so any difference is attributable to the rainfall features. The final fused classifiers, the eight rainfall models and the taluk boundary are saved as one bundle that scores new Sringeri locations for the same time window.
 
 \begin{proposition}[No look-ahead in the fused features]\label{prop:fuseleak}
 Every fused feature depends only on satellite observations up to 30 April 2024 and, for each month $m$, on rainfall observations dated before $m$.
@@ -1199,7 +1212,7 @@ python3 pipeline/run_pipeline.py --sentinel-step all   # rainfall + Sentinel-2
 python3 pipeline/run_pipeline.py --stage combined      # fusion experiment
 \end{lstlisting}
 
-\section{Model Training}
+\section{Model Training}\label{sec:training}
 Training is invoked by the \texttt{plantation} and \texttt{train} steps. Listing~\ref{lst:offset} shows the radiometric conversion and Listing~\ref{lst:weak} the weak-label rules.
 
 \begin{lstlisting}[caption={Digital number to reflectance (imagery.py).},label={lst:offset}]
@@ -1218,7 +1231,7 @@ stack = np.stack([areca, forest, other, nonveg]) & valid
 label = np.where(stack.sum(0) == 1, np.argmax(stack, 0) + 1, 0)  # exclusive only
 \end{lstlisting}
 
-The YLD classifier is a scikit-learn \texttt{Pipeline} (median imputation, correlation filter, Random Forest top-8 selection, optional scaling, model) wrapped in \texttt{GridSearchCV} with an inner \texttt{GroupKFold}. Spatial groups are KMeans clusters of the point coordinates, re-drawn with a different seed in each of five repetitions. Final models are refitted on all labelled points and saved with their feature order, a SHA-256 fingerprint of the training data and the library versions.
+The YLD classifier is a scikit-learn \texttt{Pipeline} (median imputation, correlation filter, Random Forest top-8 selection, optional scaling, model) wrapped in \texttt{GridSearchCV} with an inner \texttt{GroupKFold}. The points are clustered once into 15 spatial blocks (KMeans on coordinates); each of the five repetitions allocates whole blocks to five balanced folds with a different seed, and every repetition is checked to give a partition not seen before. (An earlier version re-seeded KMeans itself; on this small sample it converged to the same three partitions, so two of five repetitions were silent duplicates and the spread across repetitions was understated.) Final models are refitted on all labelled points and saved with their feature order, a SHA-256 fingerprint of the training data and the library versions.
 
 \section{Model Evaluation}
 Classification is evaluated by overall accuracy, Cohen's $\kappa$, macro-F1, precision and recall of the At-risk class, ROC-AUC and PR-AUC; regression by MAE, RMSE and $R^2$:
@@ -1243,6 +1256,12 @@ For each pixel inside the taluk and on the arecanut map, the 53 YLD features are
 
 \section{Rainfall and Fusion Stages}
 The rainfall package \texttt{rainfall\_analysis} keeps estimators, features and workbook cleaning in one module (\texttt{model/core.py}) shared by the analysis pipeline and by the fusion stage, so both stages use identical definitions. Model bundles are joblib files with the fitted pipeline, feature order, training date span, selected parameters, a SHA-256 fingerprint of the training data and library versions. The fusion stage (\texttt{s2yld.fusion}, \texttt{s2yld.combined}) validates every join: satellite dates must be first-of-month, point--month keys unique, the forecast months must match the trained window, and forecasts with a training end on or after their target month are rejected. A training run refuses to write into a non-empty output folder, so an evaluated experiment cannot be overwritten silently.
+
+\section{Monthly Composites and Animations}\label{sec:animate}
+The optional \texttt{animate} stage builds one cloud-masked median composite per calendar month from January 2023 to December 2025 (Planetary Computer, SCL mask, up to four clearest dates, 40~m), writes NDVI, NDRE and a NIR/red/green stack per month, and renders five animated GIFs per taluk: NDVI, NDRE, false colour, YLD-like decline and rainfall. Each frame carries a 36-month timeline strip that highlights the current month, so the seasonal trend stays readable through monsoon months without clear-sky imagery. Remote reads use HTTP timeouts and retries, an unreadable scene becomes no-data instead of failing its month, and finished months are cached, so an interrupted run resumes. The monthly rasters carry their month as a temporal range when loaded by the QGIS plugin, so the Temporal Controller can play them.
+
+\section{Provenance and Continuous Integration}
+\begin{sloppypar}Every stage run through \texttt{run\_pipeline.py} is recorded in \texttt{outputs/\allowbreak run\_manifest.json} with its start and end time, arguments, git commit and dirty flag, interpreter, package versions and the SHA-256 of its inputs, so each result can be traced to the code and data that produced it. A GitHub Actions workflow runs the rainfall and fusion, Sentinel-2 and plugin suites on every push and pull request, and runs the plugin tests a second time inside the official \texttt{qgis/\allowbreak qgis} images (latest and LTR), where every layer type is opened and styled by QGIS itself; the plugin zip is published as a build artifact.\end{sloppypar}
 
 \section{Repository Organisation and Outputs}
 Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Table~\ref{tab:layout}). Tables, charts, maps (PNG, 300~dpi), reports and model bundles are kept under version control; re-downloadable imagery, GeoTIFF rasters, print copies of the maps (PDF) and intermediate state files are excluded by \texttt{.gitignore} and are regenerated by the pipeline. The figures of this report are copied from \texttt{outputs/} by \texttt{docs/report/collect\_figures.py}, and Figure~\ref{fig:overview} is drawn from the same outputs by \texttt{docs/figures/make\_overview.py}.
@@ -1331,15 +1350,15 @@ AdaBoost & 0.909 & 0.879 & 0.845 & 0.906 & 0.874 & 0.883\\
 \end{table}
 
 \begin{table}[H]
-\centering\small
-\caption{YLD At-risk classification (Sringeri; repeated spatial CV, mean of 5 repetitions; 95 points, 31 At-risk).}
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{YLD At-risk classification (Sringeri; blocked spatial CV, mean of 5 distinct repetitions; 95 points, 31 At-risk). $\kappa$ standard deviations across repetitions: RF 0.09, SVM 0.08, AdaBoost 0.05.}
 \label{tab:clf_metrics}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Model} & \textbf{OA} & $\boldsymbol{\kappa}$ & \textbf{Macro-F1} & \textbf{Precision} & \textbf{Recall} & \textbf{ROC-AUC}\\ \midrule
-Random Forest & 0.642 & 0.244 & 0.618 & 0.463 & 0.600 & 0.650\\
-SVM (RBF, calibrated) & 0.686 & 0.162 & 0.560 & 0.545 & 0.232 & 0.657\\
-AdaBoost & 0.640 & 0.198 & 0.598 & 0.452 & 0.490 & 0.673\\
+Random Forest & 0.632 & 0.224 & 0.607 & 0.449 & 0.594 & 0.646\\
+SVM (RBF, calibrated) & 0.619 & $-0.039$ & 0.446 & 0.246 & 0.097 & 0.582\\
+AdaBoost & 0.594 & 0.142 & 0.565 & 0.405 & 0.529 & 0.618\\
 \midrule
 Target & $\ge 0.85$ & $\ge 0.80$ & & & & \\
 \bottomrule
@@ -1417,6 +1436,23 @@ On the arecanut map of Sringeri, the Random Forest model places 1{,}477~ha in th
 \label{fig:pts}
 \end{figure}
 
+\section{Month-by-Month Change}\label{sec:monthly}
+The monthly animations (Section~\ref{sec:animate}) cannot be shown in print; Figures~\ref{fig:anim_ndre}--\ref{fig:anim_decline} reproduce January, April, July and October of each year from them (the GIFs are in \texttt{outputs/sentinel2/<taluk>/animations/}). Grey marks pixels without clear-sky data. Canopy indices peak after the monsoon and fall through the dry season; July frames are mostly cloud.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sringeri_anim_ndre_sheet.jpg}
+\caption{Monthly NDRE, Sringeri (January, April, July, October of 2023--2025). The strip under each map shows the arecanut median for all 36 months.}
+\label{fig:anim_ndre}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sringeri_anim_yld_spread_sheet.jpg}
+\caption{Relative YLD-like decline on arecanut, Sringeri, 2024--2025: NDRE against the same month of 2023, robust z within the taluk; dark red marks pixels Suspected in at least half of their clear months. A proxy for field checks, not a diagnosis.}
+\label{fig:anim_decline}
+\end{figure}
+
 \section{Rainfall Analysis Results}\label{sec:rain_results}
 Monthly rainfall is strongly seasonal: the twelve-month autocorrelation is 0.65 at Sringeri and 0.79 at Sulya, the six-month autocorrelation is negative ($-0.35$ and $-0.57$), and the one-month value is 0.56 and 0.61. In January--April, the window used for the satellite composites and the fusion features, January to March average less than 30~mm per month and April 53~mm (Sringeri) and 82~mm (Sulya), against several hundred millimetres per month in the monsoon (Figure~\ref{fig:rain_profile}).
 
@@ -1477,20 +1513,22 @@ Adding the gauge record does not improve any regressor (Table~\ref{tab:ablation}
 
 \section{Rainfall--Satellite Fusion Results}\label{sec:fusion_results}
 \begin{table}[H]
-\centering\small
-\caption{Paired fusion experiment (Sringeri; 72 points, 23 At-risk; identical spatial folds and grids; one spatial repeat). Predicting Healthy everywhere would give OA 0.681 and At-risk recall 0.}
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Paired fusion experiment (Sringeri; 72 points, 23 At-risk; identical spatial folds and grids; mean $\pm$ standard deviation over five distinct spatial repetitions). Predicting Healthy everywhere would give OA 0.681 and At-risk recall 0.}
 \label{tab:fusion}
+\setlength{\tabcolsep}{3pt}\footnotesize
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
 \textbf{Model} & \textbf{Features} & \textbf{OA} & $\boldsymbol{\kappa}$ & \textbf{Macro-F1} & \textbf{Recall} & \textbf{ROC-AUC}\\ \midrule
-Random Forest & Satellite only & 0.556 & 0.084 & 0.532 & 0.522 & 0.620\\
- & + rainfall forecasts & \textbf{0.625} & \textbf{0.235} & \textbf{0.608} & \textbf{0.652} & 0.621\\ \midrule
-AdaBoost & Satellite only & 0.486 & $-0.094$ & 0.448 & 0.348 & 0.452\\
- & + rainfall forecasts & 0.528 & 0.006 & 0.496 & 0.435 & 0.516\\ \midrule
-SVM (RBF) & Satellite only & 0.653 & $-0.023$ & 0.430 & 0.043 & 0.621\\
- & + rainfall forecasts & 0.625 & $-0.043$ & 0.445 & 0.087 & 0.599\\
+Random Forest & Satellite only & 0.606\,$\pm$\,.021 & 0.163\,$\pm$\,.032 & 0.577\,$\pm$\,.018 & 0.539\,$\pm$\,.024 & 0.617\,$\pm$\,.018\\
+ & + rainfall forecasts & 0.611\,$\pm$\,.038 & 0.172\,$\pm$\,.066 & 0.581\,$\pm$\,.035 & 0.539\,$\pm$\,.039 & 0.611\,$\pm$\,.025\\ \midrule
+AdaBoost & Satellite only & 0.589\,$\pm$\,.029 & 0.112\,$\pm$\,.043 & 0.552\,$\pm$\,.023 & 0.478\,$\pm$\,.053 & 0.594\,$\pm$\,.037\\
+ & + rainfall forecasts & 0.561\,$\pm$\,.053 & 0.064\,$\pm$\,.089 & 0.524\,$\pm$\,.047 & 0.461\,$\pm$\,.125 & 0.560\,$\pm$\,.030\\ \midrule
+SVM (RBF) & Satellite only & 0.675\,$\pm$\,.025 & 0.079\,$\pm$\,.084 & 0.503\,$\pm$\,.051 & 0.139\,$\pm$\,.071 & 0.603\,$\pm$\,.029\\
+ & + rainfall forecasts & 0.642\,$\pm$\,.023 & 0.014\,$\pm$\,.064 & 0.479\,$\pm$\,.036 & 0.130\,$\pm$\,.043 & 0.598\,$\pm$\,.035\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{figure}[H]
@@ -1500,7 +1538,7 @@ SVM (RBF) & Satellite only & 0.653 & $-0.023$ & 0.430 & 0.043 & 0.621\\
 \label{fig:fusion_metrics}
 \end{figure}
 
-With the rainfall-forecast features, Random Forest improves by 0.15 in $\kappa$, 0.08 in macro-F1 and 0.13 in At-risk recall, and AdaBoost improves by 0.10, 0.05 and 0.09; the SVM, which predicts almost every point as Healthy in both variants, does not benefit (Table~\ref{tab:fusion}). ROC-AUC barely changes for Random Forest (Figure~\ref{fig:fusion_roc}): the rainfall features shift which points cross the decision threshold more than they change the overall ranking. All three final classifiers retain the same three rainfall features ($\mathrm{rain\_cov}$ of NDRE and NDVI in 2023 and of NDVI in 2024). At-risk points tend to have covariances closer to zero than Healthy points, whose median covariances are negative (Figure~\ref{fig:raincov}); the canopy of declining gardens varies less with the expected dry-season rainfall. The physiological reason for this pattern is not established by the present data.
+With the rainfall-forecast features, Random Forest changes by $+0.009$ in $\kappa$, $+0.005$ in macro-F1 and 0 in At-risk recall; AdaBoost ($-0.049$) and the SVM ($-0.065$), which predicts almost every point as Healthy in both variants, become slightly worse (Table~\ref{tab:fusion}). These differences are an order of magnitude smaller than the spread between repetitions. All three final classifiers still select three rainfall features ($\mathrm{rain\_cov}$ of NDRE and NDVI in 2023 and of NDVI in 2024), and At-risk points tend to have covariances closer to zero than Healthy points (Figure~\ref{fig:raincov}); but being selected on all points does not make a feature useful out of sample, which is what the paired comparison measures.
 
 \begin{figure}[H]
 \centering
@@ -1523,12 +1561,48 @@ With the rainfall-forecast features, Random Forest improves by 0.15 in $\kappa$,
 \label{fig:raincov}
 \end{figure}
 
-These gains are descriptive. They come from one outcome year, 72 points and a single spatial repeat, on proxy labels that were themselves derived from spectral change; no significance test is claimed, and the fused classifiers remain far below the $\kappa \ge 0.80$ target. The experiment shows that the fusion design is sound and that rainfall carries a measurable signal for the risk classifier; confirming the effect requires field-verified labels and more spatial repeats.
+\subsection{Robustness and Significance of the Fusion Result}\label{sec:robust}
+An earlier version of this experiment used a single spatial split and reported a Random Forest gain of $\kappa$ 0.08 to 0.23. To test whether that gain is real, the comparison was repeated with five distinct block allocations and extended with four checks, all on the same 72 points, folds and grids (\texttt{run\_combined.py experiments}):
+\begin{itemize}
+  \item \textbf{Point bootstrap} ($B = 2000$) of the difference in $\kappa$ and macro-F1, averaged over repetitions;
+  \item \textbf{exact McNemar test} on per-point correctness of the majority vote over repetitions;
+  \item \textbf{ERA5-filled forecasts}: the April--December 2023 gauge gap in the forecast \emph{inputs} filled with taluk-mean ERA5 (only months before each target; observed gauge values never replaced), which removes the ten-month-stale January 2024 forecast;
+  \item \textbf{observed-rainfall oracle}: same-month observed gauge rainfall instead of forecasts, an upper bound that is not available at forecast time;
+  \item \textbf{shuffled-rainfall control}: the eight forecast values randomly permuted across months 19 times; if the real forecasts carried information, they should beat most permutations.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Change against the satellite-only baseline (72 points, five repetitions). CI: 95\% point-bootstrap interval.}
+\label{tab:robust}
+\begin{tabular}{@{}llrcrr@{}}
+\toprule
+\textbf{Rainfall input} & \textbf{Model} & $\boldsymbol{\Delta\kappa}$ & \textbf{95\% CI} & \textbf{$\Delta\kappa>0$} & \textbf{McNemar $p$}\\ \midrule
+Forecasts & Random Forest & $+0.009$ & $[-0.108,\ 0.112]$ & 3/5 & 1.00\\
+Forecasts & AdaBoost & $-0.049$ & $[-0.169,\ 0.068]$ & 1/5 & 0.42\\
+Forecasts & SVM & $-0.065$ & $[-0.151,\ 0.021]$ & 1/5 & 0.69\\
+ERA5-filled forecasts & Random Forest & $-0.004$ & $[-0.132,\ 0.110]$ & 2/5 & 1.00\\
+Observed (oracle) & Random Forest & $+0.078$ & $[-0.040,\ 0.193]$ & 5/5 & 1.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.55\linewidth}\includegraphics[width=\linewidth]{combined_experiments_delta_kappa_by_variant.png}\caption{$\Delta\kappa$ by variant with bootstrap intervals.}\end{subfigure}\hfill
+\begin{subfigure}{0.43\linewidth}\includegraphics[width=\linewidth]{combined_experiments_permutation_null.png}\caption{Shuffled-rainfall control.}\end{subfigure}
+\caption{Robustness of the fusion result.}
+\label{fig:robust}
+\end{figure}
+
+Every interval contains zero, no McNemar test approaches significance, and the real forecasts do no better than randomly shuffled ones (real $\Delta\kappa = -0.008$ on repetitions 0--1 against a shuffled mean of $-0.028 \pm 0.070$; permutation $p = 0.35$). Filling the 2023 gap with ERA5 does not help either. Only same-month observed rainfall is positive in all five repetitions, but its interval still includes zero ($p_\text{boot}(\Delta\kappa \le 0) = 0.09$).
+
+The conclusion is a negative result: \emph{on these data, rainfall forecasts add no measurable information to the YLD-risk classifier}, and even perfectly known rainfall would add at most a small amount. The earlier gain was an artefact of one favourable partition, and of repetitions that re-seeded KMeans and silently reproduced the same three partitions (Section~\ref{sec:training}). With 72 proxy-labelled points a true effect below about $\Delta\kappa \approx 0.1$ cannot be excluded; the experiment, its controls and the leakage proofs are ready to be rerun when field-verified labels or a second outcome year become available.
 
 \section{Comparative Analysis}\label{sec:compare}
-\paragraph{Between models.} For plantation mapping, AdaBoost agrees best with the weak labels in both taluks ($\kappa = 0.879$ and $0.874$), but all three models are within 0.02 of each other and give similar arecanut areas (20{,}142--21{,}486~ha unconstrained in Sringeri). For YLD risk, Random Forest has the highest $\kappa$ (0.24) and SVM the highest overall accuracy (0.69), which it achieves by predicting mostly Healthy (recall 0.23). For forecasting, Random Forest is best and all models beat persistence.
+\paragraph{Between models.} For plantation mapping, AdaBoost agrees best with the weak labels in both taluks ($\kappa = 0.879$ and $0.874$), but all three models are within 0.02 of each other and give similar arecanut areas (20{,}142--21{,}486~ha unconstrained in Sringeri). For YLD risk, Random Forest has the highest $\kappa$ (0.22) and macro-F1 (0.61); the SVM predicts mostly Healthy (At-risk recall 0.10) and has $\kappa$ near zero. For forecasting, Random Forest is best and all models beat persistence.
 
-\paragraph{Satellite-only versus fused.} Rainfall information helps the YLD-risk classifier (Random Forest $\kappa$ 0.08 to 0.23) but not the next-month NDRE regression (MAE 0.0281 to 0.0287). Rainfall forecasts summarised against each garden's own history are informative about which gardens are declining; monthly gauge totals add nothing beyond ERA5 for predicting the next month's canopy. The satellite-only baseline of the fusion experiment ($\kappa$ 0.08, 72 points, one repeat) is lower than the satellite-only classifier of Table~\ref{tab:clf_metrics} ($\kappa$ 0.24, 95 points, five repeats) because it uses fewer points, only the in-taluk sample and a single repeat; only the paired comparison within Table~\ref{tab:fusion} is a like-for-like test.
+\paragraph{Satellite-only versus fused.} Neither rainfall product improves the satellite models: gauge totals do not improve the next-month NDRE regression (MAE 0.0281 to 0.0287), and rainfall forecasts do not improve the YLD-risk classifier (Random Forest $\kappa$ 0.163 to 0.172, 95\% CI of the difference $-0.11$ to $0.11$; Section~\ref{sec:robust}). The satellite-only baseline of the fusion experiment ($\kappa$ 0.16, 72 points) is lower than the classifier of Table~\ref{tab:clf_metrics} ($\kappa$ 0.22, 95 points) because it uses only the in-taluk points with complete histories; only the paired comparison within Table~\ref{tab:fusion} is like-for-like.
 
 \paragraph{Against the targets.} The YLD classifiers are far from the targets (OA $\ge 0.85$, $\kappa \ge 0.80$). With 95 points, proxy labels derived from the same spectral data and a target based on a 2023--2025 change predicted from 2023--2024 data, this is the expected outcome; the bottleneck is the absence of field-verified labels, not the algorithms.
 
@@ -1558,9 +1632,9 @@ These gains are descriptive. They come from one outcome year, 72 points and a si
 % =====================================================================
 
 \section{Unit Testing}
-Four pytest suites contain 74 tests that run offline in under 30 seconds: rainfall (17), fusion (13), Sentinel-2 (33) and the QGIS plugin (11). All pass; two plugin tests are skipped unless the imagery cache has been built. Table~\ref{tab:unit} lists the main cases.
+Four pytest suites contain 123 tests: rainfall (17), fusion, robustness experiments and run manifest (19), Sentinel-2 including the monthly animations (43), and the QGIS plugin (35 that need only Python, plus 9 that run inside QGIS in the official \texttt{qgis/qgis} Docker image). All run offline; the plugin's QGIS tests are skipped where QGIS is not installed. Table~\ref{tab:unit} lists the main cases.
 
-\begin{longtable}{@{}p{4.6cm}p{9.4cm}@{}}
+\begin{longtable}{@{}L{4.6cm}L{9.4cm}@{}}
 \caption{Unit test cases.}\label{tab:unit}\\
 \toprule
 \textbf{Component} & \textbf{Test (expected result)}\\ \midrule
@@ -1592,7 +1666,12 @@ IMD ingestion & Date parsing; missing values are not zeros; units require explic
 Rainfall forecasts & A forecast is unchanged when its target and later months are altered; locations stay separate; gaps are visible and never imputed as targets; duplicate keys and short histories are rejected; frozen models round-trip and reject future training\\
 Fusion features & Predictors ignore the outcome year; changing the forecast changes only the fusion features; invalid forecast joins and duplicate satellite rows fail loudly\\
 Two-stage bundle & The saved bundle runs both stages and excludes points outside the taluk\\
-QGIS plugin & Pipeline command, argument compatibility with the runner, layer discovery and URIs\\
+Spatial folds & Repeated blocked CV gives distinct, balanced partitions that never split a block; a shorter run is a prefix of a longer one\\
+Fusion experiments & Shuffled forecasts keep dates and validation; ERA5 filling never overwrites a gauge month or fills at or after the target; the oracle is flagged; bootstrap is seeded; McNemar matches a hand-computed table\\
+Run manifest & Input hashes equal SHA-256; a stage entry replaces only its own record\\
+Monthly animations & Robust z removes the taluk-wide shift and uses the label thresholds; persistence needs repeated Suspected months; ERA5 fills only gauge gaps; GIF frame count, loop and timing; decline raster round trip\\
+QGIS plugin (Python) & Commands for every stage, the combined-model predictor and the interpreter search; layer discovery on a synthetic repository (years from disk, monthly temporal ranges, per-taluk table filter, editable reference layer); cancelling kills the whole process tree, also during silent steps; stage names, palettes and index ranges equal the pipeline's; the install zip has valid metadata and a licence\\
+QGIS plugin (in QGIS) & Provider registration; every layer type opens and receives its renderer; \emph{Load YLD outputs} builds the group tree without duplicates; the labelling GeoPackage has a class drop-down and is never overwritten; streaming and exit codes; plugin load and unload\\
 \bottomrule
 \end{longtable}
 
@@ -1614,11 +1693,11 @@ Each pipeline step was run individually and in sequence for both taluks (\texttt
 % =====================================================================
 
 \section{Conclusion}
-The project delivers a reproducible, Python-only system that implements the six-step framework of the specification for Sringeri and Sulya taluks. It validates the input data, produces calibrated Sentinel-2 composites and False Colour Composites, computes all 15 vegetation indices, maps arecanut plantations with Random Forest, SVM and AdaBoost following the NRSC atlas methodology, separates weather-driven from disease-like NDRE decline, forecasts next-month canopy condition 13\% better than persistence, and presents everything on atlas-style maps with district and taluk borders. The rainfall stage turns a gappy, provisional gauge record into leakage-free features and forecasts that beat seasonal-naive and persistence baselines, and the fusion stage shows that rainfall forecasts, linked to each garden's own history, improve the YLD-risk classifier ($\kappa$ 0.08 to 0.23 for Random Forest) while gauge totals do not improve next-month canopy forecasting. The mathematical properties on which these steps rely --- index invariance, the offset bias, residual orthogonality, robust scaling, classifier behaviour, unbiased stratified estimation and polygon geometry --- are proved in Section~\ref{sec:proofs}.
+The project delivers a reproducible, Python-only system that implements the six-step framework of the specification for Sringeri and Sulya taluks. It validates the input data, produces calibrated Sentinel-2 composites and False Colour Composites, computes all 15 vegetation indices, maps arecanut plantations with Random Forest, SVM and AdaBoost following the NRSC atlas methodology, separates weather-driven from disease-like NDRE decline, forecasts next-month canopy condition 13\% better than persistence, and presents everything on atlas-style maps with district and taluk borders. The rainfall stage turns a gappy, provisional gauge record into leakage-free features and forecasts that beat seasonal-naive and persistence baselines, and the fusion stage shows, with significance tests and a shuffled-rainfall control, that neither rainfall forecasts (for the YLD-risk classifier) nor gauge totals (for next-month canopy forecasting) improve the satellite models on these data. The mathematical properties on which these steps rely --- index invariance, the offset bias, residual orthogonality, robust scaling, classifier behaviour, unbiased stratified estimation and polygon geometry --- are proved in Section~\ref{sec:proofs}.
 
 \section{Limitations}\label{sec:limits}
 \begin{itemize}
-  \item The fusion gain is measured on 72 proxy-labelled points in one outcome year with a single spatial repeat; it is descriptive and not yet statistically established.
+  \item The fusion experiment uses 72 proxy-labelled points in one outcome year; it rules out a large rainfall effect but a true effect below about $\Delta\kappa \approx 0.1$ cannot be excluded.
   \item Rainfall is taluk-level context from one gauge series per taluk, not a measurement at each garden; the WRD-SMS data are provisional and contain a nine-month gap (April--December 2023).
   \item Historical rainfall publication dates and revisions are unknown, so the fusion experiment is a retrospective simulation rather than a fully vintage-aware back-test.
   \item YLD labels are proxies derived from spectral data; without field-verified labels the classification metrics measure agreement with a rule, not disease detection, and remain below the targets.
@@ -1632,12 +1711,12 @@ The project delivers a reproducible, Python-only system that implements the six-
 \section{Future Enhancements}
 \begin{enumerate}
   \item Label the 300-point stratified samples per taluk in Google Earth Pro and in the field, and run the design-based accuracy assessment to obtain arecanut acreage with 95\% confidence intervals.
-  \item Collect field-verified YLD points and retrain the risk models with \texttt{--yld-labels-file}.
+  \item Collect field-verified YLD points and retrain the risk models (option \texttt{--yld-labels-file}).
   \item Implement monthly tracking (Step 6) with Sentinel-1 radar to fill monsoon gaps.
   \item Use official KGIS taluk and village boundaries for village-level statistics.
   \item Add very-high-resolution imagery for palm-level validation and test deep-learning models once labelled data are available.
   \item Extend the system to neighbouring high-incidence taluks such as Koppa and Thirthahalli.
-  \item Repeat the fusion experiment with field-verified labels, several spatial repeats and a second outcome year, and test daily IMD gridded rainfall in place of the monthly gauge series.
+  \item Rerun the fusion experiment and its controls (\texttt{--stage combined} with \texttt{--experiments}) with field-verified labels and a second outcome year, and test daily IMD gridded rainfall in place of the monthly gauge series.
 \end{enumerate}
 
 % =====================================================================
@@ -1689,7 +1768,8 @@ python3 pipeline/run_pipeline.py --stage sentinel --aoi sulya --sentinel-step ma
 python3 pipeline/run_pipeline.py --rainfall-features off     # NDRE regression without gauge
 # fusion experiment, a new experiment folder, and the saved two-stage model
 python3 pipeline/run_pipeline.py --stage combined
-python3 pipeline/run_pipeline.py --stage combined --combined-output outputs/combined/exp2
+python3 pipeline/run_pipeline.py --stage combined \
+    --combined-output outputs/combined/exp2
 .venv/bin/python pipeline/run_combined.py predict \
     --bundle outputs/combined/sringeri/models/combined_model.joblib \
     --points sentinel2/data/raw/sringeri_points.csv --output predictions.csv
@@ -1708,7 +1788,7 @@ python3 pipeline/run_pipeline.py --stage sentinel --sentinel-step maps \
 \end{lstlisting}
 
 \chapter{Separate IMD Rainfall Ingestion Path}
-The WRD-SMS workbooks are the only modelling inputs. Official India Meteorological Department (IMD) files, once downloaded manually into \texttt{rainfall/data/external/}, are processed by a separate command (\texttt{rainfall/scripts/ingest\_imd\_rainfall.py}) that first inventories a file's headers, dates, units and missing-value convention, and only then ingests it with explicitly named columns. Station, district, state and 0.25$^\circ$ gridded records keep their native spatial level and are never assigned to a taluk or merged into the WRD-SMS training table; comparisons with the gauge series use only matched complete months and carry a spatial-support caveat. Outputs go to \texttt{outputs/rainfall/imd/}. No IMD file was ingested for the results in this report.
+The WRD-SMS workbooks are the only modelling inputs. Official India Meteorological Department (IMD) files, once downloaded manually into \texttt{rainfall/\allowbreak data/\allowbreak external/}, are processed by a separate command (\texttt{rainfall/\allowbreak scripts/\allowbreak ingest\_imd\_rainfall.py}) that first inventories a file's headers, dates, units and missing-value convention, and only then ingests it with explicitly named columns. Station, district, state and 0.25$^\circ$ gridded records keep their native spatial level and are never assigned to a taluk or merged into the WRD-SMS training table; comparisons with the gauge series use only matched complete months and carry a spatial-support caveat. Outputs go to \texttt{outputs/\allowbreak rainfall/\allowbreak imd/}. No IMD file was ingested for the results in this report.
 
 \chapter{Labelling Protocol for the Reference Sample}
 \begin{enumerate}
