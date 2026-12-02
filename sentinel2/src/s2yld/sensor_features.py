@@ -121,9 +121,143 @@ def s1_pixel_features(grid: dict, canopy_flat: np.ndarray) -> dict[str, np.ndarr
     return _add_s1_derived(cols, np.asarray(canopy_flat, bool))
 
 
+# ----------------------------------------------------------------------------- Sentinel-3 (covariates only)
+S3_INDICES = ("ndvi", "ndre", "ndmi", "mtci")     # from SYN (S2 band equivalents)
+LFR_LAYERS = ("otci", "gifapar")                 # native OLCI land products
+
+
+def s3opt_feature_names() -> list[str]:
+    a, b = FEATURE_YEARS
+    names = [f"s3_{ix}_dry_{y}" for ix in S3_INDICES + LFR_LAYERS for y in FEATURE_YEARS]
+    names += [f"ds3_{ix}_dry_{_yy(a)}_{_yy(b)}" for ix in S3_INDICES + LFR_LAYERS]
+    return names + ["s3_areca_purity"]
+
+
+def lst_feature_names() -> list[str]:
+    a, b = FEATURE_YEARS
+    names = [f"lst_day_{st}_dry_{y}" for st in ("mean", "max") for y in FEATURE_YEARS]
+    names += [f"dlst_day_{st}_dry_{_yy(a)}_{_yy(b)}" for st in ("mean", "max")]
+    return names + [f"lst_minus_era5_{y}" for y in FEATURE_YEARS]
+
+
+def _s3opt_layers():
+    from .s3 import composite_path
+    from .s3indices import index_path
+    for y in FEATURE_YEARS:
+        for ix in S3_INDICES:
+            p = index_path(y, "dry", ix.upper() if ix != "mtci" else "MTCI")
+            yield f"s3_{ix}_dry_{y}", p, ix.upper() if ix != "mtci" else "MTCI"
+        p = composite_path("lfr", y, "dry")
+        for ix in LFR_LAYERS:
+            yield f"s3_{ix}_dry_{y}", p, ix.upper()
+
+
+def _lst_layers():
+    from .s3 import composite_path
+    for y in FEATURE_YEARS:
+        p = composite_path("lst", y, "dry")
+        yield f"lst_day_mean_dry_{y}", p, "LST"
+        yield f"lst_day_max_dry_{y}", p, "LST_max"
+
+
+def purity_raster(res: float = C.S3_GRID_RES["syn"]):
+    """Share of each S3 cell that the Sentinel-2 final map classes as arecanut (10 m pixels counted)."""
+    import rasterio
+
+    from .s3 import make_grid, study_bounds
+    grid = make_grid(study_bounds(), res)
+    with rasterio.open(C.IMAGERY / "landcover_final.tif") as src:
+        lc = src.read(1)
+        t = src.transform
+    rows, cols = np.indices(lc.shape)
+    x = t.c + (cols + 0.5) * t.a
+    y = t.f + (rows + 0.5) * t.e
+    g = grid["transform"]
+    c = np.floor((x - g.c) / g.a).astype(int)
+    r = np.floor((y - g.f) / g.e).astype(int)
+    h, w = grid["shape"]
+    ok = (lc > 0) & (r >= 0) & (r < h) & (c >= 0) & (c < w)
+    idx = r[ok] * w + c[ok]
+    total = np.bincount(idx, minlength=h * w).astype(float)
+    areca = np.bincount(idx, weights=(lc[ok] == 1).astype(float), minlength=h * w)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        share = np.where(total > 0, areca / total, np.nan)
+    return share.reshape(h, w), {"transform": grid["transform"], "crs": grid["crs"], "shape": grid["shape"]}
+
+
+def _check_exists(layers, step: str):
+    for name, path, band in layers:
+        if not path.exists():
+            raise FileNotFoundError(f"{path.name} is missing: run the {step} step first")
+        yield name, path, band
+
+
+def _diffs(cols: dict, names, prefix: str, dprefix: str):
+    a, b = FEATURE_YEARS
+    for ix in names:
+        cols[f"{dprefix}{ix}_dry_{_yy(a)}_{_yy(b)}"] = cols[f"{prefix}{ix}_dry_{b}"] - cols[f"{prefix}{ix}_dry_{a}"]
+    return cols
+
+
+def s3opt_point_features(points: pd.DataFrame, canopy_ids=None) -> pd.DataFrame:
+    ids, x, y = _point_xy(points)
+    cols = {}
+    for name, path, band in _check_exists(_s3opt_layers(), "s3"):
+        arr, meta = _read(path, band)
+        cols[name] = sample_points(arr, meta, x, y)
+    share, meta = purity_raster()
+    cols["s3_areca_purity"] = sample_points(share, meta, x, y)
+    cols = _diffs(cols, S3_INDICES + LFR_LAYERS, "s3_", "ds3_")
+    return pd.DataFrame(cols, index=pd.Index(ids, name="point_id"))[s3opt_feature_names()]
+
+
+def s3opt_pixel_features(grid: dict, canopy_flat=None) -> dict[str, np.ndarray]:
+    cols = {}
+    for name, path, band in _check_exists(_s3opt_layers(), "s3"):
+        arr, meta = _read(path, band)
+        cols[name] = to_grid(arr, meta, grid).ravel()
+    share, meta = purity_raster()
+    cols["s3_areca_purity"] = to_grid(share, meta, grid).ravel()
+    return _diffs(cols, S3_INDICES + LFR_LAYERS, "s3_", "ds3_")
+
+
+def lst_point_features(points: pd.DataFrame, canopy_ids=None) -> pd.DataFrame:
+    """LST features at the points; lst_minus_era5 is added by :func:`add_derived` once weather is joined."""
+    ids, x, y = _point_xy(points)
+    cols = {}
+    for name, path, band in _check_exists(_lst_layers(), "s3"):
+        arr, meta = _read(path, band)
+        cols[name] = sample_points(arr, meta, x, y)
+    cols = _diffs(cols, ("mean", "max"), "lst_day_", "dlst_day_")
+    return pd.DataFrame(cols, index=pd.Index(ids, name="point_id"))
+
+
+def lst_pixel_features(grid: dict, canopy_flat=None) -> dict[str, np.ndarray]:
+    cols = {}
+    for name, path, band in _check_exists(_lst_layers(), "s3"):
+        arr, meta = _read(path, band)
+        cols[name] = to_grid(arr, meta, grid).ravel()
+    return _diffs(cols, ("mean", "max"), "lst_day_", "dlst_day_")
+
+
+def add_derived(X: pd.DataFrame) -> pd.DataFrame:
+    """Columns that combine a sensor with the per-point ERA5 weather already in the feature table
+    (``Temp_Mean_C_<year>``): LST minus air temperature. Applied identically to points and pixels."""
+    for y in FEATURE_YEARS:
+        lst, air = f"lst_day_mean_dry_{y}", f"Temp_Mean_C_{y}"
+        if lst in X and air in X:
+            X[f"lst_minus_era5_{y}"] = X[lst] - X[air]
+    return X
+
+
 # ----------------------------------------------------------------------------- registry
-POINT_BUILDERS = {"s1": s1_point_features}
-PIXEL_BUILDERS = {"s1": s1_pixel_features}
+POINT_BUILDERS = {"s1": s1_point_features, "s3opt": s3opt_point_features, "lst": lst_point_features}
+PIXEL_BUILDERS = {"s1": s1_pixel_features, "s3opt": s3opt_pixel_features, "lst": lst_pixel_features}
+
+
+def feature_names(sensors) -> list[str]:
+    names = {"s1": s1_feature_names, "s3opt": s3opt_feature_names, "lst": lst_feature_names}
+    return [n for s in extra_sensors(sensors) for n in names[s]()]
 
 
 def extra_sensors(sensors) -> list[str]:

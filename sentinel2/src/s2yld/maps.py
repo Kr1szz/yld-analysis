@@ -438,6 +438,9 @@ def raster_feature_frame(stacks: dict, weather_by_year: dict, points_utm: np.nda
             X[f"d{ix}_{str(yrs[0])[2:]}_{str(yrs[-1])[2:]}"] = X[f"{ix}_{yrs[-1]}"] - X[f"{ix}_{yrs[0]}"]
     for c, v in extra.items():  # extra-sensor columns may be missing (NaN): the model's imputer handles them
         X[c] = v[valid]
+    if extra:
+        from .sensor_features import add_derived
+        X = add_derived(X)
     return X, valid, meta_out, inside
 
 

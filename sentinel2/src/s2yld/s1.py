@@ -135,8 +135,8 @@ def build_seasonal(grid10: dict, years=C.YEARS, seasons=tuple(SEASONS), log=prin
             if C.PLANTATION_YEAR == y and s == "dry" and out.exists():
                 # the 10 m plantation layer keeps its name; the 20 m seasonal copy gets its own file
                 out = C.IMAGERY / f"anc_s1_{y}_{s}_20m.tif"
-            p = build_s1(grid, out, year=y, months=SEASONS[s], orbit_state=C.S1_ORBIT_STATE, with_rvi=True,
-                         tag=s)
+            p = _with_retries(lambda: build_s1(grid, out, year=y, months=SEASONS[s],
+                                               orbit_state=C.S1_ORBIT_STATE, with_rvi=True, tag=s), log)
             row = {"year": y, "season": s, "path": str(out.name) if p else "", "n_scenes": 0}
             if p:
                 with rasterio.open(p) as src:
@@ -147,6 +147,19 @@ def build_seasonal(grid10: dict, years=C.YEARS, seasons=tuple(SEASONS), log=prin
             log(f"  S1 {y} {s}: {row['n_scenes']} scenes")
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+def _with_retries(fn, log=print, attempts: int = 4):
+    """Network outages come in bursts: retry with 20, 40, 80 s backoff, then raise."""
+    import time
+    for k in range(attempts):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            if k == attempts - 1:
+                raise
+            log(f"  retry {k + 1}/{attempts - 1} after: {exc!s:.100}")
+            time.sleep(20 * 2 ** k)
 
 
 def seasonal_file(year: int, season: str) -> Path:
@@ -197,7 +210,8 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
             continue
         end = (month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
         items = search(bbox, month.strftime("%Y-%m-%d"), end)
-        per_scene = [_scene_point_values(it, putm, bounds).assign(scene=it.id) for it in items]
+        per_scene = [_with_retries(lambda it=it: _scene_point_values(it, putm, bounds), log).assign(scene=it.id)
+                     for it in items]
         if per_scene:
             s = pd.concat(per_scene)
             agg = s.groupby("point_id").agg(vv=("vv", "median"), vh=("vh", "median"),

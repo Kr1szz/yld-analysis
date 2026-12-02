@@ -57,7 +57,7 @@ OUTPUTS = ROOT / "outputs"              # one folder for every stage: rainfall/,
 INTEGRATION_CSV = OUTPUTS / "rainfall" / "analysis" / "rainfall_monthly_integration.csv"
 COMBINED_OUTPUT = OUTPUTS / "combined" / "sringeri"
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1"]  # multi-sensor steps: never part of "all", so the default run is unchanged
+SENTINEL_OPT_IN_STEPS = ["s1", "s3"]  # multi-sensor steps: never part of "all", so the default run is unchanged
 MANIFEST = OUTPUTS / "run_manifest.json"
 # Inputs whose SHA-256 is recorded for each stage (globs relative to the repository root).
 STAGE_INPUTS = {
