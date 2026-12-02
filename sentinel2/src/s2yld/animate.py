@@ -240,7 +240,9 @@ def fill_gauge_gaps(gauge: pd.Series, era5: pd.Series) -> pd.DataFrame:
 
 def rainfall_series(dates) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Monthly taluk rainfall (gauge, ERA5-filled) and ERA5 cell values (date, lon, lat, mm)."""
+    from .weather import require_rainfall_outputs
     gauge_p = C.OUT.parent / "rainfall" / "data" / "cleaned_rainfall.csv"
+    require_rainfall_outputs(gauge_p)
     g = pd.read_csv(gauge_p, parse_dates=["date"])
     g = g[g.location.str.lower().eq(C.AOI)].set_index("date")["rainfall"]
     comp = pd.read_csv(C.TABLES / "monthly_rainfall_complete.csv", parse_dates=["date"]).set_index("date")["era5_mm"]

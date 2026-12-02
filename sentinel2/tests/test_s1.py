@@ -147,3 +147,27 @@ def test_regression_joins_s1_on_the_origin_month_only():
     assert list(base.columns) == [c for c in R.columns if not c.startswith("s1_")]   # default unchanged
     with pytest.raises(ValueError, match="duplicate"):
         regression_frame(df, monthly={"s1": pd.concat([s1m, s1m.head(1)])})
+
+
+def test_regression_grid_uses_identical_rows_and_origin_month_inputs():
+    from s2yld.features import clean
+    from s2yld.regression_grid import GRID, run_grid, variant_features
+    from test_pipeline import synthetic_points
+    df = clean(synthetic_points(n_pts=12))
+    months = pd.date_range("2023-01-01", "2025-12-01", freq="MS")
+    s1m = pd.DataFrame([(p, m, -14.0 + 0.1 * m.month, -6.0, 0.8) for p in df.point_id.unique() for m in months],
+                       columns=["point_id", "date", "s1_vh_db", "s1_vh_vv_db", "s1_rvi"])
+    res = run_grid(df, gauge=None, s1_monthly=s1m, lst_monthly=None, variants=("base", "s1", "gauge", "lst"),
+                   log=lambda *_: None)
+    assert set(res["skipped"]) == {"gauge", "lst"}                  # inputs absent -> skipped, not faked
+    m = res["metrics"]
+    n = m.groupby("variant")[["n_train", "n_test"]].first()
+    assert n.loc["base"].tolist() == n.loc["s1"].tolist()          # identical rows for every variant
+    assert set(variant_features(GRID["gauge_s1_lst"])) >= {"gauge_rain_mm", "s1_vh_db", "lst_day_mean_c"}
+    assert set(res["missing"]["feature"]) == {"s1_vh_db", "s1_vh_vv_db", "s1_rvi"}
+
+
+def test_missing_rainfall_outputs_fail_clearly(tmp_path):
+    from s2yld.weather import require_rainfall_outputs
+    with pytest.raises(FileNotFoundError, match="rainfall stage"):
+        require_rainfall_outputs(tmp_path / "outputs" / "rainfall" / "data" / "cleaned_rainfall.csv")
