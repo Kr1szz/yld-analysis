@@ -40,15 +40,13 @@ def _fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def train(*, points_path: Path = C.POINTS_CSV, rainfall_path: Path | None = None,
-          boundary_path: Path = DEFAULT_BOUNDARY, labels_path: Path | None = None,
-          output: Path = DEFAULT_OUTPUT, repeats: int = 1, jobs: int = 2,
-          model_names=("RandomForest", "SVM", "AdaBoost")) -> dict:
-    if repeats < 1 or jobs == 0:
-        raise ValueError("repeats must be positive and jobs must be nonzero")
-    # A failed or later experiment must not silently replace evaluated artifacts.
-    if output.exists() and any(output.iterdir()):
-        raise ValueError(f"Output directory is not empty: {output}. Choose a new --output directory.")
+def prepare_inputs(points_path: Path = C.POINTS_CSV, rainfall_path: Path | None = None,
+                   boundary_path: Path = DEFAULT_BOUNDARY, labels_path: Path | None = None) -> dict:
+    """Load and align everything the fusion experiment needs (shared by ``train`` and the experiments).
+
+    Returns the raw and in-boundary points, rainfall history, forecasts and their models, the paired
+    baseline/fused feature tables restricted to labelled canopy points, the labels and their provenance.
+    """
     raw = validate_points(pd.read_csv(points_path, parse_dates=["date"]))
     rainfall = load_rainfall(rainfall_path)
     boundary = gpd.read_file(boundary_path, layer="taluk")
@@ -77,6 +75,25 @@ def train(*, points_path: Path = C.POINTS_CSV, rainfall_path: Path | None = None
     base, fused = base.reindex(eligible), fused.reindex(eligible)
     if len(labels) < 30 or labels["class"].eq("Healthy").sum() < 10 or labels["class"].ne("Healthy").sum() < 10:
         raise ValueError("Too few labelled points/classes for the nested spatial comparison (need >=30 and >=10 per class)")
+    return {"raw": raw, "points": points, "excluded": excluded, "rainfall": rainfall, "boundary": boundary,
+            "forecasts": forecasts, "rain_models": rain_models, "base": base, "fused": fused, "monthly": monthly,
+            "labels": labels, "info": info, "label_source": label_source, "eligible": eligible}
+
+
+def train(*, points_path: Path = C.POINTS_CSV, rainfall_path: Path | None = None,
+          boundary_path: Path = DEFAULT_BOUNDARY, labels_path: Path | None = None,
+          output: Path = DEFAULT_OUTPUT, repeats: int = 1, jobs: int = 2,
+          model_names=("RandomForest", "SVM", "AdaBoost")) -> dict:
+    if repeats < 1 or jobs == 0:
+        raise ValueError("repeats must be positive and jobs must be nonzero")
+    # A failed or later experiment must not silently replace evaluated artifacts.
+    if output.exists() and any(output.iterdir()):
+        raise ValueError(f"Output directory is not empty: {output}. Choose a new --output directory.")
+    d = prepare_inputs(points_path, rainfall_path, boundary_path, labels_path)
+    points, excluded, rainfall, boundary = d["points"], d["excluded"], d["rainfall"], d["boundary"]
+    forecasts, rain_models, monthly = d["forecasts"], d["rain_models"], d["monthly"]
+    base, fused, labels, eligible = d["base"], d["fused"], d["labels"], d["eligible"]
+    info, label_source = d["info"], d["label_source"]
     # Same layout as the Sentinel-2 outputs: tables/, models/, figures/ and a report.md at the top.
     tables, models_dir = output / "tables", output / "models"
     for d in (tables, models_dir):
@@ -216,6 +233,14 @@ def main(argv=None):
     prediction.add_argument("--points", type=Path, required=True)
     prediction.add_argument("--rainfall", type=Path)
     prediction.add_argument("--output", type=Path, required=True)
+    exp = sub.add_parser("experiments", help="Robustness and significance of the fusion gain "
+                         "(repeats, bootstrap, McNemar, ERA5/oracle variants, shuffled-rainfall control)")
+    exp.add_argument("--output", type=Path, default=DEFAULT_OUTPUT / "experiments")
+    exp.add_argument("--repeats", type=int, default=5)
+    exp.add_argument("--permutations", type=int, default=19)
+    exp.add_argument("--perm-repeats", type=int, default=2)
+    exp.add_argument("--jobs", type=int, default=2)
+    exp.add_argument("--boundary", type=Path, default=DEFAULT_BOUNDARY)
     drawing = sub.add_parser("figures", help="Redraw the figures of a finished training run from its tables")
     drawing.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     drawing.add_argument("--rainfall", type=Path)
@@ -227,6 +252,12 @@ def main(argv=None):
                            jobs=args.jobs, model_names=args.models)
             print(result["metrics"].to_string(index=False))
             print(f"Saved combined model and report to {result['output']}")
+        elif args.command == "experiments":
+            from .fusion_experiments import run as run_experiments
+            r = run_experiments(output=args.output, repeats=args.repeats, permutations=args.permutations,
+                                perm_repeats=args.perm_repeats, jobs=args.jobs, boundary_path=args.boundary)
+            print(r["summary"].to_string(index=False))
+            print(f"Permutation p = {r['permutation']['p_value']:.3f}; saved to {r['output']}")
         elif args.command == "figures":
             for path in draw_all(args.output, load_rainfall(args.rainfall)):
                 print(f"Wrote {path}")

@@ -117,7 +117,45 @@ def regressor_pipelines() -> dict[str, tuple[Pipeline, dict]]:
 
 
 def spatial_groups(lonlat: np.ndarray, k: int = C.N_SPATIAL_GROUPS, seed: int = C.SEED) -> np.ndarray:
+    """k KMeans clusters on coordinates (used for tuning the final models)."""
     return KMeans(n_clusters=k, n_init=10, random_state=seed).fit_predict(lonlat)
+
+
+def spatial_blocks(lonlat: np.ndarray, n_blocks: int) -> np.ndarray:
+    """Fixed spatial blocks: KMeans on coordinates with the project seed."""
+    return KMeans(n_clusters=min(n_blocks, len(lonlat)), n_init=10, random_state=C.SEED).fit_predict(lonlat)
+
+
+def spatial_folds(lonlat: np.ndarray, repeats: int, k: int = C.N_SPATIAL_GROUPS,
+                  blocks_per_fold: int = C.BLOCKS_PER_FOLD) -> tuple[list[np.ndarray], np.ndarray]:
+    """Fold ids for each repeat of blocked spatial CV, plus the block id of every point.
+
+    Points are clustered once into ``k * blocks_per_fold`` spatial blocks. Each repeat shuffles the blocks
+    (seed ``C.SEED + r``) and assigns whole blocks greedily to the currently smallest of ``k`` folds, so
+    folds stay spatially separated and balanced. Re-seeding KMeans itself is not enough: on a small sample
+    it converges to the same few partitions, which silently duplicates repeats. Every repeat here is
+    checked to give a partition not seen before.
+    """
+    blocks = spatial_blocks(lonlat, k * blocks_per_fold)
+    ids, sizes = np.unique(blocks, return_counts=True)
+    folds, seen, attempt = [], set(), 0
+    while len(folds) < repeats:
+        rng = np.random.default_rng(C.SEED + attempt)
+        attempt += 1
+        if attempt > 100 * repeats:
+            raise ValueError(f"Could not draw {repeats} distinct spatial partitions from {len(ids)} blocks")
+        load, assign = np.zeros(k), {}
+        for b in rng.permutation(len(ids)):
+            f = int(rng.choice(np.flatnonzero(load == load.min())))
+            assign[ids[b]] = f
+            load[f] += sizes[b]
+        fold = np.array([assign[b] for b in blocks])
+        key = frozenset(frozenset(np.flatnonzero(fold == f)) for f in range(k))
+        if key in seen or len(np.unique(fold)) < k:
+            continue
+        seen.add(key)
+        folds.append(fold)
+    return folds, blocks
 
 
 def _fit_params(name: str, y) -> dict:
@@ -137,7 +175,12 @@ def classification_metrics(y, pred, prob) -> dict[str, float]:
 
 
 def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.CV_REPEATS,
-                       *, model_names=None, n_jobs: int = -1) -> dict[str, Any]:
+                       *, model_names=None, n_jobs: int = -1, fit_final: bool = True) -> dict[str, Any]:
+    """Repeated spatial CV (out-of-fold metrics) and, with ``fit_final``, final models on all points.
+
+    ``fit_final=False`` skips the final fits and permutation importances; evaluation-only experiments
+    (e.g. the fusion permutation control) need just the out-of-fold predictions.
+    """
     if repeats < 1:
         raise ValueError("repeats must be positive")
     candidates = classifier_pipelines()
@@ -155,17 +198,18 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
     coords = data[["lon", "lat"]].values
 
     oof_rows, fold_rows, cms = [], [], {}
+    fold_sets, blocks = spatial_folds(coords, repeats)  # identical folds for every model and feature variant
     for name, (pipe, grid) in candidates.items():
         cm_total = np.zeros((2, 2), int)
         for rep in range(repeats):
-            groups = spatial_groups(coords, seed=C.SEED + rep)
-            outer = GroupKFold(n_splits=C.N_SPATIAL_GROUPS)
+            folds = fold_sets[rep]
             prob = np.full(len(y), np.nan)
             pred = np.full(len(y), -1)
-            for fold, (tr, te) in enumerate(outer.split(Xv, y, groups)):
+            for fold in range(C.N_SPATIAL_GROUPS):
+                tr, te = np.flatnonzero(folds != fold), np.flatnonzero(folds == fold)
                 inner = GroupKFold(n_splits=3)
                 gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=inner, n_jobs=n_jobs, error_score="raise")
-                gs.fit(Xv.iloc[tr], y[tr], groups=groups[tr], **_fit_params(name, y[tr]))
+                gs.fit(Xv.iloc[tr], y[tr], groups=blocks[tr], **_fit_params(name, y[tr]))
                 prob[te] = gs.predict_proba(Xv.iloc[te])[:, 1]
                 pred[te] = gs.predict(Xv.iloc[te])
                 fm = (classification_metrics(y[te], pred[te], prob[te]) if len(np.unique(y[te])) > 1
@@ -190,6 +234,9 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
         row["meets_Kappa_target"] = bool(row["Kappa_mean"] >= C.TARGET_KAPPA)
         summary.append(row)
     summary = pd.DataFrame(summary)
+    if not fit_final:
+        return {"summary": summary, "folds": pd.DataFrame(fold_rows), "oof": oof, "confusion": cms,
+                "final": {}, "features": feats, "y": pd.Series(y, index=data.index), "X": Xv}
 
     # Final models on all labelled points (tuned with spatial GroupKFold) for mapping/deployment.
     final, importances = {}, {}

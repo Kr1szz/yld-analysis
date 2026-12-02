@@ -29,6 +29,7 @@ import pandas as pd  # noqa: E402
 from s2yld import config as C  # noqa: E402
 
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
+OPT_IN_STEPS = ["animate"]  # not part of "all": the first run downloads 36 monthly composites per taluk (~1-2 h)
 
 
 def log(msg: str) -> None:
@@ -273,10 +274,19 @@ def step_report(inside):
     log(f"report -> {p.relative_to(ROOT.parent)}")
 
 
+def step_animate(L, workers: int):
+    from s2yld import animate as A
+    from s2yld import maps as M
+    res = A.run(M.project_layers(L), log=log, workers=workers)
+    for name, path in res["gifs"].items():
+        log(f"animation {name} -> {path.relative_to(ROOT.parent)}")
+    log(f"monthly summary -> {res['summary'].relative_to(ROOT.parent)}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
-    ap.add_argument("--step", choices=STEPS + ["all"], default="all")
+    ap.add_argument("--step", choices=STEPS + OPT_IN_STEPS + ["all"], default="all")
     ap.add_argument("--rainfall-features", choices=["on", "off"], default="on",
                     help="use WRD-SMS gauge features from the rainfall-analysis pipeline in the NDRE regression")
     ap.add_argument("--repeats", type=int, default=C.CV_REPEATS, help="spatial-CV repeats for YLD classification")
@@ -286,6 +296,7 @@ def main(argv=None):
                     help="labelled reference points (CSV/KML/GeoJSON) for the plantation accuracy assessment")
     ap.add_argument("--yld-labels-file", type=Path, default=None,
                     help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
+    ap.add_argument("--workers", type=int, default=3, help="months downloaded in parallel by the animate step")
     args = ap.parse_args(argv)
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
@@ -309,6 +320,8 @@ def main(argv=None):
             step_maps(L, inside)
         if "report" in steps:
             step_report(inside)
+        if "animate" in steps:
+            step_animate(L, args.workers)
     if "report" in steps:
         from s2yld.report import write_index
         write_index()

@@ -1,0 +1,179 @@
+{
+  "animate": {
+    "args": {
+      "animate_workers": 3,
+      "aoi": "all",
+      "combined_output": "outputs/combined/sringeri",
+      "combined_repeats": 5,
+      "experiments": false,
+      "rainfall_features": "on",
+      "sentinel_step": [
+        "train",
+        "maps",
+        "report"
+      ],
+      "stage": "animate"
+    },
+    "duration_s": 193.9,
+    "finished_utc": "2026-12-02T18:05:23+00:00",
+    "git": {
+      "branch": "main",
+      "commit": "da4e43cb9ee777bae3fcb8588563cd2f09cdc2b4",
+      "dirty": true
+    },
+    "inputs_sha256": {
+      "outputs/rainfall/data/cleaned_rainfall.csv": "539ae9cc164fa8cb6e9938164a5b5ef90107e3ead35f5546ae332b4d0d071523",
+      "outputs/sentinel2/sringeri/tables/monthly_rainfall_complete.csv": "3c33abdb72753e4696eb3355dd1c6d9104141ba0ff975adb99fc5c4871a8ede0",
+      "outputs/sentinel2/sulya/tables/monthly_rainfall_complete.csv": "9ee1ff55a9686fe8ee896aff2ff13619ba099b818c3ee473efa4bd5cf7fe6175",
+      "sentinel2/data/boundaries/admin_boundaries_sringeri.gpkg": "d9faadb94d1229656bf1cc362c441d0e0f4bbaa704d8858e497a4a88a09f7822",
+      "sentinel2/data/boundaries/admin_boundaries_sulya.gpkg": "e83c9c9f5d29da1a06e1751e5437e93153851c2eaca3f848633c43e719961dbf",
+      "sentinel2/data/boundaries/osm_sringeri.gpkg": "3ebcc03ab9701763b74604f35787865d1db3cd6cb4eb631229a7119140dde0b7",
+      "sentinel2/data/boundaries/osm_sulya.gpkg": "12e3f473134c2057cbac8e5d4b420147bb7df709acd20df674eb27a0d578a0d9",
+      "sentinel2/data/imagery/sringeri/landcover_final.tif": "88f3c9e2743688524cf3491b6c28ffc421c520da1e56b95661340e81f7b0f3f5",
+      "sentinel2/data/imagery/sulya/landcover_final.tif": "006a73304632df6f0c03a5c77c6425891044a8c5aed66c8884678cc20c4d0f30"
+    },
+    "packages": {
+      "geopandas": "1.2.0",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "rasterio": "1.5.2",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1"
+    },
+    "python": {
+      "executable": "sentinel2/.venv/bin/python",
+      "version": "3.14.8"
+    },
+    "started_utc": "2026-12-02T18:02:09+00:00"
+  },
+  "combined": {
+    "args": {
+      "animate_workers": 3,
+      "aoi": "all",
+      "combined_output": "outputs/combined/sringeri",
+      "combined_repeats": 5,
+      "experiments": true,
+      "rainfall_features": "on",
+      "sentinel_step": [
+        "train",
+        "maps",
+        "report"
+      ],
+      "stage": "combined"
+    },
+    "duration_s": 3330.7,
+    "finished_utc": "2026-12-02T17:09:00+00:00",
+    "git": {
+      "branch": "main",
+      "commit": "da4e43cb9ee777bae3fcb8588563cd2f09cdc2b4",
+      "dirty": true
+    },
+    "inputs_sha256": {
+      "rainfall/data/raw/RainfallAnalysisConsolidatedReport06_10_2026_03_04_16.xlsx.xlsx": "1b1c6ff1726660caccd5ca2575cee8bd531e209e1e5a2bacc146bde1d473e62d",
+      "rainfall/data/raw/RainfallAnalysisConsolidatedReport06_10_2026_03_05_01.xlsx.xlsx": "01b858bbee4746e72407a36566f82d3d73e3119bf82c1e9d974813e42bbd8538",
+      "sentinel2/data/boundaries/admin_boundaries_sringeri.gpkg": "d9faadb94d1229656bf1cc362c441d0e0f4bbaa704d8858e497a4a88a09f7822",
+      "sentinel2/data/raw/era5_monthly_sringeri.csv": "c62ca3fcd76554f6db227aa31c4d5bcb7cd84ac469036e93676c57b0297680c9",
+      "sentinel2/data/raw/sringeri_points.csv": "7ce26e858f1da45a404648ec7458d87f3cc41cce4eaaa8dbbe6af0e6c8c22953"
+    },
+    "packages": {
+      "geopandas": "1.2.0",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1"
+    },
+    "python": {
+      "executable": ".venv/bin/python",
+      "version": "3.14.8"
+    },
+    "started_utc": "2026-12-02T16:13:30+00:00"
+  },
+  "rainfall": {
+    "args": {
+      "aoi": "all",
+      "combined_output": "outputs/combined/sringeri",
+      "combined_repeats": 5,
+      "experiments": false,
+      "rainfall_features": "on",
+      "sentinel_step": [
+        "train",
+        "maps",
+        "report"
+      ],
+      "stage": "rainfall"
+    },
+    "duration_s": 269.4,
+    "finished_utc": "2026-12-02T16:03:24+00:00",
+    "git": {
+      "branch": "main",
+      "commit": "da4e43cb9ee777bae3fcb8588563cd2f09cdc2b4",
+      "dirty": true
+    },
+    "inputs_sha256": {
+      "rainfall/data/raw/RainfallAnalysisConsolidatedReport06_10_2026_03_04_16.xlsx.xlsx": "1b1c6ff1726660caccd5ca2575cee8bd531e209e1e5a2bacc146bde1d473e62d",
+      "rainfall/data/raw/RainfallAnalysisConsolidatedReport06_10_2026_03_05_01.xlsx.xlsx": "01b858bbee4746e72407a36566f82d3d73e3119bf82c1e9d974813e42bbd8538"
+    },
+    "packages": {
+      "geopandas": "1.2.0",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1"
+    },
+    "python": {
+      "executable": ".venv/bin/python",
+      "version": "3.14.8"
+    },
+    "started_utc": "2026-12-02T15:58:54+00:00"
+  },
+  "sentinel": {
+    "args": {
+      "animate_workers": 3,
+      "aoi": "sringeri",
+      "combined_output": "outputs/combined/sringeri",
+      "combined_repeats": 5,
+      "experiments": false,
+      "rainfall_features": "on",
+      "sentinel_step": [
+        "maps",
+        "report"
+      ],
+      "stage": "sentinel"
+    },
+    "duration_s": 283.6,
+    "finished_utc": "2026-12-02T17:18:19+00:00",
+    "git": {
+      "branch": "main",
+      "commit": "da4e43cb9ee777bae3fcb8588563cd2f09cdc2b4",
+      "dirty": true
+    },
+    "inputs_sha256": {
+      "outputs/rainfall/analysis/rainfall_monthly_integration.csv": "8b730513dcb9bf5d0deeb09330ab946997d38e3e71ed48137ef5785dc6ddac7d",
+      "sentinel2/data/boundaries/admin_boundaries_sringeri.gpkg": "d9faadb94d1229656bf1cc362c441d0e0f4bbaa704d8858e497a4a88a09f7822",
+      "sentinel2/data/boundaries/admin_boundaries_sulya.gpkg": "e83c9c9f5d29da1a06e1751e5437e93153851c2eaca3f848633c43e719961dbf",
+      "sentinel2/data/boundaries/osm_sringeri.gpkg": "3ebcc03ab9701763b74604f35787865d1db3cd6cb4eb631229a7119140dde0b7",
+      "sentinel2/data/boundaries/osm_sulya.gpkg": "12e3f473134c2057cbac8e5d4b420147bb7df709acd20df674eb27a0d578a0d9",
+      "sentinel2/data/raw/Sringeri_3Y_Dataset.pdf": "c59fd1d258b4de0126be67ae6e2f248e6952317e73744c2b6cd8ab51da49672e",
+      "sentinel2/data/raw/era5_monthly_sringeri.csv": "c62ca3fcd76554f6db227aa31c4d5bcb7cd84ac469036e93676c57b0297680c9",
+      "sentinel2/data/raw/era5_monthly_sulya.csv": "26103263ad8245caa8cde1b48be13087974d35916a1b7aeb06deb98fba7eaf55",
+      "sentinel2/data/raw/sringeri_points.csv": "7ce26e858f1da45a404648ec7458d87f3cc41cce4eaaa8dbbe6af0e6c8c22953"
+    },
+    "packages": {
+      "geopandas": "1.2.0",
+      "matplotlib": "3.11.2",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "rasterio": "1.5.2",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1"
+    },
+    "python": {
+      "executable": "sentinel2/.venv/bin/python",
+      "version": "3.14.8"
+    },
+    "started_utc": "2026-12-02T17:13:36+00:00"
+  }
+}

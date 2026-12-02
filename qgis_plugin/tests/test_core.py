@@ -1,19 +1,16 @@
 """Tests for the QGIS-independent part of the YLD Toolkit plugin (no QGIS needed)."""
 from __future__ import annotations
 
-import ast
-import sys
+import os
 from pathlib import Path
 
 import pytest
+from helpers import PLUGIN, REPO
 
-PLUGIN = Path(__file__).resolve().parents[1] / "yld_toolkit"
-REPO = PLUGIN.parents[1]
-sys.path.insert(0, str(PLUGIN.parent))
-
-from yld_toolkit import core  # noqa: E402
+from yld_toolkit import core
 
 
+# ----------------------------------------------------------------------------- repository and commands
 def test_validate_repo_accepts_this_repository_and_rejects_others(tmp_path):
     assert core.validate_repo(REPO) == REPO
     with pytest.raises(ValueError, match="missing"):
@@ -28,6 +25,16 @@ def test_pipeline_command_is_built_for_run_pipeline():
     assert cmd[cmd.index("--aoi") + 1] == "sringeri"
     assert cmd[cmd.index("--sentinel-step") + 1] == "train,report"   # pipeline order, not input order
     assert cmd[cmd.index("--rainfall-features") + 1] == "off"
+    assert "--experiments" not in cmd and "--combined-repeats" not in cmd
+
+
+def test_combined_stage_options_only_apply_to_combined():
+    cmd = core.pipeline_command(REPO, "py", stage="combined", experiments=True, repeats=3)
+    assert cmd[cmd.index("--combined-repeats") + 1] == "3" and "--experiments" in cmd
+    other = core.pipeline_command(REPO, "py", stage="animate", experiments=True, repeats=3)
+    assert "--experiments" not in other and "--combined-repeats" not in other
+    with pytest.raises(ValueError, match="repeats"):
+        core.pipeline_command(REPO, "py", stage="combined", repeats=0)
 
 
 def test_steps_parsing():
@@ -40,75 +47,151 @@ def test_steps_parsing():
         core.pipeline_command(REPO, "python3", stage="everything")
 
 
-def test_run_pipeline_accepts_the_built_arguments():
-    """The flags the plugin sends must exist in run_pipeline.py's parser."""
-    src = (REPO / "pipeline" / "run_pipeline.py").read_text()
-    for flag in ("--stage", "--aoi", "--sentinel-step", "--rainfall-features"):
-        assert f'"{flag}"' in src
+def test_predict_command_needs_an_existing_bundle_and_points(fake_repo, tmp_path):
+    pts = tmp_path / "pts.csv"
+    pts.write_text("point_id\n")
+    cmd = core.predict_command(fake_repo, "py", pts, tmp_path / "out.csv")
+    assert cmd[2].endswith("pipeline/run_combined.py") and cmd[3] == "predict"
+    assert cmd[cmd.index("--bundle") + 1].endswith("combined_model.joblib")
+    assert "--rainfall" not in cmd
+    with pytest.raises(ValueError, match="Combined model not found"):
+        core.predict_command(fake_repo, "py", pts, tmp_path / "o.csv", bundle=tmp_path / "none.joblib")
+    with pytest.raises(ValueError, match="Points file"):
+        core.predict_command(fake_repo, "py", tmp_path / "missing.csv", tmp_path / "o.csv")
 
 
-@pytest.mark.skipif(not (REPO / "sentinel2/data/imagery/sringeri/arecanut_confidence_RF.tif").exists(),
-                    reason="imagery cache not built (run the imagery/plantation steps)")
-def test_discover_layers_finds_existing_outputs_in_group_order():
-    specs = core.discover_layers(REPO, "sringeri")
-    assert specs and all(s.path.exists() for s in specs)
-    names = {s.name for s in specs}
-    assert {"Sringeri taluk", "Arecanut confidence (RF)", "P(At-risk), RandomForest",
-            "FCC B8-B4-B3, 2025 (Jan-Apr)", "Monthly rainfall + gauge features"} <= names
+def test_format_command_quotes_paths_with_spaces():
+    text = core.format_command(["/usr/bin/python3", "/data/my repo/run.py", "--aoi", "all"])
+    assert ("'/data/my repo/run.py'" in text) if os.name != "nt" else ('"/data/my repo/run.py"' in text)
+
+
+def test_find_python_prefers_explicit_then_repo_venv(tmp_path):
+    assert core.find_python("/opt/py", tmp_path) == "/opt/py"
+    win = tmp_path / ".venv" / "Scripts" / "python.exe"
+    win.parent.mkdir(parents=True)
+    win.write_text("")
+    assert core.find_python(None, tmp_path) == str(win)          # Windows layout is recognised
+    posix = tmp_path / ".venv" / "bin" / "python"
+    posix.parent.mkdir(parents=True)
+    posix.write_text("")
+    assert core.find_python(None, tmp_path) == str(posix)
+    assert core.find_python(None, tmp_path / "elsewhere")        # falls back to PATH / this interpreter
+
+
+def test_child_env_drops_qgis_python_paths():
+    env = core.child_env({"PYTHONHOME": "/qgis", "PYTHONPATH": "/qgis/python", "PATH": "/bin"})
+    assert "PYTHONHOME" not in env and "PYTHONPATH" not in env and env["PATH"] == "/bin"
+    assert env["PYTHONUNBUFFERED"] == "1" and env["PYTHONIOENCODING"] == "utf-8"
+
+
+# ----------------------------------------------------------------------------- layer discovery
+def test_discover_layers_on_synthetic_repo(fake_repo):
+    specs = core.discover_layers(fake_repo, "sringeri")
+    names = [s.name for s in specs]
+    assert all(s.path.exists() for s in specs)
+    # years come from the files on disk, newest first, and only the newest FCC is visible
+    fcc = [s for s in specs if s.style == "fcc" and "Jan-Apr" in s.name]
+    assert [s.name for s in fcc] == ["FCC B8-B4-B3, 2024 (Jan-Apr)", "FCC B8-B4-B3, 2022 (Jan-Apr)"]
+    assert [s.visible for s in fcc] == [True, False]
+    assert "FCC B8-B4-B3, 2024 (Oct-Dec)" in names and "Sentinel-1 VH (dB), 2025" in names
+    assert not any("2023" in n for n in names)
+    # group order follows core.GROUPS, and vectors name their GeoPackage layer
     order = [core.GROUPS.index(s.group) for s in specs]
     assert order == sorted(order)
     assert all(s.sublayer for s in specs if s.kind == "vector")
-    # without extras, model variants and ancillary layers are left out
-    lean = core.discover_layers(REPO, "sringeri", include_extras=False)
-    assert len(lean) < len(specs) and not any(s.group == "Ancillary" for s in lean)
+    # the combined model's points and tables
+    comb = [s for s in specs if s.group == "Combined model (rainfall + satellite)"]
+    assert {s.style for s in comb} == {"combined_points", "table"}
+    # the shared rainfall table is filtered to this taluk, so 'both' does not add it twice
+    rain = next(s for s in specs if s.name.startswith("Monthly rainfall + gauge features"))
+    assert rain.subset == "\"location\" = 'Sringeri'"
+    # monthly layers only on request
+    assert not any(s.temporal for s in specs)
 
 
-@pytest.mark.skipif(not (REPO / "sentinel2/data/imagery/sulya/arecanut_confidence_RF.tif").exists(),
-                    reason="imagery cache not built (run the imagery/plantation steps)")
-def test_sulya_has_reference_sample_but_no_gee_points_or_risk():
-    specs = core.discover_layers(REPO, "sulya")
+def test_lean_load_drops_extras(fake_repo):
+    full = core.discover_layers(fake_repo, "sringeri")
+    lean = core.discover_layers(fake_repo, "sringeri", include_extras=False)
+    assert len(lean) < len(full)
+    assert not any(s.group == "Ancillary" for s in lean)
+    assert not any(s.style == "table" and s.group.startswith("Combined") for s in lean)
+
+
+def test_monthly_layers_carry_month_ranges(fake_repo):
+    specs = core.discover_layers(fake_repo, "sringeri", include_monthly=True)
+    monthly = [s for s in specs if s.temporal]
+    assert {s.group for s in monthly} == set(core.MONTHLY_GROUPS)
+    assert all(not s.visible for s in monthly)
+    dec = next(s for s in monthly if s.name == "NDRE 2024-12")
+    assert dec.temporal == ("2024-12-01T00:00:00", "2025-01-01T00:00:00")   # year rollover
+    decline = [s.name for s in monthly if s.style == "decline"]
+    assert decline == ["decline 2025-01", "decline 2024-12"]                # newest on top
+    assert not any("fcc" in s.name.lower() for s in monthly)                # FCC stays a GIF
+
+
+def test_month_range_edges():
+    assert core.month_range(2023, 1) == ("2023-01-01T00:00:00", "2023-02-01T00:00:00")
+    assert core.month_range(2025, 12) == ("2025-12-01T00:00:00", "2026-01-01T00:00:00")
+
+
+def test_editable_reference_gpkg_replaces_the_csv(fake_repo):
+    names = {s.name for s in core.discover_layers(fake_repo, "sringeri")}
+    assert "Reference sample (to label)" in names
+    gpkg = core.reference_gpkg(fake_repo, "sringeri")
+    gpkg.write_text("")
+    specs = core.discover_layers(fake_repo, "sringeri")
+    ref = [s for s in specs if s.style == "reference"]
+    assert len(ref) == 1 and ref[0].editable and ref[0].sublayer == "reference_points"
+
+
+def test_discover_layers_rejects_unknown_taluk(fake_repo):
+    with pytest.raises(ValueError, match="aoi"):
+        core.discover_layers(fake_repo, "../etc")
+
+
+@pytest.mark.skipif(not (REPO / "sentinel2/data/imagery/sringeri/arecanut_confidence_RF.tif").exists(),
+                    reason="imagery cache not present")
+def test_discover_layers_on_this_repository():
+    specs = core.discover_layers(REPO, "sringeri")
     names = {s.name for s in specs}
-    assert "Reference sample (to label)" in names and "Arecanut confidence (RF)" in names
-    assert "YLD proxy classes (GEE points)" not in names        # Sulya has no GEE sample points
-    assert not any(s.group == "YLD risk" for s in specs)
+    assert {"Sringeri taluk", "Arecanut confidence (RF)", "P(At-risk), RandomForest",
+            "FCC B8-B4-B3, 2025 (Jan-Apr)", "Monthly rainfall + gauge features, Sringeri"} <= names
+    sulya = {s.name for s in core.discover_layers(REPO, "sulya")}
+    assert "YLD proxy classes (GEE points)" not in sulya          # Sulya has no GEE sample points
+    assert not any(n.startswith("P(At-risk)") for n in sulya)
 
 
-def test_acreage_summary_reads_final_map(tmp_path):
-    rows = core.acreage_summary(REPO, "sringeri")
-    if rows:
-        classes = [c for c, _, _ in rows]
-        assert classes[0] == "Arecanut" and "No data" not in classes
-        assert abs(sum(p for _, _, p in rows) - 100) < 0.5
+# ----------------------------------------------------------------------------- tables and URIs
+def test_acreage_summary_reads_final_map(fake_repo):
+    rows = core.acreage_summary(fake_repo, "sringeri")
+    assert [c for c, _, _ in rows] == ["Arecanut", "Forest & other tree crops", "Other vegetation", "Non-vegetation"]
+    assert rows[0] == ("Arecanut", 12910.0, 29.1)
+    assert core.acreage_summary(fake_repo, "sulya") == []        # not produced yet
+
+
+def test_acreage_summary_raises_value_error_on_bad_tables(fake_repo):
+    path = fake_repo / "outputs/sentinel2/sringeri/tables/plantation_acreage.csv"
+    path.write_text("map,class,hectares\nFinal,Arecanut,1\n")
+    with pytest.raises(ValueError, match="lacks columns"):
+        core.acreage_summary(fake_repo, "sringeri")
+    path.write_text("map,class,area_ha,pct_of_taluk\nFinal,Arecanut,,3\n")
+    with pytest.raises(ValueError, match="bad number"):
+        core.acreage_summary(fake_repo, "sringeri")
 
 
 def test_csv_uris():
     uri = core.csv_points_uri(Path("/tmp/a b.csv"))
     assert uri.startswith("file:///tmp/a%20b.csv?") and "xField=lon" in uri and "crs=EPSG:4326" in uri
+    assert "detectTypes=yes" in uri and "detectTypes=no" in core.csv_points_uri(Path("/t.csv"), detect_types=False)
     assert "geomType=none" in core.csv_table_uri(Path("/tmp/t.csv"))
 
 
-def test_palettes_match_pipeline_config():
-    cfg = (REPO / "sentinel2/src/s2yld/config.py").read_text()
-    for _, name, color in core.LANDCOVER_CLASSES:
-        assert f'"{name}": "{color}"' in cfg
-    for name, color in core.YLD_CLASSES:
-        assert f'"{name}": "{color}"' in cfg
-
-
-def test_every_style_name_used_by_layers_is_defined():
-    tree = ast.parse((PLUGIN / "styles.py").read_text())
-    styles_dict = next(n for n in ast.walk(tree) if isinstance(n, ast.Assign)
-                       and getattr(n.targets[0], "id", "") == "_STYLES")
-    defined = {k.value for k in styles_dict.value.keys}
-    used = {s.style for aoi in core.AOIS for s in core.discover_layers(REPO, aoi)} - {"table"}
-    assert used <= defined
-
-
+# ----------------------------------------------------------------------------- plugin package
 def test_plugin_modules_compile_and_metadata_is_complete():
     for py in PLUGIN.glob("*.py"):
         compile(py.read_text(), str(py), "exec")
     meta = (PLUGIN / "metadata.txt").read_text()
-    for key in ("name", "qgisMinimumVersion", "description", "version", "author", "email", "about",
-                "repository", "hasProcessingProvider"):
+    for key in ("name", "qgisMinimumVersion", "qgisMaximumVersion", "supportsQt6", "description", "version",
+                "author", "email", "about", "repository", "homepage", "changelog", "hasProcessingProvider"):
         assert f"\n{key}=" in meta
     assert (PLUGIN / "icon.png").exists()

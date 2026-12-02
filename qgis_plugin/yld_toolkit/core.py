@@ -9,39 +9,54 @@ from __future__ import annotations
 
 import csv
 import os
+import queue
 import re
+import shlex
 import shutil
+import signal
+import subprocess
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 RAINFALL_DIR = "rainfall"
 SENTINEL_DIR = "sentinel2"
 RUNNER = "pipeline/run_pipeline.py"
+COMBINED_RUNNER = "pipeline/run_combined.py"
 
-STAGES = ["all", "rainfall", "sentinel"]
+# Must match run_pipeline.py --stage choices (tested). "combined" and "animate" are opt-in stages.
+STAGES = ["all", "rainfall", "sentinel", "combined", "animate"]
 AOIS = ["sringeri", "sulya"]
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 DEFAULT_STEPS = "train,maps,report"
 
-# Palettes mirror sentinel2/src/s2yld/config.py, so QGIS matches the PNG maps.
+# Palettes mirror sentinel2/src/s2yld (config.py, maps.py, animate.py), so QGIS matches the PNG maps (tested).
 LANDCOVER_CLASSES = [(1, "Arecanut", "#8c2d04"), (2, "Forest & other tree crops", "#1c5cab"),
                      (3, "Other vegetation", "#eda100"), (4, "Non-vegetation", "#898781")]
-CONFIDENCE_CLASSES = [(3, "High confidence", "#8c2d04"), (2, "Moderate confidence", "#e6550d"),
-                      (1, "Possible (low confidence)", "#fdae6b")]
+CONFIDENCE_CLASSES = [(3, "High confidence", "#8c2d04"), (2, "Moderate confidence", "#c8662b"),
+                      (1, "Possible (low confidence)", "#f3c9a8")]
 YLD_CLASSES = [("Healthy", "#0ca30c"), ("Stressed", "#fab219"), ("Suspected YLD", "#d03b3b"),
                ("Non-canopy", "#898781")]
+DECLINE_CLASSES = [(1, "Healthy", "#b9dcb9"), (2, "Stressed", "#fab219"), (3, "Suspected decline", "#d03b3b"),
+                   (4, "Persistent decline", "#6b1414")]
 WORLDCOVER_CLASSES = [(10, "Tree cover", "#006400"), (20, "Shrubland", "#ffbb22"), (30, "Grassland", "#ffff4c"),
                       (40, "Cropland", "#f096ff"), (50, "Built-up", "#fa0000"), (60, "Bare / sparse", "#b4b4b4"),
                       (80, "Water", "#0064c8"), (90, "Herbaceous wetland", "#0096a0"), (95, "Mangroves", "#00cf75")]
 RISK_RAMP = ["#fbe3d9", "#f3a98a", "#eb6834", "#b5302f", "#7a1d1d"]
 ARECA_RAMP = ["#fff5eb", "#fdbe85", "#fd8d3c", "#d94701", "#8c2d04"]
-INDEX_RAMP = ["#a50026", "#f46d43", "#fee08b", "#d9ef8b", "#66bd63", "#006837"]
+GREENS = ["#f7fcf5", "#d3eecd", "#98d594", "#4bb062", "#157f3b", "#00441b"]   # matplotlib "Greens"
+BLUES = ["#f7fbff", "#d0e1f2", "#94c4df", "#4a98c9", "#1764ab", "#08306b"]    # matplotlib "Blues"
+# (ramp, value range) per index, as maps.index_maps
+INDEX_STYLES = {"NDVI": (GREENS, (0.2, 0.9)), "NDRE": (GREENS, (0.15, 0.65)), "NDMI": (BLUES, (-0.1, 0.45))}
+REFERENCE_LABELS = ["Arecanut", "Forest & other tree crops", "Other vegetation", "Non-vegetation"]
 # Sentinel-2 composite band order (1-based) in s2_<year>_<season>.tif
 S2_BAND_INDEX = {b: i + 1 for i, b in enumerate(["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"])}
 
-GROUPS = ["Boundaries & context", "Field points", "YLD risk", "Plantation map", "Vegetation indices",
+GROUPS = ["Boundaries & context", "Field points", "Combined model (rainfall + satellite)", "YLD risk",
+          "Monthly YLD decline", "Plantation map", "Vegetation indices", "Monthly NDRE", "Monthly NDVI",
           "Sentinel-2 imagery", "Ancillary", "Rainfall (WRD-SMS)"]
+MONTHLY_GROUPS = ("Monthly YLD decline", "Monthly NDRE", "Monthly NDVI")
 
 
 @dataclass(frozen=True)
@@ -55,6 +70,9 @@ class LayerSpec:
     sublayer: str | None = None
     visible: bool = True
     band: int = 1
+    subset: str | None = None                     # provider filter, e.g. one taluk of a shared table
+    temporal: tuple[str, str] | None = None       # ISO start/end for the Temporal Controller
+    editable: bool = False
 
 
 def validate_repo(root: str | os.PathLike) -> Path:
@@ -66,17 +84,32 @@ def validate_repo(root: str | os.PathLike) -> Path:
     return p
 
 
-def find_python(preferred: str | None = None) -> str:
-    """Interpreter for run_pipeline.py: never QGIS's own executable, which is not a Python CLI on every OS."""
+def venv_python(folder: str | os.PathLike) -> Path | None:
+    """The interpreter of ``<folder>/.venv`` on POSIX or Windows, if it exists."""
+    for rel in (("bin", "python"), ("Scripts", "python.exe")):
+        p = Path(folder) / ".venv" / Path(*rel)
+        if p.exists():
+            return p
+    return None
+
+
+def find_python(preferred: str | None = None, root: str | os.PathLike | None = None) -> str:
+    """Interpreter for run_pipeline.py: never QGIS's own executable, which is not a Python CLI on every OS.
+
+    Order: the explicit choice, the repository ``.venv``, then python3/python on PATH (skipping the
+    Windows Store "python.exe" stub, which only opens the Store).
+    """
     if preferred:
         return preferred
+    if root is not None and (v := venv_python(root)):
+        return str(v)
     for name in ("python3", "python"):
         exe = shutil.which(name)
-        if exe:
+        if exe and "WindowsApps" not in exe:
             return exe
     if Path(sys.executable).name.lower().startswith("python"):
         return sys.executable
-    raise ValueError("No Python interpreter found on PATH; set the Python interpreter parameter")
+    raise ValueError("No Python interpreter found; set the Python interpreter parameter")
 
 
 def parse_steps(text: str) -> list[str]:
@@ -91,23 +124,155 @@ def parse_steps(text: str) -> list[str]:
 
 
 def pipeline_command(root: str | os.PathLike, python: str, stage: str = "all", aoi: str = "all",
-                     steps: str = DEFAULT_STEPS, rainfall_features: bool = True) -> list[str]:
+                     steps: str = DEFAULT_STEPS, rainfall_features: bool = True, *, experiments: bool = False,
+                     repeats: int | None = None) -> list[str]:
     """Argument list for run_pipeline.py (run with cwd = repository root)."""
     root = validate_repo(root)
     if stage not in STAGES:
         raise ValueError(f"stage must be one of {STAGES}")
     if aoi not in AOIS + ["all"]:
         raise ValueError(f"aoi must be one of {AOIS + ['all']}")
-    return [python, "-u", str(root / RUNNER), "--stage", stage, "--aoi", aoi,
-            "--sentinel-step", ",".join(parse_steps(steps)),
-            "--rainfall-features", "on" if rainfall_features else "off"]
+    if repeats is not None and repeats < 1:
+        raise ValueError("repeats must be positive")
+    cmd = [python, "-u", str(root / RUNNER), "--stage", stage, "--aoi", aoi,
+           "--sentinel-step", ",".join(parse_steps(steps)),
+           "--rainfall-features", "on" if rainfall_features else "off"]
+    if stage == "combined":
+        if repeats is not None:
+            cmd += ["--combined-repeats", str(repeats)]
+        if experiments:
+            cmd.append("--experiments")
+    return cmd
 
 
-def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = True) -> list[LayerSpec]:
+def predict_command(root: str | os.PathLike, python: str, points: str | os.PathLike, output: str | os.PathLike,
+                    bundle: str | os.PathLike | None = None, rainfall: str | os.PathLike | None = None) -> list[str]:
+    """Argument list for ``run_combined.py predict`` (the saved two-stage rainfall + satellite model)."""
+    root = validate_repo(root)
+    bundle = Path(bundle) if bundle else root / "outputs" / "combined" / "sringeri" / "models" / "combined_model.joblib"
+    if not bundle.exists():
+        raise ValueError(f"Combined model not found: {bundle}. Run the 'combined' stage first.")
+    if not Path(points).exists():
+        raise ValueError(f"Points file not found: {points}")
+    cmd = [python, "-u", str(root / COMBINED_RUNNER), "predict", "--bundle", str(bundle), "--points", str(points),
+           "--output", str(output)]
+    if rainfall:
+        cmd += ["--rainfall", str(rainfall)]
+    return cmd
+
+
+def format_command(cmd: list[str]) -> str:
+    """Copy-pasteable command line for the log (paths with spaces are quoted)."""
+    return subprocess.list2cmdline(cmd) if os.name == "nt" else shlex.join(cmd)
+
+
+# ----------------------------------------------------------------------------- running the pipeline
+class Cancelled(Exception):
+    """The user cancelled a running subprocess; the whole process tree was stopped."""
+
+
+def child_env(base: dict | None = None) -> dict:
+    """Environment for the pipeline: no QGIS Python paths, unbuffered UTF-8 output."""
+    env = dict(os.environ if base is None else base)
+    for key in ("PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONEXECUTABLE", "QGIS_PREFIX_PATH"):
+        env.pop(key, None)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def terminate_tree(proc: subprocess.Popen, grace: float = 10.0) -> None:
+    """Stop the process and everything it started (run_pipeline.py launches the stage scripts)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False)
+        proc.wait()
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)  # the child leads its own session (start_new_session=True)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)  # stragglers in the group, or a parent that ignored SIGTERM
+    except ProcessLookupError:
+        pass
+    proc.wait()
+
+
+def run_streaming(cmd: list[str], cwd: str | os.PathLike, on_line, is_canceled, *, poll: float = 0.25,
+                  grace: float = 10.0, env: dict | None = None) -> int:
+    """Run ``cmd``, pass each output line to ``on_line`` and return the exit code.
+
+    Output is read on a thread, so ``is_canceled`` is checked every ``poll`` seconds even while the
+    pipeline is silent (training, downloads). Cancelling stops the whole process tree and raises
+    :class:`Cancelled`.
+    """
+    kw = {}
+    if os.name == "nt":
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    else:
+        kw["start_new_session"] = True
+    proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            encoding="utf-8", errors="replace", env=child_env() if env is None else env, **kw)
+    lines: queue.Queue = queue.Queue()
+
+    def reader():
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
+    try:
+        while True:
+            if is_canceled():
+                terminate_tree(proc, grace)
+                raise Cancelled(format_command(cmd))
+            try:
+                line = lines.get(timeout=poll)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            on_line(line.rstrip("\r\n"))
+        return proc.wait()
+    finally:
+        proc.stdout.close()
+
+
+def _years(folder: Path, pattern: str) -> list[int]:
+    """Years in file names such as s2_<year>_dry.tif, newest first."""
+    rx = re.compile(re.escape(pattern).replace(r"\*", r"(\d{4})") + "$")
+    return sorted({int(m.group(1)) for f in folder.glob(pattern) if (m := rx.match(f.name))}, reverse=True)
+
+
+def monthly_layers(img: Path) -> list[tuple[str, int, int, Path]]:
+    """(kind, year, month, path) for every monthly raster written by the 'animate' stage."""
+    rx = re.compile(r"s2_(\d{4})_(\d{2})_(NDVI|NDRE|decline)\.tif$")
+    out = []
+    for f in sorted((img / "monthly").glob("s2_*_*.tif")):
+        if m := rx.match(f.name):
+            out.append((m.group(3), int(m.group(1)), int(m.group(2)), f))
+    return out
+
+
+def month_range(year: int, month: int) -> tuple[str, str]:
+    """ISO start (inclusive) and end (exclusive) of a calendar month, for the Temporal Controller."""
+    ny, nm = (year + 1, 1) if month == 12 else (year, month + 1)
+    return f"{year:04d}-{month:02d}-01T00:00:00", f"{ny:04d}-{nm:02d}-01T00:00:00"
+
+
+def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = True,
+                    include_monthly: bool = False) -> list[LayerSpec]:
     """Every pipeline output for one taluk that exists on disk, in the order it should appear (top first)."""
     root = validate_repo(root)
+    if aoi not in AOIS:
+        raise ValueError(f"aoi must be one of {AOIS}")
     s2 = root / SENTINEL_DIR
     img, bnd, out = s2 / "data" / "imagery" / aoi, s2 / "data" / "boundaries", root / "outputs" / "sentinel2" / aoi
+    comb = root / "outputs" / "combined" / aoi
     taluk = aoi.capitalize()
     specs: list[LayerSpec] = []
 
@@ -124,12 +289,34 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
 
     g = "Field points"
     add("YLD proxy classes (GEE points)", out / "tables" / "labels.csv", "points_csv", g, "yld_points")
-    add("Reference sample (to label)", out / "labelling" / "reference_points.csv", "points_csv", g, "reference",
-        visible=False)
+    ref_gpkg = reference_gpkg(root, aoi)
+    if ref_gpkg.exists():
+        add("Reference sample (editable labels)", ref_gpkg, "vector", g, "reference", sublayer="reference_points",
+            visible=False, editable=True)
+    else:
+        add("Reference sample (to label)", out / "labelling" / "reference_points.csv", "points_csv", g, "reference",
+            visible=False)
+
+    g = "Combined model (rainfall + satellite)"
+    add("Fused RF P(At-risk), features to 2024-04", comb / "tables" / "final_fit_predictions.csv", "points_csv", g,
+        "combined_points", visible=False)
+    if include_extras:
+        add("Fusion: baseline vs fused metrics", comb / "tables" / "classification_comparison.csv", "table_csv", g,
+            "table")
+        add("Fusion: robustness deltas", comb / "experiments" / "tables" / "delta_summary.csv", "table_csv", g, "table")
 
     g = "YLD risk"
     for i, model in enumerate(("RandomForest", "SVM", "AdaBoost")):
         add(f"P(At-risk), {model}", img / f"risk_probability_{model}.tif", "raster", g, "risk", visible=i == 0)
+
+    monthly = monthly_layers(img) if include_monthly else []
+
+    def add_monthly(kind, group, style):
+        for k, y, m, f in reversed(monthly):     # newest on top
+            if k == kind:
+                add(f"{kind} {y}-{m:02d}", f, "raster", group, style, visible=False, temporal=month_range(y, m))
+
+    add_monthly("decline", "Monthly YLD decline", "decline")
 
     g = "Plantation map"
     add("Arecanut confidence (RF)", img / "arecanut_confidence_RF.tif", "raster", g, "confidence")
@@ -141,47 +328,76 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
                 visible=False)
 
     g = "Vegetation indices"
-    for year in (2025, 2024, 2023):
+    dry_years = _years(img, "s2_*_dry.tif")
+    for year in dry_years:
         for ix in ("NDRE", "NDVI", "NDMI"):
             if ix != "NDRE" and not include_extras:
                 continue
             add(f"{ix} {year} (Jan-Apr)", img / f"s2_{year}_dry_{ix}.tif", "raster", g, f"index_{ix.lower()}",
                 visible=False)
+    add_monthly("NDRE", "Monthly NDRE", "index_ndre")
+    add_monthly("NDVI", "Monthly NDVI", "index_ndvi")
 
     g = "Sentinel-2 imagery"
-    for year in (2025, 2024, 2023):
-        add(f"FCC B8-B4-B3, {year} (Jan-Apr)", img / f"s2_{year}_dry.tif", "raster", g, "fcc", visible=year == 2025)
+    for year in dry_years:
+        add(f"FCC B8-B4-B3, {year} (Jan-Apr)", img / f"s2_{year}_dry.tif", "raster", g, "fcc",
+            visible=year == dry_years[0])
     if include_extras:
-        add("FCC B8-B4-B3, 2024 (Oct-Dec)", img / "s2_2024_post.tif", "raster", g, "fcc", visible=False)
+        for year in _years(img, "s2_*_post.tif"):
+            add(f"FCC B8-B4-B3, {year} (Oct-Dec)", img / f"s2_{year}_post.tif", "raster", g, "fcc", visible=False)
 
     if include_extras:
         g = "Ancillary"
         add("Elevation (Copernicus DEM)", img / "anc_dem.tif", "raster", g, "dem", visible=False, band=1)
         add("Slope (degrees)", img / "anc_dem.tif", "raster", g, "slope", visible=False, band=2)
         add("ESA WorldCover 2021", img / "anc_worldcover.tif", "raster", g, "worldcover", visible=False)
-        add("Sentinel-1 VH (dB), 2025", img / "anc_s1_2025_dry.tif", "raster", g, "gray", visible=False, band=2)
+        for year in _years(img, "anc_s1_*_dry.tif"):
+            add(f"Sentinel-1 VH (dB), {year}", img / f"anc_s1_{year}_dry.tif", "raster", g, "gray", visible=False,
+                band=2)
 
     g = "Rainfall (WRD-SMS)"
-    add("Monthly rainfall + gauge features", root / "outputs" / "rainfall" / "analysis" / "rainfall_monthly_integration.csv", "table_csv",
-        g, "table")
+    add(f"Monthly rainfall + gauge features, {taluk}",
+        root / "outputs" / "rainfall" / "analysis" / "rainfall_monthly_integration.csv", "table_csv", g, "table",
+        subset=f"\"location\" = '{taluk}'")
     add(f"Monthly rainfall, {taluk} (ERA5 + gauge)", out / "tables" / "monthly_rainfall_complete.csv", "table_csv",
         g, "table", visible=False)
     return specs
 
 
+def reference_gpkg(root: str | os.PathLike, aoi: str) -> Path:
+    """Editable copy of the reference sample (created by the 'Prepare reference labelling layer' tool)."""
+    return Path(root) / "outputs" / "sentinel2" / aoi / "labelling" / "reference_points.gpkg"
+
+
 def acreage_summary(root: str | os.PathLike, aoi: str) -> list[tuple[str, float, float]]:
-    """(class, hectares, % of taluk) rows of the final plantation map, or [] if not produced yet."""
+    """(class, hectares, % of taluk) rows of the final plantation map, or [] if not produced yet.
+
+    Raises ValueError (never KeyError) when the table exists but its columns or values are not as expected.
+    """
     path = validate_repo(root) / "outputs" / "sentinel2" / aoi / "tables" / "plantation_acreage.csv"
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as fh:
-        return [(r["class"], float(r["area_ha"]), float(r["pct_of_taluk"])) for r in csv.DictReader(fh)
-                if r["map"].startswith("Final") and r["class"] != "No data"]
+        reader = csv.DictReader(fh)
+        need = {"map", "class", "area_ha", "pct_of_taluk"}
+        if not need <= set(reader.fieldnames or ()):
+            raise ValueError(f"{path.name} lacks columns {sorted(need - set(reader.fieldnames or ()))}")
+        rows = []
+        for r in reader:
+            if r["map"].startswith("Final") and r["class"] != "No data":
+                try:
+                    rows.append((r["class"], float(r["area_ha"]), float(r["pct_of_taluk"])))
+                except ValueError as exc:
+                    raise ValueError(f"{path.name}: bad number in row {r}") from exc
+    return rows
 
 
-def csv_points_uri(path: Path, x: str = "lon", y: str = "lat", crs: str = "EPSG:4326") -> str:
-    """QGIS delimited-text URI for a lon/lat CSV."""
-    return f"{Path(path).resolve().as_uri()}?type=csv&delimiter=,&xField={x}&yField={y}&crs={crs}&detectTypes=yes"
+def csv_points_uri(path: Path, x: str = "lon", y: str = "lat", crs: str = "EPSG:4326",
+                   detect_types: bool = True) -> str:
+    """QGIS delimited-text URI for a lon/lat CSV. ``detect_types=False`` keeps every field as text (an empty
+    'label' column would otherwise be typed as a number)."""
+    return (f"{Path(path).resolve().as_uri()}?type=csv&delimiter=,&xField={x}&yField={y}&crs={crs}"
+            f"&detectTypes={'yes' if detect_types else 'no'}")
 
 
 def csv_table_uri(path: Path) -> str:

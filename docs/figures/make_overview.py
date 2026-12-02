@@ -148,7 +148,7 @@ def main() -> None:
                                                 f"+ gauge features: {h['ndre_rf_gauge']:.4f} (no gain)"),
         (FUSE, "Fusion → YLD classifier (RF)", f"κ {h['k_base']:.2f} → {h['k_fused']:.2f} · at-risk recall "
                                                f"{h['r_base']:.2f} → {h['r_fused']:.2f}\n"
-                                               f"{h['n_fused']} proxy-labelled points, spatial CV"),
+                                               f"no significant gain ({h['n_fused']} points, 5 spatial repeats)"),
     ]
     for k, (c, name, desc) in enumerate(results):
         yy = 0.832 - k * 0.074
@@ -163,7 +163,7 @@ def main() -> None:
     # Row 2: the merged pipeline in three lanes
     ax.text(0.015, 0.488, "One pipeline, three stages", fontsize=12, fontweight="bold", color=INK, va="top",
             transform=ax.transAxes)
-    ax.text(0.205, 0.486, "python pipeline/run_pipeline.py  [--stage rainfall | sentinel | combined]",
+    ax.text(0.205, 0.486, "python pipeline/run_pipeline.py  [--stage rainfall | sentinel | combined | animate]",
             fontsize=9, color=INK2, family="monospace", va="top", transform=ax.transAxes)
 
     bx, bw = 0.165, 0.128          # first box x, box width
