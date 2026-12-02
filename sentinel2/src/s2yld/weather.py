@@ -64,6 +64,17 @@ def fetch_era5_monthly(points: pd.DataFrame, start: str, end: str, out: Path | N
     return df
 
 
+def require_rainfall_outputs(*paths: Path) -> None:
+    """Fail with a clear message when the rainfall stage has not been run (it is the single rainfall source)."""
+    missing = [p for p in (paths or (GAUGE_CSV, GAUGE_FEATURES_CSV)) if not Path(p).exists()]
+    if missing:
+        root = RAINFALL_OUT.parent.parent
+        names = ", ".join(str(Path(p).relative_to(root)) if Path(p).is_relative_to(root) else str(p)
+                          for p in missing)
+        raise FileNotFoundError(f"{names} missing: run the rainfall stage first "
+                                "(python pipeline/run_pipeline.py --stage rainfall)")
+
+
 def load_gauge(location: str = "Sringeri", path: Path = GAUGE_CSV) -> pd.Series | None:
     if not Path(path).exists():
         return None

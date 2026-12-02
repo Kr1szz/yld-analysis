@@ -161,10 +161,16 @@ def stage_sentinel(aoi: str, steps: list[str], rainfall_features: str, extra: li
              *extra], SENTINEL_DIR)
 
 
-def stage_combined(output: Path, repeats: int, experiments: bool) -> None:
+def stage_combined(output: Path, repeats: int, experiments: bool, window: str = "dry",
+                   rain_source: str = "forecast") -> None:
     py = python_for(ROOT)
-    run([py, str(HERE / "run_combined.py"), "train", "--output", str(output), "--repeats", str(repeats),
-         "--jobs", "4"], ROOT)
+    variant = (window, rain_source) != ("dry", "forecast")
+    # a variant goes to outputs/combined/sringeri/variants/<window>_<rain_source>/ unless an output is given
+    out = [] if variant and output == COMBINED_OUTPUT else ["--output", str(output)]
+    run([py, str(HERE / "run_combined.py"), "train", *out, "--repeats", str(repeats), "--jobs", "4",
+         "--combined-window", window, "--fusion-rain-source", rain_source], ROOT)
+    if experiments and variant:
+        raise SystemExit("--experiments applies to the published dry/forecast setting only")
     if experiments:
         run([py, str(HERE / "run_combined.py"), "experiments", "--output", str(output / "experiments"),
              "--repeats", str(repeats), "--jobs", "4"], ROOT)
@@ -199,6 +205,10 @@ def main(argv: list[str] | None = None) -> None:
                     help="output folder for --stage combined (must be empty or absent)")
     ap.add_argument("--combined-repeats", type=int, default=5,
                     help="spatial CV repeats for the fusion stage (default 5)")
+    ap.add_argument("--combined-window", choices=["dry", "dry+monsoon"], default="dry",
+                    help="with --stage combined: dry (published) or dry+monsoon (Sentinel-1 x monsoon rain)")
+    ap.add_argument("--fusion-rain-source", choices=["forecast", "era5"], default="forecast",
+                    help="with --stage combined: gauge forecasts (published) or taluk-mean ERA5")
     ap.add_argument("--experiments", action="store_true",
                     help="with --stage combined: also run the robustness experiments (bootstrap, McNemar, "
                          "ERA5/oracle variants, shuffled-rainfall control; about 30 min)")
@@ -219,7 +229,8 @@ def main(argv: list[str] | None = None) -> None:
         record_stage("sentinel", python_for(SENTINEL_DIR), settings, s, time.time())
     if args.stage == "combined":
         s = time.time()
-        stage_combined(args.combined_output, args.combined_repeats, args.experiments)
+        stage_combined(args.combined_output, args.combined_repeats, args.experiments, args.combined_window,
+                       args.fusion_rain_source)
         record_stage("combined", python_for(ROOT), settings, s, time.time())
     if args.stage == "animate":
         s = time.time()

@@ -215,3 +215,87 @@ def test_bootstrap_is_seeded_and_mcnemar_matches_exact_binomial():
     assert (m["baseline_only_correct"], m["variant_only_correct"]) == (0, 15)
     assert m["p_value_exact"] == pytest.approx(binomtest(15, 15, 0.5).pvalue)
     assert fx._kappa(y, y) == pytest.approx(1.0)
+
+
+# ----------------------------------------------------------------------------- multi-sensor fusion (phase 3)
+def _s1_monthly(points, seed=0):
+    rng = np.random.default_rng(seed)
+    p = points.drop_duplicates("point_id").point_id
+    rows = [(pid, d, -14 + rng.normal(0, 1), -6 + rng.normal(0, 0.5), 0.8)
+            for pid in p for d in pd.date_range("2023-01-01", "2025-12-01", freq="MS")]
+    return pd.DataFrame(rows, columns=["point_id", "date", "s1_vh_db", "s1_vh_vv_db", "s1_rvi"])
+
+
+def test_every_window_ends_before_the_label_year_and_forecasts_respect_the_cutoff(history):
+    for name, w in fusion.WINDOWS.items():
+        assert w.as_of < pd.Timestamp(2025, 1, 1), name
+        f, _ = rain.forecast_months(history, "Sringeri", fusion.forecast_dates(name))
+        assert len(f) == 8 * (2 if w.monsoon else 1)
+        assert (pd.to_datetime(f.model_training_end) < f.date).all()
+        assert (pd.to_datetime(f.issued_at) < f.date).all()
+    assert fusion.WINDOWS["dry+monsoon"].as_of == pd.Timestamp("2024-09-30")
+
+
+def test_monsoon_window_pairs_variants_and_keeps_the_sentinel2_baseline(points, history):
+    f_dry, _ = rain.forecast_months(history, "Sringeri", fusion.forecast_dates("dry"))
+    f_mon, _ = rain.forecast_months(history, "Sringeri", fusion.forecast_dates("dry+monsoon"))
+    base_dry, fused_dry, _ = fusion.build_features(points, f_dry)
+    s1m = _s1_monthly(points)
+    base, fused, _ = fusion.build_features(points, f_mon, window="dry+monsoon", s1_monthly=s1m)
+    pd.testing.assert_frame_equal(base[base_dry.columns], base_dry)            # S2 part unchanged
+    rain_cols = [c for c in fused if c.startswith("rain_cov_")]
+    assert {"rain_cov_S1VH_2023", "rain_cov_S1VHVV_2024"} <= set(rain_cols)
+    pd.testing.assert_frame_equal(fused.drop(columns=rain_cols), base)        # only rain interactions differ
+    assert {"monthly_mean_S1VH_2023", "s1_months_2024"} <= set(base)            # baseline gets S1 means/coverage
+    assert base["s1_months_2023"].eq(4).all()
+    # S1 after the cutoff never enters
+    late = s1m.copy()
+    late.loc[late.date > "2024-09-30", ["s1_vh_db", "s1_vh_vv_db"]] = 999.0
+    b2, f2, _ = fusion.build_features(points, f_mon, window="dry+monsoon", s1_monthly=late)
+    pd.testing.assert_frame_equal(f2, fused)
+    with pytest.raises(ValueError, match="Sentinel-1"):
+        fusion.build_features(points, f_mon, window="dry+monsoon")
+    with pytest.raises(ValueError, match="window"):
+        fusion.build_features(points, f_dry, window="dry+monsoon", s1_monthly=s1m)
+
+
+def test_lst_rain_covariance_is_fused_only(points, history):
+    f, _ = rain.forecast_months(history, "Sringeri", fusion.forecast_dates("dry"))
+    lst = _s1_monthly(points).rename(columns={"s1_vh_db": "lst_day_mean_c"})[["point_id", "date", "lst_day_mean_c"]]
+    lst["lst_day_mean_c"] += 45
+    base, fused, _ = fusion.build_features(points, f, lst_monthly=lst)
+    assert "monthly_mean_LST_2023" in base and "rain_cov_LST_2023" not in base
+    assert "rain_cov_LST_2023" in fused
+    assert set(fused.columns) - set(base.columns) == {c for c in fused if c.startswith("rain_cov_")}
+
+
+def test_bundle_schema_compatibility_and_rejection():
+    v1 = {"kind": "rainfall_yld_fusion", "schema_version": 1, "feature_as_of": "2024-04-30"}
+    assert fusion.check_bundle(v1).name == "dry"
+    with pytest.raises(ValueError, match="rain_source"):
+        fusion.check_bundle(v1, rain_source="era5")
+    v2 = {"kind": "rainfall_yld_fusion", "schema_version": 2, "window": "dry+monsoon",
+          "feature_as_of": "2024-09-30", "rain_source": "era5", "sensors": ["s2"]}
+    s1 = pd.DataFrame()
+    assert fusion.check_bundle(v2, rain_source="era5", s1_monthly=s1).name == "dry+monsoon"
+    with pytest.raises(ValueError, match="rain source"):
+        fusion.check_bundle(v2, rain_source="forecast", s1_monthly=s1)
+    with pytest.raises(ValueError, match="Sentinel-1"):
+        fusion.check_bundle(v2, rain_source="era5")
+    with pytest.raises(ValueError, match="as-of"):
+        fusion.check_bundle({**v2, "feature_as_of": "2024-04-30"}, rain_source="era5", s1_monthly=s1)
+    with pytest.raises(ValueError, match="LST"):
+        fusion.check_bundle({**v2, "sensors": ["s2", "lst"]}, rain_source="era5", s1_monthly=s1)
+    with pytest.raises(ValueError, match="supported"):
+        fusion.check_bundle({**v2, "schema_version": 3})
+
+
+def test_forecast_coverage_flags_gauge_gaps(history):
+    h = history.copy()
+    h.loc[h.date.between("2023-04-01", "2023-12-01"), "rainfall"] = np.nan
+    f, _ = rain.forecast_months(h, "Sringeri", fusion.forecast_dates("dry+monsoon"))
+    cov = fusion.forecast_coverage(f, h, "Sringeri")
+    mon23 = cov[cov.date.between("2023-06-01", "2023-09-01")]
+    assert (~mon23.target_observed).all() and (mon23.months_since_observation >= 3).all()
+    assert cov.usable.all()
+    assert not mon23.all_lag_inputs_present.all()
