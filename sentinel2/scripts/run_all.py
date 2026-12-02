@@ -31,7 +31,7 @@ from s2yld import config as C  # noqa: E402
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
-OPT_IN_STEPS = ["s1", "animate"]
+OPT_IN_STEPS = ["s1", "s3", "animate"]
 
 
 def log(msg: str) -> None:
@@ -293,6 +293,19 @@ def step_s1(L):
         log(f"S1 point table: {pm['date'].nunique()} months x {pm['point_id'].nunique()} points")
 
 
+def step_s3(L):
+    """Sentinel-3 SYN/LFR/LST seasonal composites, SYN indices, monsoon counts and the LST point table.
+
+    About 300 m (optical) and 1 km (LST): covariates and comparison only, never garden-level maps."""
+    from s2yld import s3 as S3
+    if not (C.IMAGERY / "landcover_final.tif").exists():
+        log("S3 skipped: landcover_final.tif missing (run the plantation step first)")
+        return
+    res = S3.run_s3(points_or_none(), log=log)
+    n = sum(p is not None for p in res["composites"].values())
+    log(f"S3: {n}/{len(res['composites'])} composites -> {C.IMAGERY.relative_to(ROOT.parent)}")
+
+
 def step_animate(L, workers: int):
     from s2yld import animate as A
     from s2yld import maps as M
@@ -341,6 +354,8 @@ def main(argv=None):
             step_report(inside)
         if "s1" in steps:
             step_s1(L)
+        if "s3" in steps:
+            step_s3(L)
         if "animate" in steps:
             step_animate(L, args.workers)
     if "report" in steps:

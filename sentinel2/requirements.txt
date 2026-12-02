@@ -22,3 +22,9 @@ planetary-computer>=1.0
 odc-stac>=0.5.3
 requests>=2.34
 pytest>=9.2
+
+# Sentinel-3 NetCDF streaming (multi-sensor extension)
+h5netcdf>=1.4
+h5py>=3.12
+fsspec>=2024.6
+aiohttp>=3.10

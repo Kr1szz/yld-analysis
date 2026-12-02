@@ -159,8 +159,11 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     from odc.stac import load as odc_load
     b = grid["bounds"]
     res = abs(grid["transform"].a)
+    extended = bool(orbit_state or with_rvi or tag)
+    # extended (multi-sensor) builds tolerate an unreadable scene (it becomes no-data); the default call is unchanged
+    kw = {"fail_on_error": False} if extended else {}
     ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]), y=(b[1], b[3]),
-                  groupby="solar_day", chunks={"x": 2048, "y": 2048})
+                  groupby="solar_day", chunks={"x": 2048, "y": 2048}, **kw)
     layers, linear = {}, {}
     for band in ("vv", "vh"):
         lin = ds[band].where(ds[band] > 0).median("time").compute()
@@ -174,7 +177,7 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
         vv, vh = linear["vv"], linear["vh"]
         with np.errstate(divide="ignore", invalid="ignore"):
             layers["s1_rvi"] = np.where((vv > 0) & (vh > 0), 4 * vh / (vv + vh), np.nan).astype("float32")
-    if orbit_state or with_rvi or tag:
+    if extended:
         tags.update(platforms=",".join(platforms), orbit_state=orbit_state or "any", season_tag=tag or "",
                     date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
                     averaging="median of linear power, then 10*log10; RVI from linear medians")
