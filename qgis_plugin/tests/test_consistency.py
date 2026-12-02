@@ -32,6 +32,9 @@ def test_stages_match_run_pipeline_choices():
 def test_sentinel_steps_match_both_runners():
     assert _literal(RUN_PIPELINE, "SENTINEL_STEPS") == core.SENTINEL_STEPS
     assert _literal(RUN_ALL, "STEPS") == core.SENTINEL_STEPS
+    assert _literal(RUN_PIPELINE, "SENTINEL_OPT_IN_STEPS") == core.SENTINEL_OPT_IN_STEPS
+    assert set(core.SENTINEL_OPT_IN_STEPS) <= set(_literal(RUN_ALL, "OPT_IN_STEPS"))
+    assert core.parse_steps("s1,report") == ["report", "s1"] and "s1" not in core.parse_steps("all")
 
 
 def test_flags_sent_by_the_plugin_exist_in_run_pipeline():

@@ -8,7 +8,8 @@ DATA = ROOT / "data"
 RAW = DATA / "raw"
 BOUNDARY_DIR = DATA / "boundaries"
 BOUNDARY_SOURCE_DIR = BOUNDARY_DIR / "source"
-OUT = ROOT.parent / "outputs" / "sentinel2"  # repository-level outputs/ folder
+OUTPUTS = ROOT.parent / "outputs"  # repository-level outputs/ folder (one subfolder per stage)
+OUT = OUTPUTS / "sentinel2"
 SOURCE_PDF = RAW / "Sringeri_3Y_Dataset.pdf"
 POINTS_CSV = RAW / "sringeri_points.csv"
 
@@ -29,6 +30,7 @@ TALUK_NAME = DISTRICT_NAME = ""
 TALUK_ALIASES = DISTRICT_ALIASES = ()
 HAS_POINTS = True
 IMAGERY = TABLES = FIGURES = MAPS = MODELS = LABELLING = OUT
+S1_OUT = S3_OUT = EXP_OUT = CMP_OUT = COMBINED_OUT = OUTPUTS
 BOUNDARIES_GPKG = BOUNDARY_DIR / "admin_boundaries.gpkg"
 
 
@@ -36,6 +38,7 @@ def set_aoi(name: str) -> None:
     """Bind the per-AOI names and output folders (data/imagery/<aoi>, ../outputs/sentinel2/<aoi>/...)."""
     global AOI, TALUK_NAME, TALUK_ALIASES, DISTRICT_NAME, DISTRICT_ALIASES, HAS_POINTS
     global IMAGERY, TABLES, FIGURES, MAPS, MODELS, LABELLING, BOUNDARIES_GPKG
+    global S1_OUT, S3_OUT, EXP_OUT, CMP_OUT, COMBINED_OUT
     if name not in AOIS:
         raise ValueError(f"Unknown AOI {name!r}; choose from {sorted(AOIS)}")
     a = AOIS[name]
@@ -48,6 +51,25 @@ def set_aoi(name: str) -> None:
     TABLES, FIGURES, MAPS, MODELS, LABELLING = (base / "tables", base / "figures", base / "maps",
                                                 base / "models", base / "labelling")
     BOUNDARIES_GPKG = BOUNDARY_DIR / f"admin_boundaries_{name}.gpkg"
+    # multi-sensor extension: one folder per stage and taluk, created lazily by the writers
+    S1_OUT, S3_OUT = OUTPUTS / "sentinel1" / name, OUTPUTS / "sentinel3" / name
+    EXP_OUT, CMP_OUT = OUTPUTS / "experiments" / name, OUTPUTS / "comparison" / name
+    COMBINED_OUT = OUTPUTS / "combined" / name
+
+
+def variant_dir(variant: str, kind: str | None = None) -> Path:
+    """outputs/experiments/<aoi>/<variant>[/<kind>] (kind: maps, figures, tables, models). Not created here."""
+    if variant not in SENSOR_SETS:
+        raise ValueError(f"Unknown variant {variant!r}; choose from {sorted(SENSOR_SETS)}")
+    base = EXP_OUT / variant
+    return base / kind if kind else base
+
+
+def combined_variant_dir(window: str, rain_source: str) -> Path:
+    """outputs/combined/<aoi>/variants/<window>_<rain_source> (the flat combined files stay untouched)."""
+    if window not in COMBINED_WINDOWS or rain_source not in FUSION_RAIN_SOURCES:
+        raise ValueError(f"window must be one of {COMBINED_WINDOWS}, rain source one of {FUSION_RAIN_SOURCES}")
+    return COMBINED_OUT / "variants" / f"{window.replace('+', '_')}_{rain_source}"
 
 
 set_aoi(AOI)
@@ -77,6 +99,40 @@ POST_MONSOON_MONTHS = (10, 11, 12)  # Oct-Dec, second clear-ish season (plantati
 PLANTATION_YEAR = 2025  # dry season of this year + post-monsoon of the year before
 
 COMPOSITE_BUFFER_M = 1000
+MONSOON_MONTHS = (6, 7, 8, 9)  # Jun-Sep: ~86% of Sringeri's annual rain, almost no clear optical data
+
+# --- Multi-sensor extension (every option off by default = the published Sentinel-2 results) -------------
+SENSORS = ("s2",)  # default sensor set
+S1_ORBIT_STATE = "descending"  # the taluks only have S1A descending passes (relative orbit 63) in 2023-25
+S1_POINT_WINDOW = 3  # 3 x 3 pixels of 10 m around each GEE point, averaged in linear power
+S1_SEASON_RES = 20  # m; seasonal radar composites (the YLD pixel features are computed at 20 m)
+S3_SYN_COLLECTION = "sentinel-3-synergy-syn-l2-netcdf"  # OLCI+SLSTR surface reflectance, ~300 m
+S3_LFR_COLLECTION = "sentinel-3-olci-lfr-l2-netcdf"  # OLCI land products (OTCI, GIFAPAR), ~300 m
+S3_LST_COLLECTION = "sentinel-3-slstr-lst-l2-netcdf"  # SLSTR land surface temperature, ~1 km
+S3_MAX_SCENES_PER_SEASON = 12
+S3_LST_OVERPASS = "day"
+S3_LST_MAX_UNCERTAINTY_K = 2.0
+S3_GRID_RES = {"syn": 300, "lfr": 300, "lst": 1000}  # m; coarse products are covariates, never garden maps
+# Variants of the ablation experiments and the sensor comparison: name -> (sensors, description)
+SENSOR_SETS = {
+    "baseline": (("s2",), "Sentinel-2 only (published behaviour)"),
+    "s1": (("s2", "s1"), "Sentinel-2 + Sentinel-1 radar"),
+    "s3opt": (("s2", "s3opt"), "Sentinel-2 + Sentinel-3 optical (SYN/OLCI, 300 m)"),
+    "lst": (("s2", "lst"), "Sentinel-2 + Sentinel-3 SLSTR land surface temperature (1 km)"),
+    "s1_lst": (("s2", "s1", "lst"), "Sentinel-2 + Sentinel-1 + LST"),
+    "all": (("s2", "s1", "s3opt", "lst"), "All sensors"),
+    "s2_only": (("s2",), "Sentinel-2 alone (for the plantation map: also without the Sentinel-1 ancillary)"),
+    "s1_only": (("s1",), "Sentinel-1 alone (comparison only)"),
+    "s3opt_only": (("s3opt",), "Sentinel-3 optical alone (comparison only)"),
+}
+PRIMARY_COMPARISONS = {
+    "P1": "YLD classifier: baseline (s2) vs s1; Random Forest kappa and At-risk recall",
+    "P2": "Fusion: dry vs dry+monsoon window; fused Random Forest kappa and At-risk recall, each vs its own baseline",
+}
+COMBINED_WINDOWS = ("dry", "dry+monsoon")
+FUSION_RAIN_SOURCES = ("forecast", "era5")
+SCALE_NOTE = ("Sentinel-3 optical (~300 m) and SLSTR LST (~1 km) cells span many gardens: they are used as "
+              "covariates and for comparison only, never for garden-level mapping.")
 
 # --- Point dataset ------------------------------------------------------------
 POINT_BANDS = ["B2", "B3", "B4", "B5", "B8", "B11"]

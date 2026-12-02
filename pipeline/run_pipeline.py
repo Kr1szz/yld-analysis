@@ -57,6 +57,7 @@ OUTPUTS = ROOT / "outputs"              # one folder for every stage: rainfall/,
 INTEGRATION_CSV = OUTPUTS / "rainfall" / "analysis" / "rainfall_monthly_integration.csv"
 COMBINED_OUTPUT = OUTPUTS / "combined" / "sringeri"
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
+SENTINEL_OPT_IN_STEPS = ["s1"]  # multi-sensor steps: never part of "all", so the default run is unchanged
 MANIFEST = OUTPUTS / "run_manifest.json"
 # Inputs whose SHA-256 is recorded for each stage (globs relative to the repository root).
 STAGE_INPUTS = {
@@ -177,11 +178,12 @@ def stage_animate(aoi: str, workers: int) -> None:
 def parse_steps(text: str) -> list[str]:
     if text == "all":
         return list(SENTINEL_STEPS)
+    known = SENTINEL_STEPS + SENTINEL_OPT_IN_STEPS
     steps = [s.strip() for s in text.split(",") if s.strip()]
-    bad = [s for s in steps if s not in SENTINEL_STEPS]
+    bad = [s for s in steps if s not in known]
     if bad:
-        raise argparse.ArgumentTypeError(f"unknown Sentinel-2 step(s) {bad}; choose from {SENTINEL_STEPS} or 'all'")
-    return sorted(steps, key=SENTINEL_STEPS.index)
+        raise argparse.ArgumentTypeError(f"unknown Sentinel-2 step(s) {bad}; choose from {known} or 'all'")
+    return sorted(steps, key=known.index)
 
 
 def main(argv: list[str] | None = None) -> None:
