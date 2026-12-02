@@ -29,6 +29,7 @@ COMBINED_RUNNER = "pipeline/run_combined.py"
 STAGES = ["all", "rainfall", "sentinel", "combined", "animate"]
 AOIS = ["sringeri", "sulya"]
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
+SENTINEL_OPT_IN_STEPS = ["s1"]  # multi-sensor steps; never part of "all" (must match run_pipeline.py)
 DEFAULT_STEPS = "train,maps,report"
 
 # Palettes mirror sentinel2/src/s2yld (config.py, maps.py, animate.py), so QGIS matches the PNG maps (tested).
@@ -116,11 +117,12 @@ def parse_steps(text: str) -> list[str]:
     text = (text or "").strip()
     if text in ("", "all"):
         return list(SENTINEL_STEPS) if text == "all" else DEFAULT_STEPS.split(",")
+    known = SENTINEL_STEPS + SENTINEL_OPT_IN_STEPS
     steps = [s.strip() for s in re.split(r"[,\s]+", text) if s.strip()]
-    bad = [s for s in steps if s not in SENTINEL_STEPS]
+    bad = [s for s in steps if s not in known]
     if bad:
-        raise ValueError(f"Unknown Sentinel-2 step(s): {', '.join(bad)}; choose from {', '.join(SENTINEL_STEPS)}")
-    return sorted(dict.fromkeys(steps), key=SENTINEL_STEPS.index)
+        raise ValueError(f"Unknown Sentinel-2 step(s): {', '.join(bad)}; choose from {', '.join(known)}")
+    return sorted(dict.fromkeys(steps), key=known.index)
 
 
 def pipeline_command(root: str | os.PathLike, python: str, stage: str = "all", aoi: str = "all",

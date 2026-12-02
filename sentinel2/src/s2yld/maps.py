@@ -389,11 +389,13 @@ def coarsen_mask(mask10: np.ndarray, factor: int, shape) -> np.ndarray:
 
 
 def raster_feature_frame(stacks: dict, weather_by_year: dict, points_utm: np.ndarray, L, factor: int = 2,
-                         mask10: np.ndarray | None = None):
+                         mask10: np.ndarray | None = None, sensors=("s2",)):
     """Build per-pixel features matching classification_features() column names.
 
     Composites are block-averaged by ``factor`` (default 2 => 20 m). Pixels outside the taluk or with
     2023 NDVI below the canopy threshold are dropped. Weather comes from the nearest sample point.
+    ``sensors`` other than "s2" add the extra-sensor columns of :mod:`s2yld.sensor_features` (same names as at
+    the points); the default reproduces the published frame exactly.
     """
     from scipy.spatial import cKDTree
 
@@ -416,6 +418,10 @@ def raster_feature_frame(stacks: dict, weather_by_year: dict, points_utm: np.nda
     else:
         canopy = frames[first]["NDVI"].values >= C.CANOPY_NDVI_MIN
     valid = inside.ravel() & canopy & np.all([f.notna().all(axis=1).values for f in frames.values()], axis=0)
+    extra = {}
+    if any(s != "s2" for s in sensors):
+        from .sensor_features import pixel_features
+        extra = pixel_features(sensors, {**meta_out}, (inside.ravel() & canopy))
     _, nn = cKDTree(points_utm).query(xy[valid])
     cols = {}
     for y, f in frames.items():
@@ -430,6 +436,8 @@ def raster_feature_frame(stacks: dict, weather_by_year: dict, points_utm: np.nda
     for ix in frames[first].columns:
         if ix not in RASTER_BAND_MAP.values():
             X[f"d{ix}_{str(yrs[0])[2:]}_{str(yrs[-1])[2:]}"] = X[f"{ix}_{yrs[-1]}"] - X[f"{ix}_{yrs[0]}"]
+    for c, v in extra.items():  # extra-sensor columns may be missing (NaN): the model's imputer handles them
+        X[c] = v[valid]
     return X, valid, meta_out, inside
 
 
@@ -488,12 +496,15 @@ def priority_bands(prob: np.ndarray) -> np.ndarray:
 
 
 def predict_risk_rasters(models: dict, feature_names, stacks: dict, weather_by_year: dict, points: pd.DataFrame,
-                         L, factor: int = 2, chunk: int = 200_000, mask10: np.ndarray | None = None) -> dict:
+                         L, factor: int = 2, chunk: int = 200_000, mask10: np.ndarray | None = None,
+                         sensors=("s2",), out_dir: Path | None = None, suffix: str = "") -> dict:
     g = _points_gdf(points)
     pts_order = g.set_index("point_id")
     pts_utm = np.c_[pts_order.geometry.x, pts_order.geometry.y]
     wx = {y: w.reindex(pts_order.index) for y, w in weather_by_year.items()}
-    X, valid, meta, inside = raster_feature_frame(stacks, wx, pts_utm, L, factor, mask10=mask10)
+    X, valid, meta, inside = raster_feature_frame(stacks, wx, pts_utm, L, factor, mask10=mask10, sensors=sensors)
+    from .sensor_features import check_parity
+    check_parity(feature_names, X.columns)
     X = X[feature_names]
     out = {}
     rows = []
@@ -503,7 +514,7 @@ def predict_risk_rasters(models: dict, feature_names, stacks: dict, weather_by_y
         grid = np.full(meta["shape"][0] * meta["shape"][1], np.nan, dtype="float32")
         grid[valid] = prob
         grid = grid.reshape(meta["shape"])
-        path = C.IMAGERY / f"risk_probability_{name}.tif"
+        path = C.IMAGERY / f"risk_probability_{name}{suffix}.tif"
         with rasterio.open(path, "w", driver="GTiff", height=grid.shape[0], width=grid.shape[1], count=1,
                            dtype="float32", crs=meta["crs"], transform=meta["transform"], nodata=np.nan,
                            compress="deflate") as dst:
@@ -521,7 +532,9 @@ def predict_risk_rasters(models: dict, feature_names, stacks: dict, weather_by_y
         rows.append({"model": name, "priority_band": "Masked (not arecanut / outside taluk)",
                      "area_ha": round(float((inside.sum() - len(prob)) * pix_ha), 1), "mean_p_atrisk": np.nan})
     area = pd.DataFrame(rows)
-    area.to_csv(C.TABLES / "risk_priority_area_ha.csv", index=False)
+    tables = out_dir or C.TABLES
+    tables.mkdir(parents=True, exist_ok=True)
+    area.to_csv(tables / "risk_priority_area_ha.csv", index=False)
     return {"rasters": out, "meta": meta, "area": area, "resolution_m": abs(meta["transform"].a),
             "masked_to": "arecanut map" if mask10 is not None else "NDVI >= 0.45 canopy"}
 

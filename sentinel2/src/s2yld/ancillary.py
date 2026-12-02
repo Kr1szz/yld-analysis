@@ -129,7 +129,17 @@ def build_worldcover(grid: dict, out: Path) -> Path:
 
 
 # ------------------------------------------------------------------ radar
-def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_MONTHS) -> Path | None:
+def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_MONTHS, *,
+             orbit_state: str | None = None, with_rvi: bool = False, tag: str | None = None) -> Path | None:
+    """Median Sentinel-1 RTC backscatter (linear median, then dB) on ``grid``.
+
+    The default call reproduces the plantation layer ``anc_s1_<PLANTATION_YEAR>_dry.tif`` exactly (10 m, bands
+    s1_vv_db, s1_vh_db, s1_vh_vv_db, no orbit filter; the taluks only have descending passes anyway). The
+    multi-sensor extension passes ``orbit_state`` (filter on ``sat:orbit_state``), ``with_rvi`` (adds
+    s1_rvi = 4 VH / (VV + VH) from the linear medians) and a season ``tag``, and may pass a coarser grid; it
+    also records platforms, orbit state and the date range in the tags. Returns None (with a warning) when the
+    period has no scenes.
+    """
     if out.exists():
         return out
     bbox = _utm_to_lonlat_bbox(grid["bounds"])
@@ -137,22 +147,38 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     end = (pd.Timestamp(f"{year}-{max(months):02d}-01") + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
     items = _search(C.S1_COLLECTION, bbox, datetime=f"{start}/{end}",
                     query={"sar:instrument_mode": {"eq": "IW"}})
+    if orbit_state:
+        items = [it for it in items if str(it.properties.get("sat:orbit_state", "")).lower() == orbit_state]
     if not items:
-        print(f"  no Sentinel-1 RTC items for {start}..{end}; skipping radar layers", flush=True)
+        print(f"  WARNING: no Sentinel-1 RTC items for {start}..{end}"
+              f"{f' ({orbit_state})' if orbit_state else ''}; skipping radar layers", flush=True)
         return None
+    platforms = sorted({str(it.properties.get("platform", "unknown")).upper() for it in items})
+    dates = sorted(it.datetime.date() for it in items)
     items = _sign_items(items, C.S1_COLLECTION)
     from odc.stac import load as odc_load
     b = grid["bounds"]
-    ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=10, x=(b[0], b[2]), y=(b[1], b[3]),
+    res = abs(grid["transform"].a)
+    ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]), y=(b[1], b[3]),
                   groupby="solar_day", chunks={"x": 2048, "y": 2048})
-    layers = {}
+    layers, linear = {}, {}
     for band in ("vv", "vh"):
         lin = ds[band].where(ds[band] > 0).median("time").compute()
+        linear[band] = _to_grid(lin.values.astype("float32"), _transform_of(lin), grid["crs"], grid,
+                                Resampling.bilinear) if with_rvi else None
         layers[f"s1_{band}_db"] = _to_grid(10 * np.log10(lin.values), _transform_of(lin), grid["crs"], grid,
                                            Resampling.bilinear)
     layers["s1_vh_vv_db"] = layers["s1_vh_db"] - layers["s1_vv_db"]
-    return write_layers(layers, grid, out, {"source": "Sentinel-1 RTC (Planetary Computer)",
-                                            "season": f"{start}..{end}", "n_scenes": len(items)})
+    tags = {"source": "Sentinel-1 RTC (Planetary Computer)", "season": f"{start}..{end}", "n_scenes": len(items)}
+    if with_rvi:
+        vv, vh = linear["vv"], linear["vh"]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            layers["s1_rvi"] = np.where((vv > 0) & (vh > 0), 4 * vh / (vv + vh), np.nan).astype("float32")
+    if orbit_state or with_rvi or tag:
+        tags.update(platforms=",".join(platforms), orbit_state=orbit_state or "any", season_tag=tag or "",
+                    date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
+                    averaging="median of linear power, then 10*log10; RVI from linear medians")
+    return write_layers(layers, grid, out, tags)
 
 
 def settlement_distance(worldcover: np.ndarray, res: float = 10.0) -> np.ndarray:

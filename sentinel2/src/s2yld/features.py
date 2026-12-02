@@ -51,11 +51,14 @@ def classification_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def regression_frame(df: pd.DataFrame, max_gap: int = C.NEXT_MONTH_MAX_GAP,
-                     gauge: pd.DataFrame | None = None) -> pd.DataFrame:
+                     gauge: pd.DataFrame | None = None, monthly: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
     """One row per point-month: features at month t, target NDRE at the next observation (<= max_gap months).
 
     gauge: optional monthly WRD-SMS rain-gauge features from the rainfall pipeline
     (``weather.load_gauge_features``), joined on the ORIGIN month t only, never the target month.
+    monthly: optional extra-sensor point-month tables (multi-sensor extension), e.g. {"s1": table with
+    point_id, date and the columns in ``SENSOR_MONTH_FEATURES["s1"]``}, also joined on the origin month only.
+    The target stays Sentinel-2 NDRE.
     """
     d = df[~df.qa_contaminated].sort_values(["point_id", "date"]).copy()
     d["mnum"] = d["date"].dt.year * 12 + d["date"].dt.month
@@ -78,11 +81,23 @@ def regression_frame(df: pd.DataFrame, max_gap: int = C.NEXT_MONTH_MAX_GAP,
         g.index = pd.DatetimeIndex(g.index).to_period("M").to_timestamp()
         for col in GAUGE_FEATURES:
             d[col] = month.map(g[col]) if col in g else np.nan
+    for sensor, tab in (monthly or {}).items():
+        cols = SENSOR_MONTH_FEATURES[sensor]
+        m = tab.assign(date=pd.to_datetime(tab["date"]).dt.to_period("M").dt.to_timestamp())
+        if m.duplicated(["point_id", "date"]).any():
+            raise ValueError(f"{sensor} monthly table has duplicate point-month keys")
+        origin = d[["point_id"]].assign(date=d["date"].dt.to_period("M").dt.to_timestamp())
+        joined = origin.merge(m[["point_id", "date", *cols]], on=["point_id", "date"], how="left")
+        for c in cols:
+            d[c] = joined[c].values
     return d
 
 
 REGRESSION_FEATURES = SPECTRAL + C.WEATHER_COLS + ["NDRE_lag1", "NDVI_lag1", "month_sin", "month_cos", "gap_ahead"]
 GAUGE_FEATURES = ["gauge_rain_mm", "gauge_rain_lag1_mm", "gauge_rain_prior3_mm", "gauge_rain_prior6_mm"]
+# month-t extra-sensor predictors of the next-month NDRE regression (multi-sensor extension)
+SENSOR_MONTH_FEATURES = {"s1": ["s1_vh_db", "s1_vh_vv_db", "s1_rvi"],
+                         "lst": ["lst_day_mean_c", "lst_day_max_c"]}
 
 
 def regression_features(use_gauge: bool = False) -> list[str]:

@@ -29,7 +29,9 @@ import pandas as pd  # noqa: E402
 from s2yld import config as C  # noqa: E402
 
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-OPT_IN_STEPS = ["animate"]  # not part of "all": the first run downloads 36 monthly composites per taluk (~1-2 h)
+# Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
+# Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
+OPT_IN_STEPS = ["s1", "animate"]
 
 
 def log(msg: str) -> None:
@@ -274,6 +276,23 @@ def step_report(inside):
     log(f"report -> {p.relative_to(ROOT.parent)}")
 
 
+def step_s1(L):
+    """Sentinel-1 seasonal composites (20 m) and, where GEE points exist, the monthly point table."""
+    from s2yld import s1 as S1
+    from s2yld.ancillary import reference_grid
+    stack = C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif"
+    if not stack.exists():
+        log(f"S1 skipped: {stack.name} missing (run the imagery step first)")
+        return
+    inv = S1.build_seasonal(reference_grid(stack), log=log)
+    tables = C.S1_OUT / "tables"
+    tables.mkdir(parents=True, exist_ok=True)
+    inv.to_csv(tables / "s1_composite_inventory.csv", index=False)
+    if C.HAS_POINTS:
+        pm = S1.point_monthly(points_or_none(), log=log)
+        log(f"S1 point table: {pm['date'].nunique()} months x {pm['point_id'].nunique()} points")
+
+
 def step_animate(L, workers: int):
     from s2yld import animate as A
     from s2yld import maps as M
@@ -320,6 +339,8 @@ def main(argv=None):
             step_maps(L, inside)
         if "report" in steps:
             step_report(inside)
+        if "s1" in steps:
+            step_s1(L)
         if "animate" in steps:
             step_animate(L, args.workers)
     if "report" in steps:
