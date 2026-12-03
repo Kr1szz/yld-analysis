@@ -52,7 +52,7 @@ RULE_VARS = ["elevation", "slope", "relelev", "tpi", "dist_cultiv_m"]
 class Base:
     """All per-pixel base layers held in memory (float32), on the composite grid."""
 
-    def __init__(self, dry_path: Path, post_path: Path, anc: dict, taluk_utm):
+    def __init__(self, dry_path: Path, post_path: Path, anc: dict, taluk_utm, extra_layers: dict | None = None):
         dry, meta = read_stack(dry_path)
         post, _ = read_stack(post_path)
         self.meta = meta
@@ -64,6 +64,8 @@ class Base:
         self.terrain = {k: dem[k] for k in ("elevation", "slope", "relelev", "tpi")}
         self.wc = read_layers(anc["worldcover"])["worldcover"]
         self.s1 = read_layers(anc["s1"]) if anc.get("s1") else {}
+        # multi-sensor extension: further layers on this grid (name -> array); none by default
+        self.extra = dict(extra_layers or {})
         ndvi_d = _nd(self.dry["B08"], self.dry["B04"])
         self.texture = {"tex_ndvi_sd5": local_sd(ndvi_d, 5), "tex_ndvi_sd9": local_sd(ndvi_d, 9),
                         "tex_b8_sd5": local_sd(self.dry["B08"], 5)}
@@ -87,7 +89,7 @@ class Base:
             cols[f"post_{ix}"] = np.asarray(pi[ix], dtype="float32")
         for ix in DIFF_INDICES:
             cols[f"diff_{ix}"] = cols[f"post_{ix}"] - cols[f"dry_{ix}"]
-        for k, v in {**self.texture, **self.terrain, **self.s1}.items():
+        for k, v in {**self.texture, **self.terrain, **self.s1, **self.extra}.items():
             cols[k] = v[rows].ravel()
         cols["dist_cultiv_m"] = self.dist_cultiv[rows].ravel()
         out = pd.DataFrame(cols)
@@ -182,11 +184,14 @@ def lc_pipelines() -> dict:
     }
 
 
-def train_models(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, svm_max: int = 600) -> dict:
-    """Spatial GroupKFold rule-agreement for each model + final fits on all samples."""
+def train_models(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, svm_max: int = 600,
+                 names=None) -> dict:
+    """Spatial GroupKFold rule-agreement for each model + final fits on all samples (``names``: subset)."""
     rows, final, cms, oof_all = [], {}, {}, {}
     labels = sorted(np.unique(y))
     for name, (pipe, grid) in lc_pipelines().items():
+        if names is not None and name not in names:
+            continue
         idx = np.arange(len(y))
         if name == "SVM" and len(y) > svm_max * len(labels):  # keep RBF-SVM tractable
             sub = pd.DataFrame({"i": idx, "y": y}).sample(frac=1.0, random_state=C.SEED).groupby("y").head(svm_max)
@@ -217,8 +222,9 @@ def train_models(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, svm_max: in
 
 
 # ------------------------------------------------------------------ prediction & refinement
-def predict_map(base: Base, model, stride: int = 1, rows_per_chunk: int = 128) -> tuple[np.ndarray, np.ndarray]:
-    """Class ids and class-probability cube (n_classes, H, W) inside the taluk.
+def predict_map(base: Base, model, stride: int = 1, rows_per_chunk: int = 128,
+                columns=None) -> tuple[np.ndarray, np.ndarray]:
+    """Class ids and class-probability cube (n_classes, H, W) inside the taluk (``columns``: feature subset).
 
     stride > 1 predicts every n-th row/column and fills the gaps by nearest neighbour
     (used for the RBF-SVM, whose prediction cost grows with the number of support vectors)."""
@@ -239,6 +245,8 @@ def predict_map(base: Base, model, stride: int = 1, rows_per_chunk: int = 128) -
             X = base.block(slice(r0, r1))
         else:
             X = pd.concat([base.block(slice(rr, rr + 1)).iloc[::stride] for rr in rows], ignore_index=True)
+        if columns is not None:
+            X = X[list(columns)]
         m = mask.ravel()
         tmp = np.full((len(classes), m.size), np.nan, dtype="float32")
         tmp[:, m] = model.predict_proba(X[m]).T
