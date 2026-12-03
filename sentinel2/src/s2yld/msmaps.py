@@ -242,7 +242,9 @@ def s1_maps(L, extent, out_dir: Path) -> list[Path]:
         lim = float(np.nanpercentile(np.abs(rel), 98)) if np.isfinite(rel).any() else 1
         fig, axes, inset, lax = M.map_figure(1, f"Monsoon VH relative to the arecanut median, {C.MID_YEAR}",
                                              "Arecanut pixels only; Jun-Sep VH minus the taluk's arecanut median (dB). "
-                                             "Lower = less canopy volume than typical gardens")
+                                             "Lower = less canopy volume than typical gardens.\nStripes along "
+                                             "hillsides are residual slope-aspect effects of the radar geometry, "
+                                             "not garden condition")
         im = show(axes[0], rel, v["meta"], cmap=S.DIVERGING, vmin=-lim, vmax=lim)
         frame(fig, axes, inset, lax, L, extent, [""], im, "relative VH (dB)",
               [Patch(facecolor="none", edgecolor="none", label="not arecanut: blank")])

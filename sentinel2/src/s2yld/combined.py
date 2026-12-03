@@ -127,8 +127,8 @@ def train(*, points_path: Path = C.POINTS_CSV, rainfall_path: Path | None = None
     info, label_source = d["info"], d["label_source"]
     # Same layout as the Sentinel-2 outputs: tables/, models/, figures/ and a report.md at the top.
     tables, models_dir = output / "tables", output / "models"
-    for d in (tables, models_dir):
-        d.mkdir(parents=True, exist_ok=True)
+    for folder in (tables, models_dir):
+        folder.mkdir(parents=True, exist_ok=True)
     forecasts.to_csv(tables / "rainfall_forecasts.csv", index=False)
     monthly.to_csv(tables / "monthly_fusion_audit.csv", index=False)
     base.to_csv(tables / "baseline_features.csv", index_label="point_id")

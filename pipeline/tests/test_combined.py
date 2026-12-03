@@ -295,7 +295,47 @@ def test_forecast_coverage_flags_gauge_gaps(history):
     h.loc[h.date.between("2023-04-01", "2023-12-01"), "rainfall"] = np.nan
     f, _ = rain.forecast_months(h, "Sringeri", fusion.forecast_dates("dry+monsoon"))
     cov = fusion.forecast_coverage(f, h, "Sringeri")
+    # the gauge history holds several locations; another location's complete record must not leak in
+    other = history.assign(location="Sulya", rainfall=1.0)
+    pd.testing.assert_frame_equal(fusion.forecast_coverage(f, pd.concat([h, other]), "Sringeri"), cov)
     mon23 = cov[cov.date.between("2023-06-01", "2023-09-01")]
     assert (~mon23.target_observed).all() and (mon23.months_since_observation >= 3).all()
     assert cov.usable.all()
     assert not mon23.all_lag_inputs_present.all()
+
+
+def test_variant_training_writes_coverage_and_v2_metadata(tmp_path, monkeypatch):
+    """Plumbing of combined.train for a variant run, with the model stages stubbed out."""
+    import json
+
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from s2yld import combined, config as C
+    ids = [f"P{i:03d}" for i in range(6)]
+    X = pd.DataFrame({"a": np.arange(6.)}, index=ids)
+    labels = pd.DataFrame({"point_id": ids, "class": ["Healthy", "At-risk"]*3})
+    coverage = pd.DataFrame({"date": ["2024-06-01"], "usable_forecast": [True]})
+    src = tmp_path / "points.csv"
+    src.write_text("x\n")
+    d = {"raw": None, "points": pd.DataFrame({"point_id": ids}), "excluded": 0, "rainfall": pd.DataFrame(),
+         "boundary": gpd.GeoDataFrame(geometry=[box(75., 13., 75.2, 13.5)], crs=C.WGS84),
+         "forecasts": pd.DataFrame({"date": []}), "rain_models": {}, "base": X, "fused": X.assign(rain_cov_x=1.),
+         "monthly": pd.DataFrame(), "labels": labels, "info": {}, "label_source": "synthetic", "eligible": ids,
+         "window": "dry", "rain_source": "era5", "sensors": ("s2",), "s1_monthly": None, "lst_monthly": None,
+         "coverage": coverage}
+    result = {"summary": pd.DataFrame({"model": ["RandomForest"]}), "folds": pd.DataFrame(),
+              "oof": pd.DataFrame(), "final": {}, "features": ["a"]}
+    seen = {}
+    monkeypatch.setattr(combined, "prepare_inputs", lambda *a, **k: d)
+    monkeypatch.setattr(combined, "run_classification", lambda *a, **k: result)
+    monkeypatch.setattr(combined, "predict_combined",
+                        lambda *a, **k: seen.update(k) or pd.DataFrame({"point_id": ids}))
+    monkeypatch.setattr(combined, "draw_all", lambda *a, **k: [])
+    monkeypatch.setattr(combined, "_report", lambda *a, **k: None)
+    out = tmp_path / "variant"
+    combined.train(points_path=src, boundary_path=src, output=out, window="dry", rain_source="era5")
+    pd.testing.assert_frame_equal(pd.read_csv(out / "tables" / "forecast_coverage.csv"), coverage)
+    meta = json.loads((out / "models" / "metadata.json").read_text())
+    assert meta["schema_version"] == 2 and meta["rain_source"] == "era5" and meta["window"] == "dry"
+    assert seen["rain_source"] == "era5" and "s1_monthly" in seen and "lst_monthly" in seen

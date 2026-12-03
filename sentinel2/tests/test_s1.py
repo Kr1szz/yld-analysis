@@ -171,3 +171,32 @@ def test_missing_rainfall_outputs_fail_clearly(tmp_path):
     from s2yld.weather import require_rainfall_outputs
     with pytest.raises(FileNotFoundError, match="rainfall stage"):
         require_rainfall_outputs(tmp_path / "outputs" / "rainfall" / "data" / "cleaned_rainfall.csv")
+
+
+def test_retries_refresh_the_token_and_finally_raise(monkeypatch):
+    from s2yld import imagery, s1
+    forgotten, calls = [], []
+    monkeypatch.setattr(imagery, "forget_token", lambda c=None: forgotten.append(c))
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise OSError("read failed")
+        return "ok"
+    assert s1._with_retries(flaky, log=lambda m: None, wait=0) == "ok"
+    assert len(calls) == 3 and forgotten == [s1.C.S1_COLLECTION] * 2
+    import pytest
+    with pytest.raises(OSError):
+        s1._with_retries(lambda: (_ for _ in ()).throw(OSError("down")), log=lambda m: None, attempts=2, wait=0)
+
+
+def test_frames_without_points_are_not_scenes():
+    from types import SimpleNamespace
+
+    from shapely.geometry import box, mapping
+
+    from s2yld.s1 import covering_items
+    near = SimpleNamespace(id="covers", geometry=mapping(box(75.0, 13.0, 75.5, 13.5)))
+    edge = SimpleNamespace(id="edge", geometry=mapping(box(75.22, 13.32, 75.28, 13.38)))  # in the bbox, no point
+    got = covering_items([near, edge], lon=[75.2, 75.3], lat=[13.3, 13.4])
+    assert [it.id for it in got] == ["covers"]
