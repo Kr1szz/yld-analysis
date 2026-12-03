@@ -45,6 +45,19 @@ SENTINEL_MAPS = {
 COMBINED = ["metric_comparison", "roc_baseline_vs_fused", "rainfall_forecasts", "rain_cov_by_class"]
 EXPERIMENTS = ["delta_kappa_by_variant", "permutation_null"]
 ANIMATION_SHEETS = {"sringeri": ["ndvi", "ndre", "fcc", "yld_spread", "rainfall"], "sulya": ["yld_spread"]}
+# multi-sensor extension (prefixes sentinel1_, sentinel3_, experiments_, comparison_, combined_variant_)
+SENTINEL1 = {"maps": ["s1_map_01_fcc_dry_3yr", "s1_map_02_fcc_monsoon_3yr", "s1_map_07_relative_monsoon_vh_arecanut"],
+             "figures": ["eda_s1_monthly_timeseries_rainfall", "eda_s1_by_class"]}
+SENTINEL3 = {"maps": ["s3_map_02_fcc_3yr", "s3_map_04_indices_3yr", "s3_map_06_lst_day_dry_3yr",
+                      "s3_map_08_monsoon_coverage"],
+             "figures": ["eda_s3_band_mapping", "eda_lst_vs_era5"]}
+COMPARISON = {"maps": ["cmp_map_01_fcc_side_by_side", "cmp_map_02_zoom_pixel_size", "cmp_map_03_ndvi_cross_sensor",
+                       "cmp_map_04_priority_agreement"],
+              "figures": ["cmp_availability_timeline", "cmp_pure_pixel_share", "cmp_cross_sensor_scatter",
+                          "cmp_performance_by_sensor_set", "cmp_tradeoff"]}
+EXPERIMENT_VARIANT_MAPS = {"s1": ["map_12_landcover_change_vs_baseline", "map_13_priority_shift_vs_baseline"]}
+COMBINED_VARIANTS = {"dry_monsoon_forecast": ["metric_comparison", "rain_cov_by_class"]}
+MULTISENSOR_TALUKS = ("sringeri", "sulya")
 
 
 def jobs():
@@ -61,6 +74,22 @@ def jobs():
         yield OUT / "combined" / "sringeri" / "figures" / f"{name}.png", f"combined_{name}.png"
     for name in EXPERIMENTS:
         yield OUT / "combined" / "sringeri" / "experiments" / "figures" / f"{name}.png", f"combined_experiments_{name}.png"
+    for stage, spec, prefix in (("sentinel1", SENTINEL1, "sentinel1"), ("sentinel3", SENTINEL3, "sentinel3"),
+                                ("comparison", COMPARISON, "comparison")):
+        for aoi in MULTISENSOR_TALUKS:
+            for kind, names in spec.items():
+                for name in names:
+                    yield OUT / stage / aoi / kind / f"{name}.png", f"{prefix}_{aoi}_{name}.{'jpg' if kind == 'maps' else 'png'}"
+    for variant, names in EXPERIMENT_VARIANT_MAPS.items():
+        for aoi in MULTISENSOR_TALUKS:
+            for name in names:
+                yield OUT / "experiments" / aoi / variant / "maps" / f"{name}.png", f"experiments_{aoi}_{variant}_{name}.jpg"
+    yield OUT / "experiments" / "sringeri" / "figures" / "reg_ablation_grid.png", "experiments_sringeri_reg_ablation_grid.png"
+    for run, names in COMBINED_VARIANTS.items():
+        for name in names:
+            yield (OUT / "combined" / "sringeri" / "variants" / run / "figures" / f"{name}.png",
+                   f"combined_variant_{run}_{name}.png")
+    yield OUT / "rainfall" / "figures" / "forecast_coverage_monsoon_sringeri.png", "rainfall_forecast_coverage_monsoon_sringeri.png"
     for aoi, names in ANIMATION_SHEETS.items():
         for name in names:   # contact sheets of the month-by-month GIFs (a PDF cannot animate)
             yield OUT / "sentinel2" / aoi / "animations" / f"{name}_sheet.png", f"{aoi}_anim_{name}_sheet.jpg"

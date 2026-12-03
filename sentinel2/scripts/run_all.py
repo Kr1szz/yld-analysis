@@ -276,6 +276,16 @@ def step_report(inside):
     log(f"report -> {p.relative_to(ROOT.parent)}")
 
 
+def map_context(L):
+    """Projected layers and the extent of this taluk's Sentinel-2 maps (shared by every new map)."""
+    from s2yld import maps as M
+    from s2yld.imagery import study_extent
+    Lu = M.project_layers(L)
+    extent = study_extent(L, points_or_none())
+    M.set_extent_aspect(extent)
+    return Lu, extent
+
+
 def step_s1(L):
     """Sentinel-1 seasonal composites (20 m) and, where GEE points exist, the monthly point table."""
     from s2yld import s1 as S1
@@ -291,6 +301,13 @@ def step_s1(L):
     if C.HAS_POINTS:
         pm = S1.point_monthly(points_or_none(), log=log)
         log(f"S1 point table: {pm['date'].nunique()} months x {pm['point_id'].nunique()} points")
+    from s2yld import msfigures, msmaps, msreport
+    Lu, extent = map_context(L)
+    maps = msmaps.s1_maps(Lu, extent, C.S1_OUT / "maps")
+    figs = msfigures.s1_figures(C.S1_OUT / "figures")
+    msreport.sentinel1_report()
+    msreport.write_indices()
+    log(f"S1: {len(maps)} maps, {len(figs)} figures -> {C.S1_OUT.relative_to(ROOT.parent)}")
 
 
 def step_s3(L):
@@ -304,6 +321,13 @@ def step_s3(L):
     res = S3.run_s3(points_or_none(), log=log)
     n = sum(p is not None for p in res["composites"].values())
     log(f"S3: {n}/{len(res['composites'])} composites -> {C.IMAGERY.relative_to(ROOT.parent)}")
+    from s2yld import msfigures, msmaps, msreport
+    Lu, extent = map_context(L)
+    maps = msmaps.s3_maps(Lu, extent, C.S3_OUT / "maps")
+    figs = msfigures.s3_figures(C.S3_OUT / "figures")
+    msreport.sentinel3_report()
+    msreport.write_indices()
+    log(f"S3: {len(maps)} maps, {len(figs)} figures -> {C.S3_OUT.relative_to(ROOT.parent)}")
 
 
 def step_experiments(L, args):
@@ -311,6 +335,20 @@ def step_experiments(L, args):
     from s2yld import experiments as E
     variants = None if args.variants in (None, "all") else [v.strip() for v in args.variants.split(",")]
     res = E.run(L, variants=variants, repeats=args.repeats, log=log)
+    from s2yld import msfigures, msmaps, msreport
+    Lu, extent = map_context(L)
+    for v in C.SENSOR_SETS:
+        if C.variant_dir(v).exists():
+            msmaps.experiment_maps(Lu, extent, v)
+            msfigures.experiment_figures(v)
+            msreport.variant_report(v)
+    msfigures.regression_grid_figure(C.EXP_OUT / "figures")
+    cov = C.combined_variant_dir("dry+monsoon", "forecast") / "tables" / "forecast_coverage.csv"
+    if C.HAS_POINTS and cov.exists():
+        import pandas as pd
+        msfigures.rainfall_coverage_figure(pd.read_csv(cov), C.TALUK_NAME, C.OUTPUTS / "rainfall" / "figures")
+    msreport.experiments_taluk_report()
+    msreport.write_indices()
     if len(res.get("primary", [])):
         log("primary comparisons:\n" + res["primary"].drop(columns=["description", "interpretation"])
             .round(3).to_string(index=False))
@@ -320,6 +358,12 @@ def step_comparison(L):
     """Quantitative sensor comparison (M1-M7) from the cached rasters and the experiment tables."""
     from s2yld import comparison as M
     res = M.run(log=log)
+    from s2yld import msfigures, msmaps, msreport
+    Lu, extent = map_context(L)
+    msmaps.comparison_maps(Lu, extent, C.CMP_OUT / "maps")
+    msfigures.comparison_figures(C.CMP_OUT / "figures")
+    msreport.comparison_taluk_report()
+    msreport.write_indices()
     if len(res["summary"]):
         log("sensor comparison summary:\n" + res["summary"].drop(columns=["bias_disclosure", "product"])
             .round(3).to_string(index=False))

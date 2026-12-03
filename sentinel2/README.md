@@ -45,6 +45,26 @@ From the repository root, `python3 pipeline/run_pipeline.py --stage sentinel` ru
 | `--boundaries-file kgis.shp` | Official KGIS taluk polygons instead of geoBoundaries. |
 | `--repeats N` | Spatial-CV repeats for the YLD classifiers. |
 
+## Multi-sensor extension (opt-in steps)
+
+These steps are never part of `--step all`; with none of them, the published Sentinel-2 results are reproduced byte for byte (`pipeline/tests/test_reproducibility.py`).
+
+| Step | Data | Writes |
+|---|---|---|
+| `s1` | Sentinel-1 RTC, S1A descending: 20 m seasonal composites (VV, VH, VH−VV, RVI) for 2023–2025 dry, monsoon and post-monsoon, plus a monthly point table (3 × 3 windows of 10 m pixels) | `data/imagery/<taluk>/anc_s1_<year>_<season>.tif`, `s1_points_monthly.csv`; maps, figures and a report in `../outputs/sentinel1/<taluk>/` |
+| `s3` | Sentinel-3 SYN reflectance and OLCI OTCI/GIFAPAR (~300 m), SLSTR LST (~1 km): seasonal medians of valid observations, the 15 Sentinel-2 indices on SYN, monsoon observation counts, a monthly LST point table | `data/imagery/<taluk>/s3_*.tif`, `s3_lst_points_monthly.csv`; `../outputs/sentinel3/<taluk>/` |
+| `experiments` | Every `SENSOR_SETS` variant against the Sentinel-2 baseline on identical folds: plantation map (both taluks), YLD classifier, next-month NDRE regression grid and fusion windows (Sringeri) | `../outputs/experiments/<taluk>/<variant>/`, `../outputs/combined/sringeri/variants/` |
+| `comparison` | Availability, spatial fitness, cross-sensor consistency, separability, performance and map agreement per sensor | `../outputs/comparison/<taluk>/` |
+
+```bash
+python scripts/run_all.py --aoi all --step s1
+python scripts/run_all.py --aoi all --step s3
+python scripts/run_all.py --aoi all --step experiments --variants all    # or e.g. baseline,s1
+python scripts/run_all.py --aoi all --step comparison
+```
+
+Sentinel-3 cells (~300 m optical, ~1 km LST) span many gardens: they are covariates and a comparison, never garden-level maps. The Sentinel-3 readers follow the product structure recorded in `../docs/references/s3_product_inspection.md` (`scripts/inspect_s3.py`).
+
 ## Labelling workflow: turn the first-pass arecanut map into an assessed map
 
 1. Run `--step plantation`. It writes `outputs/sentinel2/<taluk>/labelling/` (at the repository root), containing about 300 stratified random points:

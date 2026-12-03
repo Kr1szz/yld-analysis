@@ -78,14 +78,15 @@ def roc_curves(oof: pd.DataFrame, folder: Path) -> Path:
 
 
 def rainfall_forecasts(observed: pd.DataFrame, forecasts: pd.DataFrame, folder: Path,
-                       location: str = "Sringeri") -> Path:
-    """Observed gauge rainfall with the cutoff-respecting forecasts the classifiers receive."""
+                       location: str = "Sringeri", observed_label: str = "Observed WRD-SMS rainfall") -> Path:
+    """Observed rainfall with the cutoff-respecting forecasts the classifiers receive."""
     obs = observed[observed.location.eq(location)].copy()
     obs["date"] = pd.to_datetime(obs.date)
-    obs = obs[(obs.date >= "2022-01-01") & (obs.date <= "2024-12-01")]
     f = forecasts.assign(date=pd.to_datetime(forecasts.date))
+    end = max(pd.Timestamp("2024-12-01"), f.date.max())
+    obs = obs[(obs.date >= "2022-01-01") & (obs.date <= end)]
     fig, ax = plt.subplots(figsize=(12, 4))
-    ax.bar(obs.date, obs.rainfall, width=22, color=S.BLUE_RAMP[1], label="Observed WRD-SMS rainfall")
+    ax.bar(obs.date, obs.rainfall, width=22, color=S.BLUE_RAMP[1], label=observed_label)
     missing = obs[obs.rainfall.isna()]
     if len(missing):
         ax.axvspan(missing.date.min() - pd.Timedelta(days=12), missing.date.max() + pd.Timedelta(days=12),
@@ -109,7 +110,10 @@ def rain_cov_by_class(features: pd.DataFrame, labels: pd.DataFrame, folder: Path
     cols = [c for c in features.columns if c.startswith("rain_cov_")]
     d = features[["point_id", *cols]].merge(labels[["point_id", "class"]], on="point_id")
     d["group"] = np.where(d["class"].eq("Healthy"), "Healthy", "At-risk")
-    fig, axes = plt.subplots(2, 3, figsize=(12, 6), sharey=False)
+    nrow = max(2, int(np.ceil(len(cols) / 3)))  # six published features -> 2 x 3; more for sensor variants
+    fig, axes = plt.subplots(nrow, 3, figsize=(12, 3 * nrow), sharey=False)
+    for ax in axes.ravel()[len(cols):]:
+        ax.set_visible(False)
     for ax, col in zip(axes.ravel(), sorted(cols, key=lambda c: (c[-4:], c))):
         data = [d.loc[d.group.eq(g), col].dropna() for g in ("Healthy", "At-risk")]
         bp = ax.boxplot(data, tick_labels=["Healthy", "At-risk"], widths=0.5, patch_artist=True,
@@ -135,5 +139,17 @@ def draw_all(output: Path, observed: pd.DataFrame) -> list[Path]:
     forecasts = pd.read_csv(tables / "rainfall_forecasts.csv")
     features = pd.read_csv(tables / "combined_features.csv")
     labels = pd.read_csv(tables / "labels.csv")
-    return [metric_comparison(metrics, figures), roc_curves(oof, figures),
-            rainfall_forecasts(observed, forecasts, figures), rain_cov_by_class(features, labels, figures)]
+    label = "Observed WRD-SMS rainfall"
+    meta_p = output / "models" / "metadata.json"
+    if meta_p.exists():
+        import json
+        if json.loads(meta_p.read_text()).get("rain_source") == "era5":
+            label = "Taluk-mean ERA5 rainfall (rain source of this variant)"
+    out = [metric_comparison(metrics, figures), roc_curves(oof, figures),
+           rainfall_forecasts(observed, forecasts, figures, observed_label=label),
+           rain_cov_by_class(features, labels, figures)]
+    cov = tables / "forecast_coverage.csv"
+    if cov.exists():  # multi-sensor variants: usable forecasts and missing lag inputs per month
+        from .msfigures import rainfall_coverage_figure
+        out.append(rainfall_coverage_figure(pd.read_csv(cov), "Sringeri", figures, name="forecast_coverage"))
+    return out

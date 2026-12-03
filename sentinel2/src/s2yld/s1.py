@@ -179,13 +179,15 @@ def _scene_point_values(item, points_utm: pd.DataFrame, bounds, resolution: int 
 
     from .imagery import _sign_items
     ds = odc_load(_sign_items([item], C.S1_COLLECTION), bands=["vv", "vh"], crs=C.UTM, resolution=resolution,
-                  x=(bounds[0], bounds[2]), y=(bounds[1], bounds[3]), fail_on_error=False).isel(time=0)
+                  x=(bounds[0], bounds[2]), y=(bounds[1], bounds[3])).isel(time=0)
     xs, ys = ds.x.values, ds.y.values
     cols = np.round((points_utm.x.values - xs[0]) / (xs[1] - xs[0])).astype(int)
     rows = np.round((points_utm.y.values - ys[0]) / (ys[1] - ys[0])).astype(int)
     out = {"point_id": points_utm.point_id.values}
     for b in ("vv", "vh"):
         out[b] = window_mean_linear(ds[b].values.astype("float64"), rows, cols)
+    if not np.isfinite(out["vh"]).any():  # a failed read must be retried, never stored as missing data
+        raise RuntimeError(f"no valid Sentinel-1 values at the points for {item.id}")
     return pd.DataFrame(out)
 
 

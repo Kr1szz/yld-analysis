@@ -67,7 +67,8 @@ def test_index_ramps_and_ranges_match_index_maps():
 
 def test_named_ramps_match_matplotlib():
     mpl = pytest.importorskip("matplotlib")
-    for name, ramp in (("Greens", core.GREENS), ("Blues", core.BLUES)):
+    for name, ramp in (("Greens", core.GREENS), ("Blues", core.BLUES), ("Oranges", core.ORANGES),
+                       ("YlGn", core.YLGN)):
         cm = mpl.colormaps[name]
         assert ramp == [mpl.colors.to_hex(cm(i / (len(ramp) - 1))) for i in range(len(ramp))]
 

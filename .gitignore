@@ -61,6 +61,12 @@ sentinel2/data/boundaries/source/
 outputs/sentinel2/*/models/_*_state.joblib
 # Print-ready PDF copies of the maps (~10-25 MB each); the 300 dpi PNGs are tracked
 outputs/sentinel2/*/maps/*.pdf
+# Multi-sensor extension: PDF copies of the maps (PNGs, tables and reports are tracked), state files
+outputs/sentinel1/*/maps/*.pdf
+outputs/sentinel3/*/maps/*.pdf
+outputs/comparison/*/maps/*.pdf
+outputs/experiments/*/*/maps/*.pdf
+outputs/experiments/*/*/models/_*_state.joblib
 # Experiments beside the tracked default run
 outputs/combined/*
 !outputs/combined/sringeri/

@@ -21,6 +21,16 @@ MODEL_ORDER = ["RandomForest", "SVM", "SVR", "AdaBoost", "Persistence"]
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a"]
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 
+# One fixed colour per sensor (multi-sensor extension), categorical slots in fixed order; validated with the
+# dataviz palette validator on SURFACE (lightness, chroma, CVD and normal-vision separation pass; contrast < 3:1
+# for aqua/yellow/magenta, so every sensor mark is direct-labelled or backed by a table). Rainfall is context,
+# drawn in a neutral grey behind the sensor marks.
+SENSOR_COLORS = {"S2": "#2a78d6", "S1": "#eb6834", "S3 SYN": "#1baf7a", "S3 LST": "#f2a600", "S3 LFR": "#ee7fac"}
+SENSOR_ORDER = ["S2", "S1", "S3 SYN", "S3 LFR", "S3 LST"]
+RAIN_CONTEXT = "#d6d5ce"
+VARIANT_HATCH = {"baseline": "", "s1": "//", "s3opt": "\\\\", "lst": "..", "s1_lst": "xx", "all": "++",
+                 "s2_only": "", "s1_only": "//", "s3opt_only": "\\\\"}
+
 # Diverging: decline (red) <- gray -> gain (blue)
 DIVERGING = LinearSegmentedColormap.from_list("decline_gain", ["#b5302f", "#e34948", "#f0efec", "#3987e5", "#1c5cab"])
 SEQ_BLUE = LinearSegmentedColormap.from_list("seq_blue", BLUE_RAMP)

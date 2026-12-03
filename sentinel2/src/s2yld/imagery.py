@@ -77,12 +77,26 @@ def _collection_token(collection: str = C.S2_COLLECTION, retries: int = 10) -> s
     for attempt in range(retries):
         r = requests.get(url, timeout=60)
         if r.status_code == 200:
-            _TOKEN[collection] = (r.json()["token"], now + 40 * 60)
+            js = r.json()
+            expiry = now + 40 * 60
+            try:  # trust the expiry the API reports when it is sooner than our 40 minutes
+                expiry = min(expiry, pd.Timestamp(js["msft:expiry"]).timestamp())
+            except (KeyError, ValueError, TypeError):
+                pass
+            _TOKEN[collection] = (js["token"], expiry)
             return _TOKEN[collection][0]
         wait = min(30 * (attempt + 1), 180)
         print(f"  SAS token HTTP {r.status_code}; retry in {wait}s", flush=True)
         time.sleep(wait)
     raise RuntimeError("Could not obtain a Planetary Computer SAS token (rate limited)")
+
+
+def forget_token(collection: str | None = None) -> None:
+    """Drop cached SAS tokens (after an authentication error) so the next request fetches a fresh one."""
+    if collection is None:
+        _TOKEN.clear()
+    else:
+        _TOKEN.pop(collection, None)
 
 
 def _sign_items(items, collection: str = C.S2_COLLECTION):
@@ -351,8 +365,8 @@ def build_monthly_indices(year: int, month: int, bounds_utm, inside_mask_fn=None
     n_dates = len({it.datetime.date() for it in items})
     ds = odc_load(_sign_items(items), bands=MONTHLY_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
                   x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]), groupby="solar_day",
-                  chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"},
-                  fail_on_error=False)  # an unreadable scene becomes no-data instead of failing the month
+                  chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
+    # read errors raise and the month is retried: an unreadable scene must never look like cloud
     valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
     comp = xr.Dataset({b: dn_to_reflectance(ds[b], min(baselines)).where(valid).median("time", skipna=True)
                        for b in MONTHLY_BANDS}).compute()
