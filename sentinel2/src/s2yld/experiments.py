@@ -296,7 +296,7 @@ def run_plantation_variant(boundaries: dict, variant: str, log=log_default) -> d
     import rasterio
 
     from .plantation import (CLASS_IDS, Base, acreage, base_weak_labels, features_at, grade_arecanut, predict_map,
-                             refine, sample_training, train_models, write_class_raster)
+                             refine, sample_training, train_models, write_class_raster, write_conf_raster)
     sensors = C.SENSOR_SETS[variant][0]
     dry = C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif"
     post = C.IMAGERY / f"s2_{C.PLANTATION_YEAR - 1}_post.tif"
@@ -316,10 +316,12 @@ def run_plantation_variant(boundaries: dict, variant: str, log=log_default) -> d
     model = res["final"]["RandomForest"]
     cls, prob = predict_map(base, model, columns=cols)
     cls_r = refine(cls, prob, base.res)
-    _, final = grade_arecanut(cls_r, prob[CLASS_IDS["Arecanut"] - 1], base.terrain["slope"], base.terrain["relelev"])
+    conf, final = grade_arecanut(cls_r, prob[CLASS_IDS["Arecanut"] - 1], base.terrain["slope"],
+                                 base.terrain["relelev"])
     del prob
     final_path = C.IMAGERY / f"landcover_final_{variant}.tif"
     write_class_raster(final, base.meta, final_path)
+    write_conf_raster(conf, base.meta, C.IMAGERY / f"arecanut_confidence_RF_{variant}.tif")
     with rasterio.open(C.IMAGERY / "landcover_final.tif") as src:
         published = src.read(1)
     agree = map_agreement(published, final, base.inside, base.res)

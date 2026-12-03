@@ -26,10 +26,10 @@ RUNNER = "pipeline/run_pipeline.py"
 COMBINED_RUNNER = "pipeline/run_combined.py"
 
 # Must match run_pipeline.py --stage choices (tested). "combined" and "animate" are opt-in stages.
-STAGES = ["all", "rainfall", "sentinel", "combined", "animate"]
+STAGES = ["all", "rainfall", "sentinel", "combined", "animate", "comparison"]
 AOIS = ["sringeri", "sulya"]
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments"]  # multi-sensor steps; never part of "all" (must match run_pipeline.py)
+SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison"]  # multi-sensor steps; never part of "all" (must match run_pipeline.py)
 DEFAULT_STEPS = "train,maps,report"
 
 # Palettes mirror sentinel2/src/s2yld (config.py, maps.py, animate.py), so QGIS matches the PNG maps (tested).

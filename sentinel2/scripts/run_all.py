@@ -31,7 +31,7 @@ from s2yld import config as C  # noqa: E402
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
-OPT_IN_STEPS = ["s1", "s3", "experiments", "animate"]
+OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "animate"]
 
 
 def log(msg: str) -> None:
@@ -316,6 +316,15 @@ def step_experiments(L, args):
             .round(3).to_string(index=False))
 
 
+def step_comparison(L):
+    """Quantitative sensor comparison (M1-M7) from the cached rasters and the experiment tables."""
+    from s2yld import comparison as M
+    res = M.run(log=log)
+    if len(res["summary"]):
+        log("sensor comparison summary:\n" + res["summary"].drop(columns=["bias_disclosure", "product"])
+            .round(3).to_string(index=False))
+
+
 def step_animate(L, workers: int):
     from s2yld import animate as A
     from s2yld import maps as M
@@ -370,6 +379,8 @@ def main(argv=None):
             step_s3(L)
         if "experiments" in steps:
             step_experiments(L, args)
+        if "comparison" in steps:
+            step_comparison(L)
         if "animate" in steps:
             step_animate(L, args.workers)
     if "report" in steps:
