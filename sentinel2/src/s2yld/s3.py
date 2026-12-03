@@ -78,10 +78,26 @@ def signed(href: str, collection: str) -> str:
 
 
 def _open(url: str):
+    """Seekable remote file with range requests; every HTTP request times out (a stalled read must not hang)."""
+    import aiohttp
     import fsspec
     import h5netcdf
-    fh = fsspec.open(url, "rb", block_size=2 ** 20, cache_type="bytes").open()
+    fh = fsspec.open(url, "rb", block_size=2 ** 20, cache_type="bytes",
+                     client_kwargs={"timeout": aiohttp.ClientTimeout(total=300, sock_connect=30, sock_read=90)}).open()
     return fh, h5netcdf.File(fh, "r")
+
+
+def _retry(fn, log=print, attempts: int = 4, what: str = ""):
+    """Blob reads fail in short bursts: retry with 20, 40, 80 s backoff, then raise."""
+    import time
+    for k in range(attempts):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            if k == attempts - 1:
+                raise
+            log(f"  retry {k + 1}/{attempts - 1} {what}: {exc!s:.90}")
+            time.sleep(20 * 2 ** k)
 
 
 def decode(var, raw: np.ndarray) -> np.ndarray:
@@ -350,7 +366,7 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
     cells_all, vals_all, used = [], {b: [] for b in product.bands}, []
     for it in items:
         try:
-            sc = read_scene(it, product, bbox_lonlat, with_bands=not counts_only)
+            sc = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log, what=it.id)
         except Exception as exc:  # noqa: BLE001 - one unreadable scene must not lose the season
             log(f"  {key} {it.id}: unreadable ({exc!s:.80})")
             continue
@@ -442,7 +458,7 @@ def lst_point_monthly(points: pd.DataFrame, years=C.YEARS, per_month: int = 4, l
         per_scene = []
         for it in items:
             try:
-                sc = read_scene(it, product, bbox)
+                sc = _retry(lambda: read_scene(it, product, bbox), log, what=it.id)
             except Exception as exc:  # noqa: BLE001
                 log(f"  LST {it.id}: unreadable ({exc!s:.80})")
                 continue

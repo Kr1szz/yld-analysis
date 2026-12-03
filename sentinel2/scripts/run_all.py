@@ -31,7 +31,7 @@ from s2yld import config as C  # noqa: E402
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
-OPT_IN_STEPS = ["s1", "s3", "animate"]
+OPT_IN_STEPS = ["s1", "s3", "experiments", "animate"]
 
 
 def log(msg: str) -> None:
@@ -306,6 +306,16 @@ def step_s3(L):
     log(f"S3: {n}/{len(res['composites'])} composites -> {C.IMAGERY.relative_to(ROOT.parent)}")
 
 
+def step_experiments(L, args):
+    """Sensor ablations: plantation (both taluks); YLD, regression and fusion where GEE points exist."""
+    from s2yld import experiments as E
+    variants = None if args.variants in (None, "all") else [v.strip() for v in args.variants.split(",")]
+    res = E.run(L, variants=variants, repeats=args.repeats, log=log)
+    if len(res.get("primary", [])):
+        log("primary comparisons:\n" + res["primary"].drop(columns=["description", "interpretation"])
+            .round(3).to_string(index=False))
+
+
 def step_animate(L, workers: int):
     from s2yld import animate as A
     from s2yld import maps as M
@@ -329,6 +339,8 @@ def main(argv=None):
     ap.add_argument("--yld-labels-file", type=Path, default=None,
                     help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
     ap.add_argument("--workers", type=int, default=3, help="months downloaded in parallel by the animate step")
+    ap.add_argument("--variants", default="all",
+                    help="experiments step: comma list of SENSOR_SETS variants (default all)")
     args = ap.parse_args(argv)
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
@@ -356,6 +368,8 @@ def main(argv=None):
             step_s1(L)
         if "s3" in steps:
             step_s3(L)
+        if "experiments" in steps:
+            step_experiments(L, args)
         if "animate" in steps:
             step_animate(L, args.workers)
     if "report" in steps:
