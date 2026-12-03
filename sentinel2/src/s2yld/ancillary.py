@@ -160,10 +160,21 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     b = grid["bounds"]
     res = abs(grid["transform"].a)
     extended = bool(orbit_state or with_rvi or tag)
-    # extended (multi-sensor) builds tolerate an unreadable scene (it becomes no-data); the default call is unchanged
-    kw = {"fail_on_error": False} if extended else {}
-    ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]), y=(b[1], b[3]),
-                  groupby="solar_day", chunks={"x": 2048, "y": 2048}, **kw)
+    dropped = []
+    if extended:
+        # some archived scenes are persistently unreadable (truncated tiles): load tolerantly, then drop every
+        # scene that came back empty and record it, instead of letting it pass silently as no-data
+        ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]),
+                      y=(b[1], b[3]), groupby="solar_day", chunks={"x": 2048, "y": 2048}, fail_on_error=False)
+        share = (ds["vh"] > 0).mean(dim=("x", "y")).compute().values
+        keep = share >= 0.5
+        dropped = [str(t)[:10] for t, k in zip(ds.time.values, keep) if not k]
+        if not keep.any():
+            raise RuntimeError(f"every Sentinel-1 scene for {out.name} failed to read")
+        ds = ds.isel(time=np.flatnonzero(keep))
+    else:
+        ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]),
+                      y=(b[1], b[3]), groupby="solar_day", chunks={"x": 2048, "y": 2048})
     layers, linear = {}, {}
     for band in ("vv", "vh"):
         lin = ds[band].where(ds[band] > 0).median("time").compute()
@@ -172,12 +183,16 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
         layers[f"s1_{band}_db"] = _to_grid(10 * np.log10(lin.values), _transform_of(lin), grid["crs"], grid,
                                            Resampling.bilinear)
     layers["s1_vh_vv_db"] = layers["s1_vh_db"] - layers["s1_vv_db"]
+    if extended and np.isfinite(layers["s1_vh_db"]).mean() < 0.5:
+        raise RuntimeError(f"Sentinel-1 composite {out.name} is mostly empty (failed reads); not written")
     tags = {"source": "Sentinel-1 RTC (Planetary Computer)", "season": f"{start}..{end}", "n_scenes": len(items)}
     if with_rvi:
         vv, vh = linear["vv"], linear["vh"]
         with np.errstate(divide="ignore", invalid="ignore"):
             layers["s1_rvi"] = np.where((vv > 0) & (vh > 0), 4 * vh / (vv + vh), np.nan).astype("float32")
     if extended:
+        tags["n_scenes"] = int(ds.sizes["time"])
+        tags.update(dropped_unreadable_dates=",".join(dropped) or "none")
         tags.update(platforms=",".join(platforms), orbit_state=orbit_state or "any", season_tag=tag or "",
                     date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
                     averaging="median of linear power, then 10*log10; RVI from linear medians")

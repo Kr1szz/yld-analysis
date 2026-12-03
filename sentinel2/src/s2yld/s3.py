@@ -87,17 +87,22 @@ def _open(url: str):
     return fh, h5netcdf.File(fh, "r")
 
 
-def _retry(fn, log=print, attempts: int = 4, what: str = ""):
-    """Blob reads fail in short bursts: retry with 20, 40, 80 s backoff, then raise."""
+RETRY_WAITS = (30, 90, 240, 480)  # s; blob reads fail in bursts that can last several minutes
+
+
+def _retry(fn, log=print, what: str = "", waits=RETRY_WAITS):
+    """Retry a remote read with growing waits, then raise."""
     import time
-    for k in range(attempts):
+    for k in range(len(waits) + 1):
         try:
             return fn()
         except Exception as exc:  # noqa: BLE001
-            if k == attempts - 1:
+            if k == len(waits):
                 raise
-            log(f"  retry {k + 1}/{attempts - 1} {what}: {exc!s:.90}")
-            time.sleep(20 * 2 ** k)
+            from .imagery import forget_token
+            forget_token()  # an expired SAS token shows up as 403 (or as "not found" from fsspec)
+            log(f"  retry {k + 1}/{len(waits)} {what}: {exc!s:.90}")
+            time.sleep(waits[k])
 
 
 def decode(var, raw: np.ndarray) -> np.ndarray:
@@ -364,12 +369,24 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
         return None, []
     grid = make_grid(bounds_utm, product.res)
     cells_all, vals_all, used = [], {b: [] for b in product.bands}, []
+    scenes, failed = {}, []
     for it in items:
         try:
-            sc = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log, what=it.id)
+            scenes[it.id] = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log,
+                                   what=it.id)
         except Exception as exc:  # noqa: BLE001 - one unreadable scene must not lose the season
-            log(f"  {key} {it.id}: unreadable ({exc!s:.80})")
+            log(f"  {key} {it.id}: unreadable for now ({exc!s:.80})")
+            failed.append(it)
+    for it in failed:  # second pass, after the other scenes: outages are usually over by then
+        try:
+            scenes[it.id] = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log,
+                                   what=it.id)
+        except Exception as exc:  # noqa: BLE001
+            log(f"  {key} {it.id}: unreadable, skipped ({exc!s:.80})")
+    for it in items:
+        if it.id not in scenes:
             continue
+        sc = scenes[it.id]
         if sc is None:
             continue
         cells = lonlat_to_cells(sc["lon"], sc["lat"], grid)

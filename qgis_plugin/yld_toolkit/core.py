@@ -51,12 +51,18 @@ BLUES = ["#f7fbff", "#d0e1f2", "#94c4df", "#4a98c9", "#1764ab", "#08306b"]    # 
 # (ramp, value range) per index, as maps.index_maps
 INDEX_STYLES = {"NDVI": (GREENS, (0.2, 0.9)), "NDRE": (GREENS, (0.15, 0.65)), "NDMI": (BLUES, (-0.1, 0.45))}
 REFERENCE_LABELS = ["Arecanut", "Forest & other tree crops", "Other vegetation", "Non-vegetation"]
+# multi-sensor layers (ramps match outputs/sentinel1|sentinel3 maps; tested against matplotlib)
+ORANGES = ["#fff5eb", "#fdd9b4", "#fda762", "#f3701b", "#c54102", "#7f2704"]   # LST
+YLGN = ["#ffffe5", "#e5f5ac", "#a2d88a", "#4cb063", "#15793e", "#004529"]      # GIFAPAR
+S1_RGB = (1, 2, 3)            # anc_s1_<year>_<season>.tif: VV dB, VH dB, VH-VV dB (+ RVI as band 4)
+S3_SYN_FCC = (7, 3, 2)        # s3_syn_<year>_<season>.tif band order Oa04, Oa06, Oa08, Oa11, Oa12, Oa16, Oa17, S5, S6
+VARIANTS = ["s2_only", "s1", "s3opt", "lst", "s1_lst", "all", "s1_only", "s3opt_only"]
 # Sentinel-2 composite band order (1-based) in s2_<year>_<season>.tif
 S2_BAND_INDEX = {b: i + 1 for i, b in enumerate(["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"])}
 
 GROUPS = ["Boundaries & context", "Field points", "Combined model (rainfall + satellite)", "YLD risk",
           "Monthly YLD decline", "Plantation map", "Vegetation indices", "Monthly NDRE", "Monthly NDVI",
-          "Sentinel-2 imagery", "Ancillary", "Rainfall (WRD-SMS)"]
+          "Sentinel-2 imagery", "Sentinel-1", "Sentinel-3", "Variants", "Ancillary", "Rainfall (WRD-SMS)"]
 MONTHLY_GROUPS = ("Monthly YLD decline", "Monthly NDRE", "Monthly NDVI")
 
 
@@ -74,6 +80,7 @@ class LayerSpec:
     subset: str | None = None                     # provider filter, e.g. one taluk of a shared table
     temporal: tuple[str, str] | None = None       # ISO start/end for the Temporal Controller
     editable: bool = False
+    rgb: tuple[int, int, int] | None = None       # band triple for multi-band composites
 
 
 def validate_repo(root: str | os.PathLike) -> Path:
@@ -250,6 +257,28 @@ def _years(folder: Path, pattern: str) -> list[int]:
     return sorted({int(m.group(1)) for f in folder.glob(pattern) if (m := rx.match(f.name))}, reverse=True)
 
 
+def _has_bands(path: Path, n: int) -> bool:
+    """True if a GeoTIFF has at least ``n`` bands (read from the header with the standard library only)."""
+    if not path.exists():
+        return False
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(8)
+            order = "<" if head[:2] == b"II" else ">"
+            if struct.unpack(order + "H", head[2:4])[0] != 42:
+                return False  # BigTIFF or not a TIFF: assume a modern multi-band product
+            fh.seek(struct.unpack(order + "I", head[4:8])[0])
+            count = struct.unpack(order + "H", fh.read(2))[0]
+            for _ in range(count):
+                tag, typ, cnt, val = struct.unpack(order + "HHII", fh.read(12))
+                if tag == 277:  # SamplesPerPixel
+                    return (val & 0xFFFF if order == "<" else val >> 16) >= n
+        return n <= 1
+    except (OSError, ValueError, struct.error):  # empty or truncated file
+        return False
+
+
 def monthly_layers(img: Path) -> list[tuple[str, int, int, Path]]:
     """(kind, year, month, path) for every monthly raster written by the 'animate' stage."""
     rx = re.compile(r"s2_(\d{4})_(\d{2})_(NDVI|NDRE|decline)\.tif$")
@@ -348,12 +377,39 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
         for year in _years(img, "s2_*_post.tif"):
             add(f"FCC B8-B4-B3, {year} (Oct-Dec)", img / f"s2_{year}_post.tif", "raster", g, "fcc", visible=False)
 
+    # multi-sensor extension (only layers whose files exist are added)
+    g = "Sentinel-1"
+    for season, label in (("dry", "Jan-Apr"), ("monsoon", "Jun-Sep")):
+        for year in _years(img, f"anc_s1_*_{season}.tif"):
+            path = img / f"anc_s1_{year}_{season}_20m.tif"
+            path = path if path.exists() else img / f"anc_s1_{year}_{season}.tif"
+            if not _has_bands(path, 4):  # the 10 m plantation layer has no RVI and stays under Ancillary
+                continue
+            add(f"SAR FCC VV/VH/VH-VV, {year} ({label})", path, "raster", g, "s1_fcc", visible=False, rgb=S1_RGB)
+            add(f"VH (dB), {year} ({label})", path, "raster", g, "s1_db", visible=False, band=2)
+            add(f"RVI, {year} ({label})", path, "raster", g, "rvi", visible=False, band=4)
+    g = "Sentinel-3"
+    for year in _years(img, "s3_syn_*_dry.tif"):
+        add(f"S3 FCC Oa17/Oa08/Oa06, {year} (Jan-Apr, 300 m)", img / f"s3_syn_{year}_dry.tif", "raster", g, "s3_fcc",
+            visible=False, rgb=S3_SYN_FCC)
+    for year in _years(img, "s3_lfr_*_dry.tif"):
+        add(f"OTCI, {year} (Jan-Apr, 300 m)", img / f"s3_lfr_{year}_dry.tif", "raster", g, "otci", visible=False)
+    for year in _years(img, "s3_lst_*_dry.tif"):
+        add(f"LST day (deg C), {year} (Jan-Apr, 1 km)", img / f"s3_lst_{year}_dry.tif", "raster", g, "lst",
+            visible=False)
+    g = "Variants"
+    for v in VARIANTS:
+        add(f"Land cover, sensor set {v}", img / f"landcover_final_{v}.tif", "raster", g, "landcover", visible=False)
+        add(f"P(At-risk) RF, sensor set {v}", img / f"risk_probability_RandomForest_{v}.tif", "raster", g, "risk",
+            visible=False)
+
     if include_extras:
         g = "Ancillary"
         add("Elevation (Copernicus DEM)", img / "anc_dem.tif", "raster", g, "dem", visible=False, band=1)
         add("Slope (degrees)", img / "anc_dem.tif", "raster", g, "slope", visible=False, band=2)
         add("ESA WorldCover 2021", img / "anc_worldcover.tif", "raster", g, "worldcover", visible=False)
-        for year in _years(img, "anc_s1_*_dry.tif"):
+        s1_years = [y for y in _years(img, "anc_s1_*_dry.tif") if not _has_bands(img / f"anc_s1_{y}_dry.tif", 4)]
+        for year in s1_years[:1]:  # the published 10 m plantation radar layer
             add(f"Sentinel-1 VH (dB), {year}", img / f"anc_s1_{year}_dry.tif", "raster", g, "gray", visible=False,
                 band=2)
 

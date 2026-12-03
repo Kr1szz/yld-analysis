@@ -122,8 +122,10 @@ def _gray(layer, spec):
 
 
 def _fcc(layer, spec):
-    """Standard false colour composite: R = B08 (NIR), G = B04 (red), B = B03 (green)."""
-    bands = [core.S2_BAND_INDEX["B08"], core.S2_BAND_INDEX["B04"], core.S2_BAND_INDEX["B03"]]
+    """Three-band composite with a 2-98 % stretch per band. Default: the Sentinel-2 false colour composite
+    R = B08 (NIR), G = B04 (red), B = B03 (green); ``spec.rgb`` selects other bands (SAR or Sentinel-3 FCC)."""
+    bands = list(spec.rgb) if spec.rgb else [core.S2_BAND_INDEX["B08"], core.S2_BAND_INDEX["B04"],
+                                             core.S2_BAND_INDEX["B03"]]
     renderer = QgsMultiBandColorRenderer(layer.dataProvider(), *bands)
     setters = (renderer.setRedContrastEnhancement, renderer.setGreenContrastEnhancement,
                renderer.setBlueContrastEnhancement)
@@ -234,4 +236,11 @@ _STYLES = {
     "yld_points": _yld_points,
     "reference": _reference,
     "combined_points": _combined_points,
+    # multi-sensor extension (ramps match the PNG maps)
+    "s1_fcc": _fcc,
+    "s3_fcc": _fcc,
+    "s1_db": _gray,
+    "rvi": _pseudocolor(core.GREENS),
+    "otci": _pseudocolor(core.GREENS),
+    "lst": _pseudocolor(core.ORANGES),
 }

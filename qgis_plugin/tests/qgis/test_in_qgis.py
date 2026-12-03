@@ -51,6 +51,7 @@ def qgis_app():
 # ----------------------------------------------------------------------------- fixture data
 def _raster(path: Path, bands: int = 1, dtype=gdal.GDT_Float32, fill=None, size: int = 12):
     import numpy as np
+    path.unlink(missing_ok=True)          # replace make_repo's placeholder
     drv = gdal.GetDriverByName("GTiff")
     ds = drv.Create(str(path), size, size, bands, dtype)
     ds.SetGeoTransform((X0, 40, 0, Y0 + size * 40, 0, -40))
@@ -100,7 +101,9 @@ def real_repo(tmp_path):
         elif n == "anc_dem.tif":
             _raster(f, 4)
         elif n.startswith("anc_s1"):
-            _raster(f, 3)
+            _raster(f, 3 if n == "anc_s1_2025_dry.tif" else 4)   # seasonal composites carry RVI as band 4
+        elif n.startswith("s3_syn"):
+            _raster(f, 10)
         elif n.startswith(("landcover", "arecanut_confidence", "anc_worldcover")) or n.endswith("_decline.tif"):
             _raster(f, 1, gdal.GDT_Byte, fill=[1, 2, 3, 4] if "worldcover" not in n else [10, 20, 80])
         else:
@@ -150,7 +153,10 @@ RENDERERS = {"landcover": QgsPalettedRasterRenderer, "confidence": QgsPalettedRa
              "index_ndvi": QgsSingleBandPseudoColorRenderer, "index_ndre": QgsSingleBandPseudoColorRenderer,
              "index_ndmi": QgsSingleBandPseudoColorRenderer, "dem": QgsSingleBandPseudoColorRenderer,
              "slope": QgsSingleBandPseudoColorRenderer, "gray": QgsSingleBandGrayRenderer,
-             "fcc": QgsMultiBandColorRenderer}
+             "fcc": QgsMultiBandColorRenderer, "s1_fcc": QgsMultiBandColorRenderer,
+             "s3_fcc": QgsMultiBandColorRenderer, "s1_db": QgsSingleBandGrayRenderer,
+             "rvi": QgsSingleBandPseudoColorRenderer, "otci": QgsSingleBandPseudoColorRenderer,
+             "lst": QgsSingleBandPseudoColorRenderer}
 VECTOR_RENDERERS = {"yld_points": "categorizedSymbol", "combined_points": "graduatedSymbol", "taluk": "singleSymbol",
                     "taluks": "singleSymbol", "district": "singleSymbol", "roads": "singleSymbol",
                     "places": "singleSymbol", "reference": "singleSymbol"}

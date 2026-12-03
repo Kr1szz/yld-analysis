@@ -15,6 +15,14 @@ ACREAGE = ("map,class,area_ha,pct_of_taluk\n"
            "RandomForest (unconstrained),Arecanut,21000,47.3\n")
 
 
+def tiff_header(path: Path, bands: int) -> None:
+    """A minimal little-endian TIFF header whose only tag is SamplesPerPixel (enough for band-count checks)."""
+    import struct
+    ifd = struct.pack("<H", 1) + struct.pack("<HHII", 277, 3, 1, bands) + struct.pack("<I", 0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"II" + struct.pack("<H", 42) + struct.pack("<I", 8) + ifd)
+
+
 def make_repo(root: Path, *, aoi: str = "sringeri", dry_years=(2022, 2024), post_years=(2024,),
               s1_years=(2025,), monthly=((2024, 12), (2025, 1)), combined: bool = True) -> Path:
     """Empty files at every path discover_layers looks for (years deliberately not the hard-coded 2023-2025)."""
@@ -40,6 +48,16 @@ def make_repo(root: Path, *, aoi: str = "sringeri", dry_years=(2022, 2024), post
         touch(f"{img}/s2_{y}_post.tif")
     for y in s1_years:
         touch(f"{img}/anc_s1_{y}_dry.tif")
+    for y in dry_years:  # multi-sensor layers: 4-band seasonal radar, Sentinel-3 composites, variants
+        for season in ("dry", "monsoon"):
+            if season == "dry" and y in s1_years:
+                continue  # that file is the 3-band plantation radar layer
+            tiff_header(root / img / f"anc_s1_{y}_{season}.tif", 4)
+        for prod in ("syn", "lfr", "lst"):
+            touch(f"{img}/s3_{prod}_{y}_dry.tif")
+    for v in ("s1", "s2_only"):
+        touch(f"{img}/landcover_final_{v}.tif")
+        touch(f"{img}/risk_probability_RandomForest_{v}.tif")
     for y, m in monthly:
         for kind in ("NDVI", "NDRE", "decline", "fcc"):
             touch(f"{img}/monthly/s2_{y}_{m:02d}_{kind}.tif")

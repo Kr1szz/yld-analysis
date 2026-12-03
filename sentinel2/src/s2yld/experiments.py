@@ -363,6 +363,10 @@ def run_plantation(boundaries: dict, variants=PLANT_VARIANTS, log=log_default) -
 # ----------------------------------------------------------------------------- fusion and regression
 def run_fusion(repeats: int = C.CV_REPEATS, jobs: int = 4, runs=FUSION_RUNS, log=log_default) -> list[Path]:
     """Train each fusion variant into outputs/combined/sringeri/variants/... (the published run is reused)."""
+    import sys
+    rain_src = str(C.ROOT.parent / "rainfall" / "src")  # the rainfall stage is the single source of forecasts
+    if rain_src not in sys.path:
+        sys.path.insert(0, rain_src)
     from .combined import DEFAULT_OUTPUT, train
     done = []
     for window, source, sensors in runs:

@@ -109,6 +109,22 @@ def test_discover_layers_on_synthetic_repo(fake_repo):
     assert not any(s.temporal for s in specs)
 
 
+def test_multisensor_groups_only_list_existing_layers(fake_repo):
+    specs = core.discover_layers(fake_repo, "sringeri")
+    by = {}
+    for s in specs:
+        by.setdefault(s.group, []).append(s)
+    assert {s.style for s in by["Sentinel-1"]} == {"s1_fcc", "s1_db", "rvi"}
+    assert all(s.rgb == core.S1_RGB for s in by["Sentinel-1"] if s.style == "s1_fcc")
+    assert {s.style for s in by["Sentinel-3"]} == {"s3_fcc", "otci", "lst"}
+    assert {s.name for s in by["Variants"]} == {"Land cover, sensor set s1", "P(At-risk) RF, sensor set s1",
+                                                "Land cover, sensor set s2_only", "P(At-risk) RF, sensor set s2_only"}
+    assert not any(s.visible for g in ("Sentinel-1", "Sentinel-3", "Variants") for s in by[g])
+    # under Ancillary only the 3-band plantation radar layer, never a 4-band seasonal composite
+    anc = [s for s in by.get("Ancillary", []) if "Sentinel-1" in s.name]
+    assert [s.path.name for s in anc] == ["anc_s1_2025_dry.tif"]
+
+
 def test_lean_load_drops_extras(fake_repo):
     full = core.discover_layers(fake_repo, "sringeri")
     lean = core.discover_layers(fake_repo, "sringeri", include_extras=False)

@@ -74,6 +74,10 @@ pdflatex -interaction=nonstopmode -halt-on-error rainfall_mathematical_implement
 
 The second pass fills the table of contents. To use a trained bundle from Python, import `predict` from `rainfall_analysis.inference` (with `rainfall/src` on `sys.path`) and pass a model path plus a DataFrame containing the recorded feature columns. It returns rainfall predictions in mm.
 
+## Consumers of the rainfall outputs
+
+The rainfall stage is the single source of rainfall for the rest of the repository. `forecast_months` (one-month-ahead forecasts fitted only on earlier observations) feeds the fusion stage, including the multi-sensor dry+monsoon window (`--combined-window dry+monsoon`: Jun–Sep forecasts for 2023 and 2024, coverage in `../outputs/rainfall/figures/forecast_coverage_monsoon_sringeri.png`). `outputs/rainfall/analysis/rainfall_monthly_integration.csv` feeds the gauge features of the next-month NDRE regression and its multi-sensor grid, and `outputs/rainfall/data/cleaned_rainfall.csv` feeds the monthly animations. Stages that need these files stop with a clear message if this stage has not been run.
+
 ## Separate official IMD rainfall ingestion
 
 The WRD-SMS Sringeri/Sulya workbooks remain the primary modelling dataset. IMD observations are ingested by a separate path and are never implicitly joined into the existing Random Forest/SVR training tables. Consult [`docs/imd_data_acquisition_report.md`](docs/imd_data_acquisition_report.md) for the source audit, actual network failures, local download procedure, units, limitations, and exact commands. The current source inventory and field definitions are written to `outputs/rainfall/imd/source_catalogue.csv`; the field rules are in [`docs/data_dictionary.md`](docs/data_dictionary.md).
