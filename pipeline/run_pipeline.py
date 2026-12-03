@@ -57,7 +57,7 @@ OUTPUTS = ROOT / "outputs"              # one folder for every stage: rainfall/,
 INTEGRATION_CSV = OUTPUTS / "rainfall" / "analysis" / "rainfall_monthly_integration.csv"
 COMBINED_OUTPUT = OUTPUTS / "combined" / "sringeri"
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments"]  # multi-sensor steps: never part of "all", so the default run is unchanged
+SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison"]  # multi-sensor steps: never part of "all", so the default run is unchanged
 MANIFEST = OUTPUTS / "run_manifest.json"
 # Inputs whose SHA-256 is recorded for each stage (globs relative to the repository root).
 STAGE_INPUTS = {
@@ -66,6 +66,8 @@ STAGE_INPUTS = {
                  "outputs/rainfall/analysis/rainfall_monthly_integration.csv"],
     "animate": ["sentinel2/data/imagery/*/landcover_final.tif", "sentinel2/data/boundaries/*.gpkg",
                 "outputs/rainfall/data/cleaned_rainfall.csv", "outputs/sentinel2/*/tables/monthly_rainfall_complete.csv"],
+    "comparison": ["sentinel2/data/imagery/*/landcover_final.tif", "sentinel2/data/imagery/*/s1_points_monthly.csv",
+                   "outputs/experiments/*/tables/*.csv"],
     "combined": ["rainfall/data/raw/*.xlsx", "sentinel2/data/raw/sringeri_points.csv",
                  "sentinel2/data/raw/era5_monthly_sringeri.csv", "sentinel2/data/boundaries/admin_boundaries_sringeri.gpkg"],
 }
@@ -176,6 +178,11 @@ def stage_combined(output: Path, repeats: int, experiments: bool, window: str = 
              "--repeats", str(repeats), "--jobs", "4"], ROOT)
 
 
+def stage_comparison(aoi: str) -> None:
+    """Sensor comparison (M1-M7) per taluk, after the s1, s3 and experiments steps."""
+    run([python_for(SENTINEL_DIR), "scripts/run_all.py", "--aoi", aoi, "--step", "comparison"], SENTINEL_DIR)
+
+
 def stage_animate(aoi: str, workers: int) -> None:
     run([python_for(SENTINEL_DIR), "scripts/run_all.py", "--aoi", aoi, "--step", "animate", "--workers", str(workers)],
         SENTINEL_DIR)
@@ -194,8 +201,9 @@ def parse_steps(text: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage", choices=["all", "rainfall", "sentinel", "combined", "animate"], default="all",
-                    help="'all' runs rainfall then sentinel; 'combined' and 'animate' are opt-in")
+    ap.add_argument("--stage", choices=["all", "rainfall", "sentinel", "combined", "animate", "comparison"],
+                    default="all", help="'all' runs rainfall then sentinel; 'combined', 'animate' and "
+                                        "'comparison' are opt-in")
     ap.add_argument("--aoi", choices=["sringeri", "sulya", "all"], default="all")
     ap.add_argument("--sentinel-step", type=parse_steps, default=parse_steps("train,maps,report"),
                     help="comma-separated Sentinel-2 steps or 'all' (default: train,maps,report; "
@@ -232,6 +240,10 @@ def main(argv: list[str] | None = None) -> None:
         stage_combined(args.combined_output, args.combined_repeats, args.experiments, args.combined_window,
                        args.fusion_rain_source)
         record_stage("combined", python_for(ROOT), settings, s, time.time())
+    if args.stage == "comparison":
+        s = time.time()
+        stage_comparison(args.aoi)
+        record_stage("comparison", python_for(SENTINEL_DIR), settings, s, time.time())
     if args.stage == "animate":
         s = time.time()
         stage_animate(args.aoi, args.animate_workers)
