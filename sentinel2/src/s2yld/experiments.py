@@ -28,6 +28,12 @@ import pandas as pd
 
 from . import config as C
 
+# The rainfall stage (rainfall/src) is the single source of forecasts; fusion code imports it, and run_all.py only
+# puts sentinel2/src on the path.
+_RAIN_SRC = str(C.ROOT.parent / "rainfall" / "src")
+if _RAIN_SRC not in __import__("sys").path:
+    __import__("sys").path.insert(0, _RAIN_SRC)
+
 YLD_VARIANTS = ("baseline", "s1", "s3opt", "lst", "s1_lst", "all", "s1_only", "s3opt_only")
 PLANT_VARIANTS = ("s2_only", "s1", "s3opt", "lst", "s1_lst", "all", "s1_only", "s3opt_only")
 FUSION_RUNS = (("dry", "forecast", ("s2",)), ("dry+monsoon", "forecast", ("s2",)),
@@ -37,6 +43,20 @@ DESCRIPTIVE = "Descriptive comparison on proxy labels; not a significance test."
 
 def log_default(msg: str) -> None:
     print(msg, flush=True)
+
+
+def write_merged(df: pd.DataFrame, path: Path, order=None) -> pd.DataFrame:
+    """Write a per-variant table, keeping rows of variants that this run did not recompute."""
+    if path.exists():
+        old = pd.read_csv(path)
+        if "variant" in old:
+            df = pd.concat([old[~old.variant.isin(df.variant.unique())], df], ignore_index=True)
+    if order is not None:
+        df = df.sort_values("variant", kind="stable", key=lambda s: s.map(
+            {v: i for i, v in enumerate(order)}).fillna(len(order))).reset_index(drop=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+    return df
 
 
 # ----------------------------------------------------------------------------- statistics
@@ -170,13 +190,13 @@ def run_yld(variants=YLD_VARIANTS, repeats: int = C.CV_REPEATS, jobs: int = -1, 
                     boots.append({**paired_bootstrap(base["oof"], res["oof"], model, metric), "variant": v})
     out = C.EXP_OUT / "tables"
     out.mkdir(parents=True, exist_ok=True)
-    summary = pd.concat(rows, ignore_index=True)
-    summary.to_csv(out / "yld_variant_summary.csv", index=False)
-    pd.concat(deltas, ignore_index=True).to_csv(out / "yld_paired_fold_deltas.csv", index=False) if deltas else None
-    boot = pd.DataFrame(boots)
-    boot.to_csv(out / "yld_bootstrap_ci.csv", index=False)
+    order = YLD_VARIANTS  # earlier runs of other variants are kept (same baseline, same folds)
+    summary = write_merged(pd.concat(rows, ignore_index=True), out / "yld_variant_summary.csv", order)
+    if deltas:
+        write_merged(pd.concat(deltas, ignore_index=True), out / "yld_paired_fold_deltas.csv", order)
+    boot = write_merged(pd.DataFrame(boots), out / "yld_bootstrap_ci.csv", order) if boots else pd.DataFrame(boots)
     if missing:
-        pd.concat(missing, ignore_index=True).to_csv(out / "yld_missingness_train_vs_test.csv", index=False)
+        write_merged(pd.concat(missing, ignore_index=True), out / "yld_missingness_train_vs_test.csv", order)
     return {"results": results, "summary": summary, "bootstrap": boot, "baseline_reproduces_published": reproduced,
             "inputs": inp}
 
@@ -356,17 +376,13 @@ def run_plantation(boundaries: dict, variants=PLANT_VARIANTS, log=log_default) -
     if len(out):
         t = C.EXP_OUT / "tables"
         t.mkdir(parents=True, exist_ok=True)
-        out.to_csv(t / "plantation_variant_summary.csv", index=False)
+        out = write_merged(out, t / "plantation_variant_summary.csv", PLANT_VARIANTS)
     return out
 
 
 # ----------------------------------------------------------------------------- fusion and regression
 def run_fusion(repeats: int = C.CV_REPEATS, jobs: int = 4, runs=FUSION_RUNS, log=log_default) -> list[Path]:
     """Train each fusion variant into outputs/combined/sringeri/variants/... (the published run is reused)."""
-    import sys
-    rain_src = str(C.ROOT.parent / "rainfall" / "src")  # the rainfall stage is the single source of forecasts
-    if rain_src not in sys.path:
-        sys.path.insert(0, rain_src)
     from .combined import DEFAULT_OUTPUT, train
     done = []
     for window, source, sensors in runs:

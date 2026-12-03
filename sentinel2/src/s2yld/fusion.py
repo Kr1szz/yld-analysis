@@ -299,7 +299,8 @@ def era5_history(location: str, taluk_wgs84, start: str = "2021-01-01", end: str
 def forecast_coverage(forecasts: pd.DataFrame, history: pd.DataFrame, location: str) -> pd.DataFrame:
     """Per forecast month: usable or not, lag inputs missing, months since the last observation, and whether
     the target month itself falls in a gap of the observed record (the 2023 gauge gap)."""
-    h = history[history.location.eq(location)].set_index(pd.to_datetime(history.date))["rainfall"]
+    loc = history[history.location.eq(location)]
+    h = loc.set_index(pd.to_datetime(loc.date))["rainfall"]
     f = forecasts.copy()
     f["date"] = pd.to_datetime(f["date"])
     f["target_observed"] = f["date"].map(h).notna()

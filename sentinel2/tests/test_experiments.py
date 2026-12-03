@@ -100,3 +100,14 @@ def test_primary_comparisons_table():
     p = E.primary_comparisons(boot, summ, fus)
     assert p.comparison.tolist() == ["P1", "P1", "P2", "P2"]
     assert (p.interpretation == E.DESCRIPTIVE).all()
+
+
+def test_variant_tables_merge_with_earlier_runs(tmp_path):
+    import pandas as pd
+
+    from s2yld.experiments import write_merged
+    path = tmp_path / "t.csv"
+    write_merged(pd.DataFrame({"variant": ["baseline", "s1"], "k": [1, 2]}), path, ("baseline", "s1", "s3opt"))
+    out = write_merged(pd.DataFrame({"variant": ["s3opt", "s1"], "k": [3, 9]}), path, ("baseline", "s1", "s3opt"))
+    assert out.variant.tolist() == ["baseline", "s1", "s3opt"] and out.k.tolist() == [1, 9, 3]
+    assert pd.read_csv(path).equals(out)

@@ -30,3 +30,17 @@ def test_record_stage_keeps_other_stages_and_overwrites_its_own(tmp_path):
     assert set(data) == {"rainfall", "combined"}
     assert data["rainfall"]["args"]["again"] is True and data["rainfall"]["duration_s"] == 1.5
     assert data["combined"]["git"]["commit"] == "c0" and data["combined"]["started_utc"].startswith("1970-01-01T00:00:10")
+
+
+def test_combined_stage_passes_window_source_and_sensors(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rp, "run", lambda cmd, cwd: calls.append(cmd))
+    rp.stage_combined(rp.COMBINED_OUTPUT, 5, False)                      # published run: explicit flat output
+    rp.stage_combined(rp.COMBINED_OUTPUT, 5, False, "dry", "forecast", "lst,s2")  # variant: default folder
+    published, variant = calls
+    assert "--output" in published and published[published.index("--sensors") + 1] == "s2"
+    assert "--output" not in variant and variant[variant.index("--sensors") + 1] == "s2,lst"
+    import pytest
+    with pytest.raises(SystemExit):
+        rp.stage_combined(rp.COMBINED_OUTPUT, 5, True, "dry", "era5")    # experiments only for the published run
+    assert len(calls) == 2                                               # ... and rejected before any training

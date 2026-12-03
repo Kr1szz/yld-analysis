@@ -149,9 +149,12 @@ def build_seasonal(grid10: dict, years=C.YEARS, seasons=tuple(SEASONS), log=prin
     return pd.DataFrame(rows)
 
 
-def _with_retries(fn, log=print, attempts: int = 4):
-    """Network outages come in bursts: retry with 20, 40, 80 s backoff, then raise."""
+def _with_retries(fn, log=print, attempts: int = 6, wait: float = 30.0):
+    """Network outages come in bursts of several minutes: retry with 30, 60, 120, 240, 480 s backoff (about
+    15 minutes in all), fetching a fresh SAS token each time, then raise."""
     import time
+
+    from .imagery import forget_token
     for k in range(attempts):
         try:
             return fn()
@@ -159,7 +162,8 @@ def _with_retries(fn, log=print, attempts: int = 4):
             if k == attempts - 1:
                 raise
             log(f"  retry {k + 1}/{attempts - 1} after: {exc!s:.100}")
-            time.sleep(20 * 2 ** k)
+            forget_token(C.S1_COLLECTION)
+            time.sleep(wait * 2 ** k)
 
 
 def seasonal_file(year: int, season: str) -> Path:
@@ -191,6 +195,15 @@ def _scene_point_values(item, points_utm: pd.DataFrame, bounds, resolution: int 
     return pd.DataFrame(out)
 
 
+def covering_items(items, lon, lat) -> list:
+    """Scenes whose footprint contains at least one point. A frame can overlap the points' bounding box without
+    containing any point (frame boundaries along the track shift between acquisitions); its empty read is not a
+    failure and must neither be retried nor counted as a scene."""
+    from shapely.geometry import MultiPoint, shape
+    pts = MultiPoint(list(zip(lon, lat)))
+    return [it for it in items if shape(it.geometry).intersects(pts)]
+
+
 def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFrame:
     """Monthly S1 at the GEE points (cached and resumable month by month)."""
     import geopandas as gpd
@@ -211,7 +224,8 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
         if key in have:
             continue
         end = (month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
-        items = search(bbox, month.strftime("%Y-%m-%d"), end)
+        items = _with_retries(lambda: search(bbox, month.strftime("%Y-%m-%d"), end), log)  # DNS blips
+        items = covering_items(items, pts.lon.values, pts.lat.values)
         per_scene = [_with_retries(lambda it=it: _scene_point_values(it, putm, bounds), log).assign(scene=it.id)
                      for it in items]
         if per_scene:
