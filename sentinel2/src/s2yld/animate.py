@@ -336,7 +336,8 @@ def placeholder(ax, text: str):
 
 
 def timeline(tax, dates, values, current, *, color, ylabel, kind="bar", colors=None, fmt="{:.0f}"):
-    """36-month strip: bars (or a line) with the current month highlighted; missing months marked 'x'."""
+    """Monthly strip: bars (or a line) with the current month highlighted; months without clear data marked 'x',
+    months not downloaded yet (preview) shaded."""
     from . import style as S
     x = np.arange(len(dates))
     v = np.asarray(values, dtype=float)
@@ -351,7 +352,13 @@ def timeline(tax, dates, values, current, *, color, ylabel, kind="bar", colors=N
         tax.plot(x, v, color=color, linewidth=1.6, marker="o", markersize=3, alpha=0.8)
         if cur is not None and np.isfinite(v[cur]):
             tax.plot(cur, v[cur], marker="o", markersize=9, color=color, markeredgecolor="white", zorder=5)
-    miss = ~np.isfinite(v)
+    pend = np.array([d in PENDING for d in dates], bool)
+    for i in np.flatnonzero(pend):
+        tax.axvspan(i - 0.5, i + 0.5, color="#f2c9c0", alpha=0.7, lw=0, zorder=0)
+    if pend.any():
+        tax.text(1.0, 1.04, "shaded: not downloaded yet", transform=tax.transAxes, ha="right", va="bottom",
+                 fontsize=7.5, color="#b5302f")
+    miss = ~np.isfinite(v) & ~pend
     if miss.any():
         ylim = tax.get_ylim()
         y0 = ylim[0] if kind != "bar" else 0
