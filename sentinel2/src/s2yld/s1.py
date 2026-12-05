@@ -135,6 +135,9 @@ def build_seasonal(grid10: dict, years=C.YEARS, seasons=tuple(SEASONS), log=prin
     rows = []
     for y in years:
         for s in seasons:
+            if not C.season_complete(y, SEASONS[s]):
+                log(f"  S1 {y} {s}: ends after {C.LAST_MONTH}; skipped")
+                continue
             out = seasonal_path(y, s)
             if C.PLANTATION_YEAR == y and s == "dry" and out.exists():
                 # the 10 m plantation layer keeps its name; the 20 m seasonal copy gets its own file
@@ -223,7 +226,7 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
     bounds = (putm.x.min() - pad, putm.y.min() - pad, putm.x.max() + pad, putm.y.max() + pad)
     bbox = _utm_to_lonlat_bbox(bounds)
     rows = []
-    for month in pd.date_range(f"{min(years)}-01-01", f"{max(years)}-12-01", freq="MS"):
+    for month in pd.date_range(f"{min(years)}-01-01", min(f"{max(years)}-12-01", f"{C.LAST_MONTH}-01"), freq="MS"):
         key = month.strftime("%Y-%m")
         if key in have:
             continue

@@ -148,7 +148,7 @@ def s1_maps(L, extent, out_dir: Path) -> list[Path]:
     from .s1 import seasonal_file
     from matplotlib.patches import Patch
     out = []
-    years = C.YEARS
+    years = C.shown_years(C.YEARS)   # first, middle, last when more than three
 
     def layers(y, season):
         p = seasonal_file(y, season)
@@ -261,7 +261,7 @@ def s3_maps(L, extent, out_dir: Path) -> list[Path]:
     from .s3 import composite_path
     from .s3indices import index_path
     out = []
-    years = C.YEARS
+    years = C.shown_years(C.YEARS)   # first, middle, last when more than three
     syn = _years_available({y: composite_path("syn", y, "dry") for y in years})
 
     def syn_rgb(name, bands, title, sub):

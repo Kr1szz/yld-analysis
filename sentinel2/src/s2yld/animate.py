@@ -24,7 +24,7 @@ import pandas as pd
 
 from . import config as C
 
-START, END = "2018-01-01", "2025-12-01"     # every taluk; 2018 is the reference year
+START, END = "2018-01-01", f"{C.LAST_MONTH}-01"   # every taluk; 2018 is the reference year
 BASELINE_YEAR = 2018
 PERSIST_WINDOW_MONTHS = 24   # persistence looks at the clear months of the last 24 calendar months (monitor too)
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map

@@ -12,7 +12,8 @@ import pandas as pd
 from . import config as C
 from . import style as S
 
-MONTHS = pd.date_range(f"{min(C.YEARS)}-01-01", f"{max(C.YEARS)}-12-01", freq="MS")
+MONTHS = pd.date_range(f"{min(C.YEARS)}-01-01", f"{max(C.YEARS)}-12-01", freq="MS")   # whole years for the grids;
+# months after C.LAST_MONTH stay empty (NaN) instead of counting as zero scenes
 
 
 def _save(fig, out_dir: Path, name: str, note: str | None = None) -> Path:
@@ -55,11 +56,14 @@ def s1_figures(out_dir: Path) -> list[Path]:
     if not pm.exists():
         return out
     t = pd.read_csv(pm, parse_dates=["date"])
-    scenes = t.groupby("date").n_scenes.max().reindex(MONTHS, fill_value=0)
+    scenes = t.groupby("date").n_scenes.max().reindex(MONTHS, fill_value=0).astype(float)
+    scenes[scenes.index > pd.Timestamp(f"{C.LAST_MONTH}-01")] = np.nan
     grid = scenes.values.reshape(len(C.YEARS), 12)
     fig, ax = plt.subplots(figsize=(10, 2.8))
     im = ax.imshow(grid, cmap=S.SEQ_BLUE, aspect="auto", vmin=0)
     for (r, c), v in np.ndenumerate(grid):
+        if not np.isfinite(v):
+            continue
         ax.text(c, r, int(v), ha="center", va="center", fontsize=8, color=S.INK if v < grid.max() * 0.6 else "white")
     ax.set_xticks(range(12), [m.strftime("%b") for m in MONTHS[:12]])
     ax.set_yticks(range(len(C.YEARS)), C.YEARS)

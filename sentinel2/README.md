@@ -54,7 +54,7 @@ These steps are never part of `--step all`; with none of them, the published Sen
 
 | Step | Data | Writes |
 |---|---|---|
-| `s1` | Sentinel-1 RTC, S1A descending: 20 m seasonal composites (VV, VH, VH−VV, RVI) for 2018–2025 dry, monsoon and post-monsoon, plus a monthly point table (3 × 3 windows of 10 m pixels) | `data/imagery/<taluk>/anc_s1_<year>_<season>.tif`, `s1_points_monthly.csv`; maps, figures and a report in `../outputs/sentinel1/<taluk>/` |
+| `s1` | Sentinel-1 RTC, S1A descending: 20 m seasonal composites (VV, VH, VH−VV, RVI) for 2018–2026 dry, monsoon and post-monsoon (Oct–Dec 2026 is skipped: it ends after November 2026), plus a monthly point table (3 × 3 windows of 10 m pixels) | `data/imagery/<taluk>/anc_s1_<year>_<season>.tif`, `s1_points_monthly.csv`; maps, figures and a report in `../outputs/sentinel1/<taluk>/` |
 | `s3` | Sentinel-3 SYN reflectance and OLCI OTCI/GIFAPAR (~300 m), SLSTR LST (~1 km): seasonal medians of valid observations, the 15 Sentinel-2 indices on SYN, monsoon observation counts, a monthly LST point table | `data/imagery/<taluk>/s3_*.tif`, `s3_lst_points_monthly.csv`; `../outputs/sentinel3/<taluk>/` |
 | `experiments` | Every `SENSOR_SETS` variant against the Sentinel-2 baseline on identical folds: plantation map (both taluks), YLD classifier, next-month NDRE regression grid and fusion windows (Sringeri) | `../outputs/experiments/<taluk>/<variant>/`, `../outputs/combined/sringeri/variants/` |
 | `comparison` | Availability, spatial fitness, cross-sensor consistency, separability, performance and map agreement per sensor | `../outputs/comparison/<taluk>/` |
@@ -229,7 +229,7 @@ Outputs go to `../outputs/monitoring/<taluk>/<YYYY-MM>/`:
 - `maps/map_25_monitor_status.png`, `maps/map_26_monitor_change.png`;
 - `report.md`, `inputs.json`.
 
-For December 2025, 11.1 % of Sringeri's arecanut pixels were flagged and 1.1 % were in persistent decline; for Sulya, 12.0 % and 2.1 %.
+[Monitor figures for November 2026 are being recomputed with the 2018 reference and the 24-month window.]
 
 ## Study areas (`aois.yaml`)
 
@@ -243,8 +243,8 @@ For December 2025, 11.1 % of Sringeri's arecanut pixels were flagged and 1.1 % w
 `--aoi all` runs the taluks with `in_all`, which are still Sringeri and Sulya, so the published run is unchanged.
 
 Every taluk runs from 2018, the first usable Sentinel-2 L2A dry season on Planetary Computer:
-- dry-season composites for every year from 2018 to 2025 (maps show 2018, 2022 and 2025);
-- monthly frames from January 2018 to December 2025, for Sentinel-2 and for the Sentinel-1/3 monthly composites;
+- dry-season composites for every year from 2018 to 2026 (maps show 2018, 2022 and 2026);
+- monthly frames from January 2018 to November 2026 (`C.LAST_MONTH`, the last complete month), for Sentinel-2 and for the Sentinel-1/3 monthly composites;
 - Sentinel-1 and Sentinel-3 seasonal composites from 2018;
 - the decline proxy against the same month of 2018, with persistence over a rolling 24-month window.
 - the rainfall normal (CHIRPS v3, monthly, cached from 1991) is 1991–2017, the 27 years before the analysis period; a step refuses to compute a normal from fewer than 20 cached years.
