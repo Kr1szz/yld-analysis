@@ -1,27 +1,27 @@
 # Rainfall and YLD risk, Sringeri
 
-**Plain answer.** Across 78 rainfall-vegetation tests for Sringeri, 0 pass a 5 % false-discovery rate. The largest association is prev_monsoon_mm vs ndvi_median (yearly): r = +0.46 [+0.03, +0.88], q = 1.00. So, with the data available, rainfall is **not detectably associated** with the YLD-risk proxy here; the intervals are wide enough that a moderate association cannot be ruled out either.
+**Plain answer.** Across 98 rainfall-vegetation tests for Sringeri, 0 pass a 5 % false-discovery rate. The largest association is prev_heavy_days vs ndre_median (yearly): r = +0.46 [-0.27, +0.85], q = 1.00. So, with the data available, rainfall is **not detectably associated** with the YLD-risk proxy here; the intervals are wide enough that a moderate association cannot be ruled out either.
 
 ## 1. Which rainfall to trust
 
-June-September totals by source (taluk means):
+June-September totals by source (taluk means), the analysis years and the CHIRPS 1991-2017 normal (the gauge and ERA5 records do not reach back that far):
 
-|   year |   gauge_mm |   chirps_mm |   era5_mm |
-|-------:|-----------:|------------:|----------:|
-|   2017 |        nan |        3408 |       nan |
-|   2018 |        nan |        4045 |       nan |
-|   2019 |        nan |        4311 |       nan |
-|   2020 |        nan |        5589 |       nan |
-|   2021 |       4008 |        4259 |       nan |
-|   2022 |       4131 |        5214 |       nan |
-|   2023 |        nan |        2857 |      1987 |
-|   2024 |        963 |        5329 |      2918 |
-|   2025 |       4576 |        3099 |      2688 |
-|   2026 |       3240 |        2124 |       nan |
+| year           |   gauge_mm |   chirps_mm |   era5_mm |
+|:---------------|-----------:|------------:|----------:|
+| 1991-2017 mean |        nan |        4867 |       nan |
+| 2018           |        nan |        4045 |       nan |
+| 2019           |        nan |        4311 |       nan |
+| 2020           |        nan |        5589 |       nan |
+| 2021           |       4008 |        4259 |       nan |
+| 2022           |       4131 |        5214 |       nan |
+| 2023           |        nan |        2857 |      1987 |
+| 2024           |        963 |        5329 |      2918 |
+| 2025           |       4576 |        3099 |      2688 |
+| 2026           |       3240 |        2124 |       nan |
 
 Monsoon months where the gauge differs from the gridded mean by more than 50 %: 2021-06, 2021-09, 2022-06, 2024-06, 2024-07, 2024-08, 2025-06, 2025-07, 2025-09, 2026-08, 2026-09.
 
-Primary source: **CHIRPS v3** for every analysis (2017 onward, 5 km cells, so the 100 points fall in several cells instead of ERA5's two, and no gaps). The gauge validates it where they overlap; ERA5 is kept for comparison only.
+Primary source: **CHIRPS v3** for every analysis (1991 onward; normal 1991-2017; 5 km cells, so the 100 points fall in several cells instead of ERA5's two, and no gaps). The gauge validates it where they overlap; ERA5 is kept for comparison only.
 
 ## 2. Long yearly series (design A)
 
@@ -45,16 +45,16 @@ First differences (primary):
 |:-------------------------|:-------------------|----:|------------:|-------------:|-------------:|-------------:|
 | ndre_median              | prev_monsoon_mm    |   8 |        0.18 |        -0.64 |         0.87 |         0.05 |
 | ndre_median              | prev_year_total_mm |   8 |        0.05 |        -0.68 |         0.96 |        -0.12 |
-| ndre_median              | prev_heavy_days    |   1 |      nan    |       nan    |       nan    |       nan    |
-| ndre_median              | prev_wet_spell     |   1 |      nan    |       nan    |       nan    |       nan    |
+| ndre_median              | prev_heavy_days    |   8 |        0.28 |        -0.65 |         0.88 |         0.05 |
+| ndre_median              | prev_wet_spell     |   8 |       -0.1  |        -0.66 |         0.54 |        -0.02 |
 | ndvi_median              | prev_monsoon_mm    |   8 |        0.46 |         0.03 |         0.88 |         0.38 |
 | ndvi_median              | prev_year_total_mm |   8 |        0.32 |        -0.18 |         0.91 |         0.14 |
-| ndvi_median              | prev_heavy_days    |   1 |      nan    |       nan    |       nan    |       nan    |
-| ndvi_median              | prev_wet_spell     |   1 |      nan    |       nan    |       nan    |       nan    |
+| ndvi_median              | prev_heavy_days    |   8 |        0.43 |        -0.15 |         0.86 |         0.38 |
+| ndvi_median              | prev_wet_spell     |   8 |        0    |        -0.35 |         0.74 |         0    |
 | share_below_baseline_1sd | prev_monsoon_mm    |   8 |        0.29 |        -0.73 |         0.9  |         0.26 |
 | share_below_baseline_1sd | prev_year_total_mm |   8 |        0.29 |        -0.8  |         0.89 |         0.21 |
-| share_below_baseline_1sd | prev_heavy_days    |   1 |      nan    |       nan    |       nan    |       nan    |
-| share_below_baseline_1sd | prev_wet_spell     |   1 |      nan    |       nan    |       nan    |       nan    |
+| share_below_baseline_1sd | prev_heavy_days    |   8 |        0.09 |        -0.89 |         0.87 |         0.26 |
+| share_below_baseline_1sd | prev_wet_spell     |   8 |        0.41 |         0.29 |         0.92 |         0.64 |
 
 ## 3. Rainfall x drainage at the sample points (design B)
 
@@ -62,32 +62,40 @@ First differences (primary):
 
 | predictor             | outcome   |   n |   n_clusters |   pearson_r |   pearson_lo |   pearson_hi |   partial_r |   q_bh |
 |:----------------------|:----------|----:|-------------:|------------:|-------------:|-------------:|------------:|-------:|
-| monsoon_2023_mm       | dNDRE_adj |  95 |           12 |       0.15  |       -0.13  |        0.327 |       0.043 |  0.998 |
-| monsoon_2023_mm       | at_risk   |  95 |           12 |      -0.138 |       -0.33  |        0.122 |      -0.072 |  0.998 |
-| monsoon_2024_mm       | dNDRE_adj |  95 |           12 |       0.21  |       -0.041 |        0.363 |       0.08  |  0.998 |
-| monsoon_2024_mm       | at_risk   |  95 |           12 |      -0.161 |       -0.337 |        0.084 |      -0.078 |  0.998 |
-| monsoon_2023_anom_pct | dNDRE_adj |  95 |           12 |      -0.162 |       -0.369 |        0.055 |      -0.107 |  0.998 |
-| monsoon_2023_anom_pct | at_risk   |  95 |           12 |       0.031 |       -0.225 |        0.286 |      -0.014 |  0.998 |
-| monsoon_2024_anom_pct | dNDRE_adj |  95 |           12 |       0.266 |        0.088 |        0.411 |       0.124 |  0.998 |
-| monsoon_2024_anom_pct | at_risk   |  95 |           12 |      -0.157 |       -0.381 |        0.003 |      -0.059 |  0.998 |
-| annual_2023_mm        | dNDRE_adj |  95 |           12 |       0.146 |       -0.139 |        0.322 |       0.04  |  0.998 |
-| annual_2023_mm        | at_risk   |  95 |           12 |      -0.136 |       -0.328 |        0.129 |      -0.071 |  0.998 |
-| monsoon_clim_mm       | dNDRE_adj |  95 |           12 |       0.184 |       -0.099 |        0.346 |       0.066 |  0.998 |
-| monsoon_clim_mm       | at_risk   |  95 |           12 |      -0.148 |       -0.326 |        0.111 |      -0.074 |  0.998 |
+| monsoon_2023_mm       | dNDRE_adj |  95 |           12 |       0.144 |       -0.151 |        0.333 |       0.034 |  0.998 |
+| monsoon_2023_mm       | at_risk   |  95 |           12 |      -0.096 |       -0.262 |        0.189 |      -0.025 |  0.998 |
+| monsoon_2024_mm       | dNDRE_adj |  95 |           12 |       0.189 |       -0.097 |        0.354 |       0.051 |  0.998 |
+| monsoon_2024_mm       | at_risk   |  95 |           12 |      -0.109 |       -0.258 |        0.167 |      -0.019 |  0.998 |
+| monsoon_2023_anom_pct | dNDRE_adj |  95 |           12 |      -0.131 |       -0.337 |        0.077 |      -0.046 |  0.998 |
+| monsoon_2023_anom_pct | at_risk   |  95 |           12 |       0.014 |       -0.218 |        0.306 |      -0.048 |  0.999 |
+| monsoon_2024_anom_pct | dNDRE_adj |  95 |           12 |       0.21  |        0.065 |        0.343 |       0.054 |  0.998 |
+| monsoon_2024_anom_pct | at_risk   |  95 |           12 |      -0.091 |       -0.313 |        0.08  |       0.014 |  0.998 |
+| heavy_days_2023       | dNDRE_adj |  95 |           12 |       0.165 |       -0.075 |        0.336 |       0.046 |  0.998 |
+| heavy_days_2023       | at_risk   |  95 |           12 |      -0.133 |       -0.332 |        0.129 |      -0.058 |  0.998 |
+| heavy_days_2024       | dNDRE_adj |  95 |           12 |       0.185 |       -0.086 |        0.349 |       0.044 |  0.998 |
+| heavy_days_2024       | at_risk   |  95 |           12 |      -0.105 |       -0.281 |        0.168 |      -0.013 |  0.998 |
+| wet_spell_2023        | dNDRE_adj |  95 |           12 |       0.107 |       -0.154 |        0.327 |      -0.011 |  0.998 |
+| wet_spell_2023        | at_risk   |  95 |           12 |      -0.063 |       -0.255 |        0.229 |       0.01  |  0.998 |
+| wet_spell_2024        | dNDRE_adj |  95 |           12 |       0.039 |       -0.211 |        0.266 |      -0.048 |  0.998 |
+| wet_spell_2024        | at_risk   |  95 |           12 |      -0.003 |       -0.203 |        0.261 |       0.05  |  0.999 |
+| annual_2023_mm        | dNDRE_adj |  95 |           12 |       0.143 |       -0.156 |        0.33  |       0.034 |  0.998 |
+| annual_2023_mm        | at_risk   |  95 |           12 |      -0.095 |       -0.258 |        0.192 |      -0.025 |  0.998 |
+| monsoon_clim_mm       | dNDRE_adj |  95 |           12 |       0.172 |       -0.134 |        0.344 |       0.046 |  0.998 |
+| monsoon_clim_mm       | at_risk   |  95 |           12 |      -0.103 |       -0.252 |        0.183 |      -0.021 |  0.998 |
 
 Interaction model (standardised; cluster-robust SE by CHIRPS cell): dNDRE_adj ~ rain anomaly 2024 x TWI + 2023 NDRE
 
 | term             |    coef |   se_cluster |       t |      p |   n |   n_clusters |
 |:-----------------|--------:|-------------:|--------:|-------:|----:|-------------:|
-| intercept        | -0.0115 |       0.0024 | -4.8213 | 0.0005 |  95 |           12 |
-| rain_anom_2024_z |  0.0027 |       0.0022 |  1.2385 | 0.2413 |  95 |           12 |
-| twi_z            |  0.0031 |       0.0025 |  1.2416 | 0.2402 |  95 |           12 |
-| NDRE_2023_z      | -0.0131 |       0.0017 | -7.8187 | 0      |  95 |           12 |
-| rain_x_twi       |  0.0034 |       0.002  |  1.684  | 0.1203 |  95 |           12 |
+| intercept        | -0.0117 |       0.0023 | -5.1351 | 0.0003 |  95 |           12 |
+| rain_anom_2024_z |  0.0007 |       0.0021 |  0.3579 | 0.7272 |  95 |           12 |
+| twi_z            |  0.0026 |       0.0028 |  0.9544 | 0.3604 |  95 |           12 |
+| NDRE_2023_z      | -0.0137 |       0.0017 | -8.1448 | 0      |  95 |           12 |
+| rain_x_twi       |  0.0031 |       0.0019 |  1.6533 | 0.1265 |  95 |           12 |
 
 ## 4. Lagged monthly (deseasonalised)
 
-Strongest lag for all canopy points: 5 months, r = +0.14 [+0.11, +0.17] (n = 2500 point-months). Lag 0 is same-month and shown only as the known cloud artefact.
+Strongest lag for all canopy points: 5 months, r = +0.13 [+0.09, +0.17] (n = 2500 point-months). Lag 0 is same-month and shown only as the known cloud artefact.
 
 ## Regression checks against the earlier analysis
 
