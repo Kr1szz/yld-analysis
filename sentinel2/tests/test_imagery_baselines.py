@@ -56,3 +56,20 @@ def test_a_failed_read_is_retried_with_fresh_signing(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="still broken"):
         I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
     assert not (tmp_path / "s2_2019_dry.tif").exists()        # a failure never leaves a composite behind
+
+
+def test_point_build_skips_only_a_persistently_unreadable_day(monkeypatch):
+    from s2yld import pcpoints as P
+    import time as _t
+    monkeypatch.setattr(_t, "sleep", lambda s: None)
+    monkeypatch.setattr(I, "forget_token", lambda *a: None)
+    skipped = []
+    ok = P.read_or_skip(lambda: "data", "2026-08-01", ["A"], skipped, log=lambda m: None)
+    assert ok == "data" and skipped == []
+    calls = []
+
+    def broken():
+        calls.append(1)
+        raise RuntimeError("Read failed")
+    assert P.read_or_skip(broken, "2026-08-03", ["S2B_X", "S2B_Y"], skipped, log=lambda m: None) is None
+    assert skipped == ["S2B_X", "S2B_Y"] and len(calls) == 6          # every retry was tried first

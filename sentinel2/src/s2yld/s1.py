@@ -166,7 +166,7 @@ def _with_retries(fn, log=print, attempts: int = 6, wait: float = 30.0):
             if k == attempts - 1:
                 raise
             log(f"  retry {k + 1}/{attempts - 1} after: {exc!s:.100}")
-            forget_token(C.S1_COLLECTION)
+            forget_token()             # every collection: the same helper retries Sentinel-2 reads too
             time.sleep(wait * 2 ** k)
 
 
