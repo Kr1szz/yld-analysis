@@ -179,3 +179,21 @@ def test_persistence_forgets_months_older_than_the_window():
     healthy = np.array([[1]], "uint8")
     assert p.update(pd.Timestamp(2023, 12, 1), healthy).all()        # Jan 2022 still inside (24 months)
     assert not p.update(pd.Timestamp(2024, 1, 1), healthy).any()     # Jan 2022 left: 2 Suspected, not enough
+
+
+def test_persistence_is_reported_only_once_the_window_is_full(monkeypatch):
+    shape = (40, 40)                                   # >= MIN_ARECA_PIXELS (bound as robust_z's default)
+    areca = np.ones(shape, bool)
+
+    def read_month(d, kind):
+        a = np.full(shape, 0.5, "float32") + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape)
+        if d.year > 2018:
+            a[:3, :3] = 0.1
+        return a, None
+    monkeypatch.setattr(A, "read_month", read_month)
+    monkeypatch.setattr(A, "MIN_ARECA_PIXELS", 10)
+    assert A.persist_full_from() == pd.Timestamp("2020-12-01")
+    dates = list(pd.date_range("2018-01-01", "2021-02-01", freq="MS"))
+    out = {d: pers for d, _, pers, _ in A.decline_frames(dates, areca)}
+    assert not out[pd.Timestamp("2019-06-01")].any() and not out[pd.Timestamp("2020-11-01")].any()
+    assert out[pd.Timestamp("2020-12-01")][:3, :3].all()

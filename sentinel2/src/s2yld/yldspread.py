@@ -497,6 +497,8 @@ def write_report(st: dict, cells: pd.DataFrame | None, paths: dict) -> Path:
              f"{A.BASELINE_YEAR} "
              "on arecanut, relative to the taluk (see `s2yld/animate.py`).", "",
              f"- Arecanut pixels (40 m): {int(last.arecanut_pixels):,}.",
+             f"- Persistence is reported from {A.persist_full_from():%B %Y}, the first month with a full "
+             f"{A.PERSIST_WINDOW_MONTHS}-month window.",
              f"- Persistent decline peaked at {peak.pct_persistent:.1f}% of arecanut in {peak.date:%B %Y}; "
              f"{last.pct_persistent:.1f}% in {last.date:%B %Y}.",
              f"- Ever persistent by {last.date:%B %Y}: {last.pct_ever_persistent:.1f}% of arecanut "
