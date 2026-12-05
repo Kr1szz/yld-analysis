@@ -1,10 +1,11 @@
 # YLD-like decline: spread and rainfall, Sulya
 
-Proxy, not a field diagnosis: monthly Sentinel-2 red-edge (NDRE) loss against the same month of 2023 on arecanut, relative to the taluk (see `s2yld/animate.py`).
+Proxy, not a field diagnosis: monthly Sentinel-2 red-edge (NDRE) loss against the same month of 2018 on arecanut, relative to the taluk (see `s2yld/animate.py`).
 
 - Arecanut pixels (40 m): 163,986.
-- Persistent decline peaked at 4.2% of arecanut in August 2024; 2.1% in December 2025.
-- Ever persistent by December 2025: 6.6% of arecanut (4.5% have since recovered).
+- Persistence is reported from December 2020, the first month with a full 24-month window.
+- Persistent decline peaked at 3.8% of arecanut in August 2025; 3.5% in November 2026.
+- Ever persistent by November 2026: 9.3% of arecanut (5.8% have since recovered).
 
 Rainfall cells (CHIRPS 5 km) with at least 200 arecanut pixels: 37. The cell comparison is descriptive (cells share weather; few cells). The tests with confidence intervals are in `outputs/rain_yld/`.
 
