@@ -11,6 +11,7 @@ of 2018, the reference year: the first usable Sentinel-2 L2A year here). Each mo
 so a taluk-wide weather shift cancels, and classified with the label thresholds of ``labels.py``:
 Stressed z <= -0.5, Suspected decline z <= -1.5. A pixel is *persistent decline* while it has been Suspected
 in at least half of its clear months within a rolling 24-month window ending that month (minimum three;
+reported from the first month the window is full, December 2020;
 ``PERSIST_WINDOW_MONTHS``, the same rule as the monitor): the persistent share rises where decline repeats and
 falls again where a garden records clear months without decline, and decline from years ago drops out.
 """
@@ -27,6 +28,12 @@ from . import config as C
 START, END = "2018-01-01", f"{C.LAST_MONTH}-01"   # every taluk; 2018 is the reference year
 BASELINE_YEAR = 2018
 PERSIST_WINDOW_MONTHS = 24   # persistence looks at the clear months of the last 24 calendar months (monitor too)
+
+
+def persist_full_from() -> pd.Timestamp:
+    """First month whose persistence window is full (Dec 2020 for the 2018 reference). Before it the window holds
+    only a few clear months, so 3 Suspected among them is a much weaker test: persistence is not reported."""
+    return pd.Timestamp(BASELINE_YEAR + 1, 1, 1) + pd.DateOffset(months=PERSIST_WINDOW_MONTHS - 1)
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map
 PERSIST_MIN_MONTHS = 3
 PERSIST_MIN_SHARE = 0.5
@@ -241,6 +248,8 @@ def decline_frames(dates, areca: np.ndarray):
         if persist is None:
             persist = Persistence(areca.shape)
         pers = persist.update(d, cls) & areca
+        if d < persist_full_from():
+            pers = np.zeros_like(pers)         # window still filling: monthly classes only
         out = None if cls is None else cls.copy()
         if out is not None:
             out[pers] = 4
@@ -564,7 +573,8 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
         handles.append(_cloud_handle("Arecanut, no clear data"))
         _legend(lax, handles, y=0.98, title="Arecanut pixels")
         _legend_note(lax, f"Persistent: Suspected in >= {int(PERSIST_MIN_SHARE * 100)}% of clear months "
-                          f"in the last {PERSIST_WINDOW_MONTHS} months (min. {PERSIST_MIN_MONTHS})")
+                          f"in the last {PERSIST_WINDOW_MONTHS} months (min. {PERSIST_MIN_MONTHS}); "
+                          f"from {persist_full_from():%b %Y}, the first full window")
         lax.add_artist(lax.legend_)
         lax.legend(handles=M.boundary_legend_handles(), loc="upper left", bbox_to_anchor=(0, 0.42), fontsize=8.5,
                    frameon=False)
