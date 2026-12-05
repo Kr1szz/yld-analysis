@@ -37,6 +37,36 @@ CLOUD = "#d4d3ce"
 INDEX_STYLE = {"NDVI": ("Greens", (0.2, 0.9)), "NDRE": ("Greens", (0.15, 0.65))}  # as maps.index_maps
 
 
+# Preview (run(preview=True)): months whose composite is not on disk yet, drawn as "not downloaded yet"
+PENDING: frozenset = frozenset()
+PREVIEW_NOTE = ""
+
+
+def pending_months(dates) -> frozenset:
+    """Months with neither a readable NDVI composite nor a no-scenes marker: the download has not reached them
+    (Sentinel-2 months download in parallel, so date order says nothing). A file still being written fails to
+    read and counts as pending too, never as cloud."""
+    import rasterio
+
+    from .imagery import monthly_paths
+    out = []
+    for d in dates:
+        p = monthly_paths(d.year, d.month)
+        if p["empty"].exists():
+            continue
+        try:
+            for k in ("NDVI", "NDRE", "FCC"):
+                with rasterio.open(p[k]) as src:
+                    src.read(1)
+        except Exception:  # noqa: BLE001 - missing or partly written
+            out.append(d)
+    return frozenset(out)
+
+
+def _no_data(d, text: str) -> str:
+    return "Not downloaded yet\n(preview: download running)" if d in PENDING else text
+
+
 def months(start: str | None = None, end: str = END) -> list[pd.Timestamp]:
     start = start or START
     return list(pd.date_range(start, end, freq="MS"))
@@ -127,7 +157,7 @@ def read_month(d: pd.Timestamp, kind: str):
 
     from .imagery import NODATA, monthly_paths
     p = monthly_paths(d.year, d.month)["FCC" if kind == "FCC" else kind]
-    if not p.exists():
+    if d in PENDING or not p.exists():
         return None
     with rasterio.open(p) as src:
         arr = src.read().astype("float32")
@@ -195,7 +225,8 @@ def decline_frames(dates, areca: np.ndarray):
     for d in dates:
         if d.year == BASELINE_YEAR:
             continue
-        cur, base = read_month(d, "NDRE"), read_month(pd.Timestamp(BASELINE_YEAR, d.month, 1), "NDRE")
+        ref = pd.Timestamp(BASELINE_YEAR, d.month, 1)
+        cur, base = read_month(d, "NDRE"), read_month(ref, "NDRE")
         cls = None
         if cur is not None and base is not None:
             z = robust_z(cur[0] - base[0], areca)
@@ -212,7 +243,8 @@ def decline_frames(dates, areca: np.ndarray):
                  "pct_suspected": 100 * float((cls == 3).sum()) / n_valid if n_valid else np.nan,
                  "pct_persistent": 100 * float(pers.sum()) / n_areca if n_areca else np.nan,
                  "decline_valid_pixels": n_valid,
-                 "decline_note": "" if cls is not None else (f"no {BASELINE_YEAR} reference" if base is None and cur is not None
+                 "decline_note": "" if cls is not None else "not downloaded yet" if (d in PENDING or ref in PENDING)
+                 else (f"no {BASELINE_YEAR} reference" if base is None and cur is not None
                                                              else "no clear data")}
         yield d, out, pers, stats
 
@@ -275,6 +307,8 @@ def frame_figure(title: str, subtitle: str):
     tax = fig.add_axes([0.11, 0.055, 0.865, 0.135])
     fig.text(0.02, 0.975, title, fontsize=15, weight="bold", color=S.INK, va="top")
     fig.text(0.02, 0.928, subtitle, fontsize=9.5, color=S.INK_2, va="top")
+    if PREVIEW_NOTE:
+        fig.text(0.98, 0.975, PREVIEW_NOTE, fontsize=8.5, color="#b5302f", va="top", ha="right", weight="bold")
     return fig, ax, lax, tax
 
 
@@ -426,7 +460,7 @@ def render_index(kind: str, dates, L, grid: Grid, inside: np.ndarray, summary: p
             im = ax.imshow(arr, extent=grid.extent, cmap=cmap, vmin=vmin, vmax=vmax, interpolation="nearest",
                            zorder=1)
         else:
-            placeholder(ax, "No clear-sky Sentinel-2 data\n(monsoon cloud)")
+            placeholder(ax, _no_data(d, "No clear-sky Sentinel-2 data\n(monsoon cloud)"))
         finish_map(ax, L, grid)
         if im is None:
             import matplotlib as mpl
@@ -475,7 +509,7 @@ def render_fcc(dates, L, grid: Grid, inside: np.ndarray, summary: pd.DataFrame) 
             rgba[~inside, :3] = rgba[~inside, :3] * 0.45 + 0.55     # fade outside the taluk, as the FCC maps
             ax.imshow(rgba, extent=grid.extent, interpolation="nearest", zorder=1)
         else:
-            placeholder(ax, "No clear-sky Sentinel-2 data\n(monsoon cloud)")
+            placeholder(ax, _no_data(d, "No clear-sky Sentinel-2 data\n(monsoon cloud)"))
         finish_map(ax, L, grid)
         _legend(lax, M.boundary_legend_handles() + [_cloud_handle("Cloud / no data")], y=0.95)
         timeline(tax, dates, 100 * summary["valid_fraction"].to_numpy(), d, color="#3987e5",
@@ -505,7 +539,8 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
             show = np.where(inside, cls, 0)
         else:
             show = np.where(pers & inside, 4, 0).astype("uint8")
-            placeholder(ax, "No clear-sky data this month\n(persistent decline still shown)"
+            placeholder(ax, "Not downloaded yet\n(preview: download running)" if st["decline_note"] == "not downloaded yet"
+                        else "No clear-sky data this month\n(persistent decline still shown)"
                         if st["decline_note"] == "no clear data" else f"No {BASELINE_YEAR} reference for this month")
         ax.imshow(np.ma.masked_equal(show, 0), extent=grid.extent, cmap=cmap, vmin=-0.5, vmax=4.5,
                   interpolation="nearest", zorder=1)
@@ -575,12 +610,30 @@ def render_rainfall(dates, L, grid: Grid, rain: pd.DataFrame, cells: pd.DataFram
 # ----------------------------------------------------------------------------- entry point
 def run(L_utm: dict, log=print, workers: int = 3, dates: list[pd.Timestamp] | None = None,
         download: bool = True, anim_dir: Path | None = None, table_dir: Path | None = None,
-        only: tuple[str, ...] | None = None) -> dict:
+        only: tuple[str, ...] | None = None, preview: bool = False) -> dict:
     """Build the monthly composites (unless ``download=False``), the decline rasters, five GIFs and a summary.
 
     Outputs go to ``outputs/sentinel2/<aoi>/animations/`` and ``.../tables/monthly_raster_summary.csv`` unless
     ``anim_dir`` / ``table_dir`` are given; ``only`` restricts which GIFs are rendered.
+
+    ``preview``: render from the cache while downloads run (no download, nothing written to the published
+    folders, no decline rasters). Months not on disk yet are drawn as "not downloaded yet", never as cloud;
+    GIFs and the summary go to ``animations_preview/``. Persistence in a preview counts only the months present.
     """
+    global PENDING, PREVIEW_NOTE
+    if preview:
+        dates0 = dates or months()
+        refs = {pd.Timestamp(BASELINE_YEAR, d.month, 1) for d in dates0}
+        PENDING = pending_months(sorted(set(dates0) | refs))
+        n = sum(d in PENDING for d in dates0)
+        PREVIEW_NOTE = f"PREVIEW: {n} of {len(dates0)} months not downloaded yet"
+        log(f"  preview: {len(dates0) - n} of {len(dates0)} months on disk")
+        anim_dir = anim_dir or C.OUT / C.AOI / "animations_preview"
+        table_dir = table_dir or anim_dir
+        try:
+            return run(L_utm, log, workers, dates0, False, anim_dir, table_dir, only, preview=False)
+        finally:
+            PENDING, PREVIEW_NOTE = frozenset(), ""
     dates = dates or months()
     status = ensure_monthly(L_utm, log, dates, workers) if download else None
     first = next((r for d in dates if (r := read_month(d, "NDVI")) is not None), None)
@@ -607,7 +660,7 @@ def run(L_utm: dict, log=print, workers: int = 3, dates: list[pd.Timestamp] | No
 
     decl = []
     for d, cls, pers, st in decline_frames(dates, areca):
-        if cls is not None:
+        if cls is not None and not PREVIEW_NOTE:     # a preview never overwrites the cached decline rasters
             write_decline(d, cls, grid)
         decl.append((d, cls, pers, st))
     dstats = pd.DataFrame([{"date": d, **st} for d, _, _, st in decl])

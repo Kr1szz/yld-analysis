@@ -144,3 +144,18 @@ def test_read_month_returns_none_for_months_without_files(tmp_path, monkeypatch,
     assert (r is None) == empty
     if r is not None:
         assert r[0].shape == (2, 2) and r[1].shape == (2, 2)
+
+
+def test_preview_marks_months_not_on_disk_as_pending_not_cloud(monkeypatch, tmp_path):
+    from s2yld import imagery as I
+    monkeypatch.setattr(I, "monthly_paths", lambda y, m, out_dir=None: {
+        k: tmp_path / f"s2_{y}_{m:02d}_{k}.{'json' if k == 'empty' else 'tif'}" for k in ("NDVI", "NDRE", "FCC", "empty")})
+    (tmp_path / "s2_2018_08_empty.json").write_text("{}")          # downloaded: no scenes (cloud)
+    (tmp_path / "s2_2018_09_NDVI.tif").write_text("partly written")   # unreadable: still pending
+    dates = [pd.Timestamp(2018, 8, 1), pd.Timestamp(2018, 9, 1), pd.Timestamp(2018, 10, 1)]
+    pend = A.pending_months(dates)
+    assert pend == {pd.Timestamp(2018, 9, 1), pd.Timestamp(2018, 10, 1)}
+    monkeypatch.setattr(A, "PENDING", pend)
+    assert A.read_month(pd.Timestamp(2018, 9, 1), "NDVI") is None
+    assert A._no_data(pd.Timestamp(2018, 10, 1), "cloud").startswith("Not downloaded")
+    assert A._no_data(pd.Timestamp(2018, 8, 1), "cloud") == "cloud"
