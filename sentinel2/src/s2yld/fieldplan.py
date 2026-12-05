@@ -6,7 +6,7 @@ Sampling design (``--step fieldplan``, both taluks)
 - Score: Sringeri, P(at-risk) of the published Random Forest risk map; uncertainty = SD of P(at-risk) across the
   three published models (RF, SVM, AdaBoost). Sulya has no labelled points and so no risk model: the score is the
   share of clear months since January 2024 in which the pixel was flagged Suspected (robust z of NDRE change vs
-  the same month of 2023 <= -1.5, the proxy behind the YLD-spread animation), and the uncertainty is the
+  the same month of 2018 <= -1.5, the proxy behind the YLD-spread animation), and the uncertainty is the
   Agresti-Coull standard error of that share (few clear months = uncertain).
 - Strata: priority band (Top 10% / Next 15% / Remaining 75%, within-taluk percentile of the score) crossed with the
   uncertainty tercile (cut within each band) -> 9 strata, equal allocation by default.
