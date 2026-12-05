@@ -250,7 +250,8 @@ def step_maps(L, inside):
                                   info, roads, places))
         if min(have, default=None) in idx and max(have, default=None) in idx and len(have) > 1:
             y0, y1 = min(have), max(have)
-            p, rel_stats = M.relative_dndre_map(Lu, idx[y0]["NDRE"], idx[y1]["NDRE"], areca_mask, extent, (y0, y1))
+            p, rel_stats = M.relative_dndre_map(Lu, idx[y0]["NDRE"], idx[y1]["NDRE"], areca_mask, extent, (y0, y1),
+                                                mask_meta=pstate["meta"])
             maps.append(p)
     if tstate is not None:
         figs += P.run_plots(tstate["df"], tstate["X"], tstate["labels"], tstate["label_info"], tstate["clf"],

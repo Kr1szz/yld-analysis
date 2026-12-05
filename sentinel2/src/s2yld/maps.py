@@ -691,11 +691,23 @@ def arecanut_confidence_map(L, conf: np.ndarray, meta: dict, extent, conf_table:
     return _save(fig, "map_10_arecanut_confidence")
 
 
-def relative_dndre_map(L, d0_path: Path, d1_path: Path, mask10: np.ndarray, extent, years) -> tuple[Path, dict]:
-    """dNDRE relative to the arecanut median, scaled by MAD: removes the taluk-wide weather/season shift."""
+def relative_dndre_map(L, d0_path: Path, d1_path: Path, mask10: np.ndarray, extent, years,
+                       mask_meta: dict | None = None) -> tuple[Path, dict]:
+    """dNDRE relative to the arecanut median, scaled by MAD: removes the taluk-wide weather/season shift. When the
+    two years are on a coarser grid than the 10 m arecanut mask (20 m backfill years), a pixel counts as
+    arecanut where at least half of its 10 m area is (``mask_meta``: the mask's transform and crs)."""
     a0, meta = _read_single(d0_path)
-    a1, _ = _read_single(d1_path)
+    a1, _ = _read_single(d1_path, like=meta)
     d = a1 - a0
+    if mask10.shape != d.shape:
+        if mask_meta is None:
+            raise ValueError("relative_dndre_map: mask and NDRE grids differ; pass mask_meta")
+        from rasterio.enums import Resampling
+        from rasterio.warp import reproject
+        share = np.zeros(d.shape, "float32")
+        reproject(mask10.astype("float32"), share, src_transform=mask_meta["transform"], src_crs=mask_meta["crs"],
+                  dst_transform=meta["transform"], dst_crs=meta["crs"], resampling=Resampling.average)
+        mask10 = share >= 0.5
     sel = mask10 & np.isfinite(d)
     med = float(np.nanmedian(d[sel]))
     mad = float(np.nanmedian(np.abs(d[sel] - med)) * 1.4826)
