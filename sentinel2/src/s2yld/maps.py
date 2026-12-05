@@ -305,6 +305,8 @@ def index_maps(L, index_paths: dict, extent) -> list[Path]:
         lax.legend(handles=boundary_legend_handles(), loc="upper left", bbox_to_anchor=(0, 0.70), alignment="left")
         out.append(_save(fig, f"map_03_{ix.lower()}_3yr"))
     years = sorted(index_paths)
+    if len(years) < 2:                 # a change map needs two years (a new taluk before its backfill)
+        return out
     a0, meta = _read_single(index_paths[years[0]]["NDRE"])
     a1, _ = _read_single(index_paths[years[-1]]["NDRE"], like=meta)   # same grid even if one year is 20 m
     d = a1 - a0
