@@ -3,6 +3,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import pandas as pd
 import xarray as xr
 
@@ -23,39 +24,67 @@ def test_newest_baseline_per_day_drops_older_tiles_of_that_day_only():
                                                                              (28, "43PCR")]
 
 
-def test_offsets_follow_each_days_baseline():
-    items = [_item(10, "43PCR", "03.01"), _item(28, "43PCR", "04.00")]
-    times = xr.DataArray(pd.to_datetime(["2022-01-10", "2022-01-28"]), dims="time")
-    off = I.mixed_baseline_offsets(items, times)
-    assert list(off.values) == [0, C.BOA_OFFSET]
-    # the same reflectance stored both ways comes back equal
-    dn = xr.DataArray(np.array([2500.0, 3500.0]), dims="time", coords={"time": times})
-    assert np.allclose(((dn - off) / C.QUANTIFICATION).values, [0.25, 0.25])
+def _day(path, dn, baseline):
+    import rasterio
+    from rasterio.transform import from_origin
+    data = np.repeat(np.asarray(dn, "uint16")[None], len(C.S2_BANDS), axis=0)
+    with rasterio.open(path, "w", driver="GTiff", height=data.shape[1], width=data.shape[2], count=data.shape[0],
+                       dtype="uint16", crs=C.UTM, transform=from_origin(500000, 1500000, 10, 10), nodata=0) as d:
+        d.write(data)
+        d.update_tags(processing_baseline=baseline)
+    return path
 
 
-def test_a_failed_read_is_retried_with_fresh_signing(monkeypatch, tmp_path):
-    items = [_item(10, "43PCR", "02.12")]
+def test_median_of_days_converts_each_day_with_its_own_offset(tmp_path):
+    p = [_day(tmp_path / "a.tif", [[2500, 0, 2000]], "02.12"),        # 0.25, masked, 0.20
+         _day(tmp_path / "b.tif", [[3500, 0, 4000]], "04.00"),        # 0.25 (+1000 DN offset), masked, 0.30
+         _day(tmp_path / "c.tif", [[0, 0, 3000]], "02.12")]           # masked, masked, 0.30
+    comp = I._median_of_days(p, block_rows=1)
+    v = comp["B04"].values[0]
+    assert v[0] == pytest.approx(0.25) and np.isnan(v[1]) and v[2] == pytest.approx(0.30)
+    assert comp.x.values[0] == 500005 and comp.y.values[0] == 1499995      # pixel centres
+
+
+def test_a_failed_day_is_retried_alone_and_cached_days_survive_a_restart(monkeypatch, tmp_path):
+    items = [_item(10, "43PCR", "02.12"), _item(11, "43PCR", "02.12")]
     monkeypatch.setattr(I, "search_items", lambda *a, **k: items)
-    signed, calls = [], []
-    monkeypatch.setattr(I, "_sign_items", lambda its: signed.append(1) or its)
+    monkeypatch.setattr(I, "_sign_items", lambda its: its)
     monkeypatch.setattr(I, "forget_token", lambda *a: None)
     monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    loads, fail11 = [], {"n": 2}
 
-    def flaky(*a):
-        calls.append(1)
-        if len(calls) < 3:
+    def load(its, bounds, res):
+        day = its[0].datetime.day
+        loads.append(day)
+        if day == 11 and fail11["n"] > 0:
+            fail11["n"] -= 1
             raise RuntimeError("TIFFReadEncodedTile() failed")
-        return "comp"
-    monkeypatch.setattr(I, "_dry_composite", flaky)
-    monkeypatch.setattr(I, "_write_stack", lambda comp, out, meta: out.write_text(comp))
-    out = I.build_composite(2018, (0, 0, 1, 1), out_dir=tmp_path)
-    assert out.read_text() == "comp" and len(calls) == 3 and len(signed) == 3
-    calls.clear()
-    monkeypatch.setattr(I, "_dry_composite", lambda *a: (_ for _ in ()).throw(RuntimeError("still broken")))
-    import pytest
-    with pytest.raises(RuntimeError, match="still broken"):
+        v = np.full((1, 2), 2500, "uint16")
+        bands = {b: (("y", "x"), v) for b in C.S2_BANDS}
+        bands["SCL"] = (("y", "x"), np.array([[4, 9]], "uint8"))        # second pixel: cloud
+        return xr.Dataset(bands, coords={"x": [500005.0, 500015.0], "y": [1499995.0]})
+    monkeypatch.setattr(I, "_load_day", load)
+    written = {}
+
+    def write(comp, out, meta):
+        written.update(comp=comp)
+        out.write_text("x")
+    monkeypatch.setattr(I, "_write_stack", write)
+    I.build_composite(2018, (0, 0, 1, 1), out_dir=tmp_path)
+    assert loads == [10, 11, 11, 11]                   # day 10 once; day 11 retried on its own
+    v = written["comp"]["B08"].values[0]
+    assert v[0] == pytest.approx(0.25) and np.isnan(v[1])
+    assert not list((tmp_path / "_daycache").rglob("*.tif"))          # day files removed once complete
+    # an interrupted build keeps its finished days: the next run downloads only the rest
+    loads.clear()
+    fail11["n"] = 99
+    with pytest.raises(RuntimeError):
         I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
-    assert not (tmp_path / "s2_2019_dry.tif").exists()        # a failure never leaves a composite behind
+    assert (tmp_path / "_daycache" / "s2_2019_dry").exists()
+    loads.clear()
+    fail11["n"] = 0
+    I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
+    assert loads == [11]
 
 
 def test_point_build_skips_only_a_persistently_unreadable_day(monkeypatch):

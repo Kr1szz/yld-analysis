@@ -162,19 +162,6 @@ def newest_baseline_per_day(items) -> list:
 COMPOSITE_RETRIES = 4
 
 
-def mixed_baseline_offsets(items, times) -> xr.DataArray:
-    """BOA offset per acquisition day (``times``: the loaded time axis) when a composite mixes processing
-    baselines below and from 04.00. A day takes its newest baseline (dedupe_items already keeps one item per
-    tile and day, so tiles of one day rarely differ)."""
-    day_base = {}
-    for it in items:
-        d = it.datetime.date()
-        day_base[d] = max(day_base.get(d, 0.0), float(it.properties.get("s2:processing_baseline", "0")))
-    days = pd.to_datetime(times.values).date
-    return xr.DataArray([C.BOA_OFFSET if day_base.get(d, 0.0) >= 4.0 else 0 for d in days], dims="time",
-                        coords={"time": times})
-
-
 def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | None = None,
                     max_dates: int = 12, resolution: int = C.S2_RESOLUTION, tag: str = "dry") -> Path:
     out_dir = out_dir or C.IMAGERY
@@ -190,46 +177,95 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
     print(f"  {year}: {len(items)} items, {len({it.datetime.date() for it in items})} dates, baselines {baselines}")
     if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
         items = newest_baseline_per_day(items)      # so one offset is right for every tile of a fused day
-    raw = items
-    mixed = any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines)
-    base = min(baselines)
+    days = sorted({it.datetime.date() for it in items})
+    cache = out.parent / "_daycache" / out.stem
+    paths = [_cached_day(day, [it for it in items if it.datetime.date() == day], bounds_utm, resolution, cache, year)
+             for day in days]
+    comp = _median_of_days(paths)
+    _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
+                                  "n_dates": str(len({it.datetime.date() for it in items})),
+                                  "processing_baselines": ",".join(map(str, baselines)),
+                                  "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
+    for f in paths:                    # the composite is complete: its day files are no longer needed
+        f.unlink(missing_ok=True)
+    return out
+
+
+def _load_day(items, bounds_utm, resolution: int) -> xr.Dataset:
+    """One acquisition day (its tiles fused, as groupby solar_day does for the whole season), raw DN + SCL."""
+    from odc.stac import load as odc_load
+    return odc_load(items, bands=C.S2_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
+                    x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]),
+                    groupby="solar_day", chunks={"x": 1024, "y": 1024},
+                    resampling={"SCL": "nearest", "*": "bilinear"}).isel(time=0).compute()
+
+
+def _cached_day(day, raw_items, bounds_utm, resolution: int, cache: Path, year: int) -> Path:
+    """The SCL-masked DN of one acquisition day, cached on disk (uint16, 0 = no data / masked), with the day's
+    processing baseline in its tags. A failed read is retried for that day only; days already cached are never
+    downloaded again, also after a restart."""
+    path = cache / f"{day:%Y%m%d}.tif"
+    if path.exists():
+        return path
+    baseline = max(float(it.properties.get("s2:processing_baseline", "0")) for it in raw_items)
     for attempt in range(COMPOSITE_RETRIES):
-        items = _sign_items(raw)       # freshly signed each attempt
         try:
-            comp = _dry_composite(items, bounds_utm, resolution, base, mixed)
+            ds = _load_day(_sign_items(raw_items), bounds_utm, resolution)   # freshly signed each attempt
+            if not any(np.any(ds[b].values > 0) for b in C.S2_BANDS):
+                raise RuntimeError(f"Sentinel-2 read for {day} came back empty")   # a read failure, not cloud
             break
         except Exception as exc:       # truncated tile reads, warp failures, expired tokens: retried, never masked
             if attempt == COMPOSITE_RETRIES - 1:
                 raise
             wait = 60 * 2 ** attempt
-            print(f"  {year}: read failed ({type(exc).__name__}: {str(exc)[:80]}); retry {attempt + 1} in {wait}s",
-                  flush=True)
+            print(f"  {year}: {day} read failed ({type(exc).__name__}: {str(exc)[:70]}); retry {attempt + 1} in "
+                  f"{wait}s", flush=True)
             forget_token()
             time.sleep(wait)
-    _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
-                                  "n_dates": str(len({it.datetime.date() for it in items})),
-                                  "processing_baselines": ",".join(map(str, baselines)),
-                                  "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
-    return out
+    valid = ~np.isin(ds["SCL"].values, list(C.SCL_MASK_CLASSES))
+    data = np.stack([np.where(valid, ds[b].values, 0) for b in C.S2_BANDS]).astype("uint16")
+    xs, ys = ds.x.values, ds.y.values
+    res = float(xs[1] - xs[0])
+    profile = dict(driver="GTiff", height=data.shape[1], width=data.shape[2], count=data.shape[0], dtype="uint16",
+                   crs=C.UTM, transform=rasterio.transform.from_origin(xs[0] - res / 2, ys[0] + res / 2, res, res),
+                   nodata=0, compress="deflate", predictor=2, tiled=True, blockxsize=512, blockysize=512)
+    cache.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part.tif")
+    with rasterio.open(tmp, "w", **profile) as dst:
+        dst.write(data)
+        dst.update_tags(processing_baseline=str(baseline), day=f"{day}")
+    tmp.replace(path)                  # a file under the final name is always complete
+    print(f"  {year}: {day} cached ({len(raw_items)} tiles)", flush=True)
+    return path
 
 
-def _dry_composite(items, bounds_utm, resolution: int, base: float, mixed: bool) -> xr.Dataset:
-    """Median reflectance of the signed items (SCL-masked); a read error raises (the caller retries)."""
-    from odc.stac import load as odc_load
-    ds = odc_load(items, bands=C.S2_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
-                  x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]),
-                  groupby="solar_day", chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
-    valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
-    off = mixed_baseline_offsets(items, ds.time) if mixed else None
-    comp = {}
-    for b in C.S2_BANDS:
-        if off is None:     # one baseline (every published composite): unchanged path
-            refl = dn_to_reflectance(ds[b], base).where(valid)
-        else:               # Jan-Apr 2022 straddles 04.00 (25 Jan 2022): each date gets its own offset
-            dn = ds[b].astype("float32")
-            refl = ((dn - off) / C.QUANTIFICATION).where(dn > 0).where(valid)
-        comp[b] = refl.median("time", skipna=True)
-    return xr.Dataset(comp).compute()
+def _median_of_days(paths: list[Path], block_rows: int = 512) -> xr.Dataset:
+    """Per-band median reflectance over the cached days, each day converted with its own BOA offset (so a season
+    that straddles baseline 04.00 is handled), read in row blocks to bound memory."""
+    import warnings
+
+    from rasterio.windows import Window
+    srcs = [rasterio.open(p) for p in paths]
+    try:
+        h, w, t = srcs[0].height, srcs[0].width, srcs[0].transform
+        offs = [C.BOA_OFFSET if float(s.tags().get("processing_baseline", "0")) >= 4.0 else 0 for s in srcs]
+        comp = {}
+        for i, b in enumerate(C.S2_BANDS, start=1):
+            out = np.empty((h, w), "float32")
+            for r0 in range(0, h, block_rows):
+                win = Window(0, r0, w, min(block_rows, h - r0))
+                stack = np.stack([np.where(dn > 0, (dn.astype("float32") - off) / C.QUANTIFICATION, np.nan)
+                                  for s, off in zip(srcs, offs) for dn in [s.read(i, window=win)]])
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)     # all-NaN pixels stay NaN
+                    out[r0:r0 + win.height] = np.nanmedian(stack, axis=0)
+            comp[b] = out
+        xs = t.c + (np.arange(w) + 0.5) * t.a
+        ys = t.f + (np.arange(h) + 0.5) * t.e
+        return xr.Dataset({b: (("y", "x"), a) for b, a in comp.items()}, coords={"x": xs, "y": ys})
+    finally:
+        for s in srcs:
+            s.close()
 
 
 def _write_stack(ds: xr.Dataset, path: Path, meta: dict):
