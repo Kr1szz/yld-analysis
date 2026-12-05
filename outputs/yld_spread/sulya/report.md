@@ -4,8 +4,8 @@ Proxy, not a field diagnosis: monthly Sentinel-2 red-edge (NDRE) loss against th
 
 - Arecanut pixels (40 m): 163,986.
 - Persistence is reported from December 2020, the first month with a full 24-month window.
-- Persistent decline peaked at 3.8% of arecanut in August 2025; 3.5% in November 2026.
-- Ever persistent by November 2026: 9.3% of arecanut (5.8% have since recovered).
+- Persistent decline peaked at 3.9% of arecanut in June 2025; 3.6% in November 2026.
+- Ever persistent by November 2026: 9.5% of arecanut (6.0% have since recovered).
 
 Rainfall cells (CHIRPS 5 km) with at least 200 arecanut pixels: 37. The cell comparison is descriptive (cells share weather; few cells). The tests with confidence intervals are in `outputs/rain_yld/`.
 
