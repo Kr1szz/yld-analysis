@@ -306,7 +306,7 @@ def index_maps(L, index_paths: dict, extent) -> list[Path]:
         out.append(_save(fig, f"map_03_{ix.lower()}_3yr"))
     years = sorted(index_paths)
     a0, meta = _read_single(index_paths[years[0]]["NDRE"])
-    a1, _ = _read_single(index_paths[years[-1]]["NDRE"])
+    a1, _ = _read_single(index_paths[years[-1]]["NDRE"], like=meta)   # same grid even if one year is 20 m
     d = a1 - a0
     d[_outside_mask(L, meta)] = np.nan
     lim = float(np.nanpercentile(np.abs(d), 98))
@@ -322,8 +322,17 @@ def index_maps(L, index_paths: dict, extent) -> list[Path]:
     return out
 
 
-def _read_single(path):
+def _read_single(path, like: dict | None = None):
+    """Band 1 as float32; with ``like`` (another raster's meta), averaged / resampled onto that grid."""
+    from rasterio.enums import Resampling
     with rasterio.open(path) as src:
+        if like is not None and (src.height, src.width) != like["shape"]:
+            from rasterio.warp import reproject
+            arr = np.full(like["shape"], np.nan, "float32")
+            reproject(src.read(1).astype("float32"), arr, src_transform=src.transform, src_crs=src.crs,
+                      dst_transform=like["transform"], dst_crs=like["crs"], src_nodata=np.nan, dst_nodata=np.nan,
+                      resampling=Resampling.average)
+            return arr, like
         arr = src.read(1).astype("float32")
         meta = {"transform": src.transform, "bounds": src.bounds, "shape": (src.height, src.width), "crs": src.crs}
     return arr, meta

@@ -81,3 +81,17 @@ def test_last_month_and_shown_years():
     assert C.LAST_MONTH == "2026-11"
     assert C.shown_years(range(2018, 2027)) == [2018, 2022, 2026] and C.shown_years([2023, 2025]) == [2023, 2025]
     assert C.season_complete(2026, (6, 7, 8, 9)) and not C.season_complete(2026, (10, 11, 12))
+
+
+def test_backfill_years_use_the_light_recipe(monkeypatch):
+    from s2yld import imagery as I
+    calls = {}
+    monkeypatch.setattr(I, "study_extent", lambda L, p: (0, 0, 1, 1))
+    monkeypatch.setattr(I, "build_composite", lambda y, b, months=None, max_dates=12, resolution=10, tag="dry":
+                        calls.setdefault((y, tag), (resolution, max_dates)) and None or C.IMAGERY / f"s2_{y}_{tag}.tif")
+    monkeypatch.setattr(I, "write_index_rasters", lambda p: {})
+    monkeypatch.setattr(C, "ensure_dirs", lambda: None)
+    I.run_imagery({}, None, years=(2018, 2024, 2025, 2026))
+    assert calls[(2025, "dry")] == (10, 12) and calls[(2024, "dry")] == (10, 12)
+    assert calls[(2018, "dry")] == (20, 6) and calls[(2026, "dry")] == (20, 6)
+    assert list(calls)[:2] == [(2025, "dry"), (2024, "post")]           # the plantation season first

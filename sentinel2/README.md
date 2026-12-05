@@ -243,7 +243,7 @@ Outputs go to `../outputs/monitoring/<taluk>/<YYYY-MM>/`:
 `--aoi all` runs the taluks with `in_all`, which are still Sringeri and Sulya, so the published run is unchanged.
 
 Every taluk runs from 2018, the first usable Sentinel-2 L2A dry season on Planetary Computer:
-- dry-season composites for every year from 2018 to 2026 (maps show 2018, 2022 and 2026);
+- dry-season composites for every year from 2018 to 2026 (maps show 2018, 2022 and 2026). 2023–2025 (the published composites, with the classifier years and the plantation season) are 10 m from the 12 clearest dates; the other years are 20 m from the 6 clearest dates, about a sixth of the download, enough for yearly index and change maps. Each date is cached in `_daycache/` as it downloads, so a failed read or a restart repeats only that date;
 - monthly frames from January 2018 to November 2026 (`C.LAST_MONTH`, the last complete month), for Sentinel-2 and for the Sentinel-1/3 monthly composites;
 - Sentinel-1 and Sentinel-3 seasonal composites from 2018;
 - the decline proxy against the same month of 2018, with persistence over a rolling 24-month window.

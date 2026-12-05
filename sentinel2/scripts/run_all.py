@@ -526,6 +526,9 @@ def main(argv=None):
     ap.add_argument("--yld-labels-file", type=Path, default=None,
                     help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
     ap.add_argument("--workers", type=int, default=3, help="months downloaded in parallel by the animate step")
+    ap.add_argument("--years", default=None, metavar="Y1,Y2",
+                    help="limit the data years of this run (imagery step), e.g. 2025 for the plantation season "
+                         "(2025 dry + 2024 post-monsoon)")
     ap.add_argument("--preview", action="store_true",
                     help="animate: render from the cached months while downloads run (no download; GIFs to "
                          "animations_preview/; months not on disk drawn as 'not downloaded yet')")
@@ -576,6 +579,8 @@ def main(argv=None):
                  "only (--step train); the other steps belong to the published setting")
     for aoi in aois:
         C.set_aoi(aoi)
+        if args.years:                 # e.g. the plantation season first: --step imagery --years 2025
+            C.YEARS = tuple(int(y) for y in args.years.split(","))
         C.ensure_dirs()
         if C.HAS_POINTS and ("extract" in steps or not C.POINTS_CSV.exists()):
             step_extract()
