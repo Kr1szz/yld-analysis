@@ -54,7 +54,7 @@ These steps are never part of `--step all`; with none of them, the published Sen
 
 | Step | Data | Writes |
 |---|---|---|
-| `s1` | Sentinel-1 RTC, S1A descending: 20 m seasonal composites (VV, VH, VH−VV, RVI) for 2023–2025 dry, monsoon and post-monsoon, plus a monthly point table (3 × 3 windows of 10 m pixels) | `data/imagery/<taluk>/anc_s1_<year>_<season>.tif`, `s1_points_monthly.csv`; maps, figures and a report in `../outputs/sentinel1/<taluk>/` |
+| `s1` | Sentinel-1 RTC, S1A descending: 20 m seasonal composites (VV, VH, VH−VV, RVI) for 2018–2025 dry, monsoon and post-monsoon, plus a monthly point table (3 × 3 windows of 10 m pixels) | `data/imagery/<taluk>/anc_s1_<year>_<season>.tif`, `s1_points_monthly.csv`; maps, figures and a report in `../outputs/sentinel1/<taluk>/` |
 | `s3` | Sentinel-3 SYN reflectance and OLCI OTCI/GIFAPAR (~300 m), SLSTR LST (~1 km): seasonal medians of valid observations, the 15 Sentinel-2 indices on SYN, monsoon observation counts, a monthly LST point table | `data/imagery/<taluk>/s3_*.tif`, `s3_lst_points_monthly.csv`; `../outputs/sentinel3/<taluk>/` |
 | `experiments` | Every `SENSOR_SETS` variant against the Sentinel-2 baseline on identical folds: plantation map (both taluks), YLD classifier, next-month NDRE regression grid and fusion windows (Sringeri) | `../outputs/experiments/<taluk>/<variant>/`, `../outputs/combined/sringeri/variants/` |
 | `comparison` | Availability, spatial fitness, cross-sensor consistency, separability, performance and map agreement per sensor | `../outputs/comparison/<taluk>/` |
@@ -211,7 +211,7 @@ Outputs go to `../outputs/fieldwork/<taluk>/`:
 ## Monthly monitoring (opt-in)
 
 `scripts/monitor.py` (or `../pipeline/run_monitor.py`) reports one month for one taluk:
-- the decline proxy per garden: the share of clear arecanut pixels flagged Suspected this month, and the share in persistent decline (Suspected in at least half of the clear months since January 2024, minimum 3);
+- the decline proxy per garden: the share of clear arecanut pixels flagged Suspected this month, and the share in persistent decline (Suspected in at least half of the clear months since January 2019, minimum 3);
 - the change since the previous month (new, still persistent, recovered);
 - the top gardens to visit;
 - the data coverage: Sentinel-2 clear share and Sentinel-1 availability.
@@ -237,17 +237,20 @@ For December 2025, 11.1 % of Sringeri's arecanut pixels were flagged and 1.1 % w
 - the taluk and district names as in geoBoundaries ADM3, with the spellings that match them;
 - whether labelled GEE points exist (point-based steps skip the taluk otherwise);
 - an optional `boundary_file`;
-- optional `start_year`: the first dry season (default 2023);
+- optional `start_year`: the first dry season (default 2018 for every taluk);
 - optional `in_all: false`: the taluk runs only when named.
 
 `--aoi all` runs the taluks with `in_all`, which are still Sringeri and Sulya, so the published run is unchanged.
 
-Koppa and Tirthahalli (`--aoi koppa`, `--aoi thirthahalli`) are enabled from 2018. 2018 is the first usable Sentinel-2 L2A dry season on Planetary Computer. They get:
-- dry-season composites for every year from 2018 to 2025;
-- monthly frames from January 2018;
-- the steps that need no labelled points, as Sulya does: plantation map, decline proxy, rain–YLD, YLD spread, gardens and monitoring.
+Every taluk runs from 2018, the first usable Sentinel-2 L2A dry season on Planetary Computer:
+- dry-season composites for every year from 2018 to 2025 (maps show 2018, 2022 and 2025);
+- monthly frames from January 2018 to December 2025, for Sentinel-2 and for the Sentinel-1/3 monthly composites;
+- Sentinel-1 and Sentinel-3 seasonal composites from 2018;
+- the decline proxy against the same month of 2018, with persistence counted from January 2019.
 
-The decline proxy compares each month with the same month of 2018 in every taluk (frames from January 2018; the persistence window still starts in January 2024). The Jan–Apr 2022 composite mixes processing baselines below and from 04.00 (the switch was on 25 January 2022), so each date gets its own BOA offset.
+The classifier's labels are not data years: they stay the GEE-point NDRE change from 2023 to 2025 (`BASELINE_YEAR`, `FINAL_YEAR`), because the GEE points have no earlier data. A label run from 2018 to 2025 on the Planetary Computer point table is a separate temporal run (`--label-years 2018,2025 --point-source pc`).
+
+Koppa and Tirthahalli (`--aoi koppa`, `--aoi thirthahalli`) get the steps that need no labelled points, as Sulya does: plantation map, decline proxy, rain–YLD, YLD spread, gardens and monitoring. The Jan–Apr 2022 composite mixes processing baselines below and from 04.00 (the switch was on 25 January 2022), so each date gets its own BOA offset.
 
 Narasimharajapura is a disabled template; `--aoi narasimharajapura` refuses it until `enabled: true`.
 

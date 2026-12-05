@@ -3,7 +3,7 @@ gardens to visit first and the data coverage -> outputs/monitoring/<taluk>/<YYYY
 
 What is scored
 - The decline proxy of the animations, per 40 m arecanut pixel: robust z of NDRE(month) - NDRE(same month 2018);
-  Stressed z <= -0.5, Suspected z <= -1.5; Persistent = Suspected in >= half of the clear months since Jan 2024
+  Stressed z <= -0.5, Suspected z <= -1.5; Persistent = Suspected in >= half of the clear months since Jan 2019
   (at least 3). This needs only the month's Sentinel-2 composite, so it works for any month with clear data.
 - The saved classifier bundle is checked before anything is scored with it: its features must be computable for
   the month and its as-of date must match the month's window. The published bundles describe the Jan-Apr 2024 dry
@@ -26,7 +26,7 @@ import pandas as pd
 
 from . import config as C
 
-PERSIST_FROM = pd.Timestamp("2024-01-01")   # = animate.PERSIST_FROM
+PERSIST_FROM = pd.Timestamp("2019-01-01")   # = animate.PERSIST_FROM (the year after the 2018 reference)
 TOP_N = 20
 MIN_UNIT_PIXELS = 4          # 40 m arecanut pixels (0.64 ha) a unit needs to be ranked
 CELL_M = 200.0
@@ -192,7 +192,7 @@ def _maps(month, L, extent, grid, cls, ch, top, units_tab) -> list[Path]:
     frame(fig, axes, inset, lax, L, extent, [""], handles=handles)
     set_note(fig, f"Robust z of NDRE(month) - NDRE(same month {A.BASELINE_YEAR}) on arecanut pixels; persistent = "
                   "Suspected in >= "
-                  "half of the clear months since Jan 2024. Proxy, not field-verified. Sentinel-2 L2A. UTM 43N.")
+                  f"half of the clear months since {PERSIST_FROM:%b %Y}. Proxy, not field-verified. Sentinel-2 L2A. UTM 43N.")
     out.append(save(fig, out_dir(month, "maps"), "map_25_monitor_status"))
 
     fig, axes, inset, lax = M.map_figure(1, f"Change since {(month - pd.DateOffset(months=1)):%B %Y}, "

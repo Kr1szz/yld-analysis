@@ -10,9 +10,9 @@ YLD "spread" is a proxy, not a diagnosis. For arecanut pixels, dNDRE = NDRE(mont
 of 2018, the reference year: the first usable Sentinel-2 L2A year here). Each month it is turned into a robust z-score within the taluk, (dNDRE - median) / (1.4826 MAD),
 so a taluk-wide weather shift cancels, and classified with the label thresholds of ``labels.py``:
 Stressed z <= -0.5, Suspected decline z <= -1.5. A pixel is *persistent decline* while it has been Suspected
-in at least half of its clear months since January 2024 (minimum three; ``PERSIST_FROM``, the same window as
-the monitor): the persistent share rises where decline repeats and falls again where a garden records clear
-months without decline. Frames from 2019 to 2023 show Stressed / Suspected only.
+in at least half of its clear months since January 2019, the first year after the reference (minimum three;
+``PERSIST_FROM``, the same window as the monitor): the persistent share rises where decline repeats and falls
+again where a garden records clear months without decline.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from . import config as C
 
 START, END = "2018-01-01", "2025-12-01"     # every taluk; 2018 is the reference year
 BASELINE_YEAR = 2018
-PERSIST_FROM = pd.Timestamp("2024-01-01")   # persistence counts clear months from here (monitor: same window)
+PERSIST_FROM = pd.Timestamp(f"{BASELINE_YEAR + 1}-01-01")   # persistence counts clear months from here (monitor too)
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map
 PERSIST_MIN_MONTHS = 3
 PERSIST_MIN_SHARE = 0.5

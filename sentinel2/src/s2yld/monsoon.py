@@ -29,7 +29,7 @@ import pandas as pd
 
 from . import config as C
 
-YEARS = (2023, 2024, 2025)
+YEARS = C.YEARS   # 2018-2025
 RECOVERY_MAX_DATES = 12
 RECOVERY_MAX_CLOUD = 100.01
 RECOVERY_BUFFER_PX = 1        # at 40 m: one pixel around cloud/shadow on scenes above 80 % cloud
