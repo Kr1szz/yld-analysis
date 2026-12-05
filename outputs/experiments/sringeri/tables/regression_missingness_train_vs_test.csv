@@ -1,0 +1,15 @@
+feature,missing_train,missing_test,variant
+gauge_rain_mm,0.3612629022465088,0.0,gauge
+gauge_rain_lag1_mm,0.3612629022465088,0.0,gauge
+gauge_rain_prior3_mm,0.48148148148148145,0.0,gauge
+gauge_rain_prior6_mm,0.5452337583485124,0.0,gauge
+s1_vh_db,0.12021857923497267,0.0,s1
+s1_vh_vv_db,0.12021857923497267,0.0,s1
+s1_rvi,0.12021857923497267,0.0,s1
+gauge_rain_mm,0.3612629022465088,0.0,gauge_s1
+gauge_rain_lag1_mm,0.3612629022465088,0.0,gauge_s1
+gauge_rain_prior3_mm,0.48148148148148145,0.0,gauge_s1
+gauge_rain_prior6_mm,0.5452337583485124,0.0,gauge_s1
+s1_vh_db,0.12021857923497267,0.0,gauge_s1
+s1_vh_vv_db,0.12021857923497267,0.0,gauge_s1
+s1_rvi,0.12021857923497267,0.0,gauge_s1

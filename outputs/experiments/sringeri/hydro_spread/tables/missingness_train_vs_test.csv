@@ -1,0 +1,8 @@
+feature,missing_train,missing_test,missing_overall,variant
+twi,0.0,0.0,0.0,hydro_spread
+flow_acc_log,0.0,0.0,0.0,hydro_spread
+hand,0.0,0.0,0.0,hydro_spread
+dist_drainage_m,0.0,0.0,0.0,hydro_spread
+dist_stream_m,0.0,0.0,0.0,hydro_spread
+soil_clay_0_30,0.0,0.0,0.0,hydro_spread
+soil_sand_0_30,0.0,0.0,0.0,hydro_spread

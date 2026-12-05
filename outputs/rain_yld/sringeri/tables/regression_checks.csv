@@ -1,0 +1,12 @@
+check,expected,reproduced,n,source,matches,note
+same-month taluk rain vs taluk NDRE,-0.42,-0.22233169613460602,31.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",False,"same sign, different magnitude"
+"lag-5 rain vs taluk NDRE, raw",0.72,0.5995584660250282,26.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",False,"same sign, different magnitude"
+"lag-5 rain vs taluk NDRE, seasonal cycle removed",~0 (disappears),-0.009580711706579023,26.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",True,
+same-month taluk rain vs taluk NDVI,-0.42,-0.4150177738093509,31.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",True,
+"lag-5 rain vs taluk NDVI, raw",0.72,0.6918478854303933,26.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",True,
+"lag-5 rain vs taluk NDVI, seasonal cycle removed",~0 (disappears),0.4969471532373729,26.0,"ERA5 at the points (point-weighted), clear-sky taluk mean",False,not reproduced
+ERA5 grid cells covering the 100 points,2,2.0,,,True,
+"2024 monsoon total, WRD-SMS gauge (mm)",963,963.27,,,True,
+"2024 monsoon total, ERA5 at the points (mm)",2644,2644.2940000000003,,,True,
+fusion rain_cov_NDVI_2023 vs dNDRE_adj,-0.47,-0.45259297762302964,,,True,
+"... partial, controlling for 2023 NDRE",-0.22,-0.20127452843788163,,,True,
