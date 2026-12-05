@@ -159,3 +159,11 @@ def test_preview_marks_months_not_on_disk_as_pending_not_cloud(monkeypatch, tmp_
     assert A.read_month(pd.Timestamp(2018, 9, 1), "NDVI") is None
     assert A._no_data(pd.Timestamp(2018, 10, 1), "cloud").startswith("Not downloaded")
     assert A._no_data(pd.Timestamp(2018, 8, 1), "cloud") == "cloud"
+
+
+def test_full_run_refuses_to_draw_a_failed_month_as_cloud(monkeypatch):
+    import pytest
+    monkeypatch.setattr(A, "ensure_monthly", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr(A, "pending_months", lambda dates: frozenset({pd.Timestamp(2019, 7, 1)}))
+    with pytest.raises(RuntimeError, match="2019-07"):
+        A.run({"taluk": None}, log=lambda m: None, dates=[pd.Timestamp(2019, 7, 1)])

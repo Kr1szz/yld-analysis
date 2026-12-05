@@ -644,6 +644,13 @@ def run(L_utm: dict, log=print, workers: int = 3, dates: list[pd.Timestamp] | No
             PENDING, PREVIEW_NOTE = frozenset(), ""
     dates = dates or months()
     status = ensure_monthly(L_utm, log, dates, workers) if download else None
+    if download:
+        # a month that failed to download must never be drawn as cloud: stop, so a rerun fetches only those
+        refs = {pd.Timestamp(BASELINE_YEAR, d.month, 1) for d in dates}
+        missing = sorted(pending_months(sorted(set(dates) | refs)))
+        if missing:
+            raise RuntimeError(f"{len(missing)} monthly composites failed to download "
+                               f"({', '.join(f'{d:%Y-%m}' for d in missing)}); rerun the step to fetch them")
     first = next((r for d in dates if (r := read_month(d, "NDVI")) is not None), None)
     if first is None:
         raise RuntimeError(f"No monthly composites for {C.AOI}; run with download=True")
