@@ -247,7 +247,7 @@ Koppa and Tirthahalli (`--aoi koppa`, `--aoi thirthahalli`) are enabled from 201
 - monthly frames from January 2018;
 - the steps that need no labelled points, as Sulya does: plantation map, decline proxy, rain–YLD, YLD spread, gardens and monitoring.
 
-The decline proxy keeps its 2023 reference year, so it matches the other taluks; frames before 2023 therefore show NDRE relative to 2023. The Jan–Apr 2022 composite mixes processing baselines below and from 04.00 (the switch was on 25 January 2022), so each date gets its own BOA offset.
+The decline proxy compares each month with the same month of 2018 in every taluk (frames from January 2018; the persistence window still starts in January 2024). The Jan–Apr 2022 composite mixes processing baselines below and from 04.00 (the switch was on 25 January 2022), so each date gets its own BOA offset.
 
 Narasimharajapura is a disabled template; `--aoi narasimharajapura` refuses it until `enabled: true`.
 

@@ -1,6 +1,6 @@
 """How YLD-like decline spreads, on its own and next to rainfall (opt-in; ``outputs/yld_spread/<aoi>/``).
 
-Uses the monthly decline proxy of :mod:`s2yld.animate` unchanged (NDRE drop against the same month of 2023,
+Uses the monthly decline proxy of :mod:`s2yld.animate` unchanged (NDRE drop against the same month of 2018,
 robust z within the taluk, *persistent* = Suspected in at least half of a pixel's clear months since January
 2024, minimum three). Two extra layers make the spread readable:
 
@@ -198,7 +198,7 @@ def render_yld_only(st: dict, L) -> list:
     for i, (d, show, clear, _) in enumerate(st["frames"]):
         fig, ax, lax, tax = A.frame_figure(f"YLD-like decline spreading, {C.TALUK_NAME}: {A._month(d)}",
                                            "Arecanut only. Proxy from Sentinel-2 red-edge (NDRE) loss against the "
-                                           "same month of 2023; not a field diagnosis")
+                                           f"same month of {A.BASELINE_YEAR}; not a field diagnosis")
         draw_classes(ax, L, st["grid"], show)
         if not clear:
             A.placeholder(ax, "Monsoon cloud: no new observation\n(persistent decline carried forward)")
@@ -221,7 +221,7 @@ def render_yld_vs_rain(st: dict, L, rain: dict) -> list:
     m, taluk, clim_t = rain["monthly"], rain["taluk"], rain["taluk_clim"]
     polys = cell_polygons(m[["lon", "lat"]].drop_duplicates().reset_index(drop=True), rain["res"])
     dates = st["decline_dates"]
-    span = list(pd.date_range(f"{dates[0].year - 1}-01-01", dates[-1], freq="MS"))   # 2023 = baseline year
+    span = list(pd.date_range(f"{dates[0].year - 1}-01-01", dates[-1], freq="MS"))   # first year = reference year
     rain_v = taluk.reindex(span).to_numpy()
     clim_v = np.array([clim_t.get(d.month, np.nan) for d in span])
     t = st["table"].set_index("date").reindex(span)
@@ -280,7 +280,7 @@ def render_yld_vs_rain(st: dict, L, rain: dict) -> list:
         rax.tick_params(labelbottom=False)
         _strip(yax, span, t.pct_persistent.to_numpy(), k, color=CLASS_COLORS[4], ylabel="persistent\n(% arecanut)",
                fmt="{:.1f}%")
-        yax.text(5.5, 0.5, "2023: baseline year\n(no decline map)", ha="center", va="center", fontsize=8,
+        yax.text(5.5, 0.5, f"{A.BASELINE_YEAR}: reference year\n(no decline map)", ha="center", va="center", fontsize=8,
                  color=S.MUTED, transform=yax.get_xaxis_transform())
         frames.append(A.to_image(fig))
     return frames
@@ -380,6 +380,7 @@ def spread_timeseries_figure(st: dict) -> Path:
 def rain_timeseries_figure(st: dict, rain: dict) -> Path:
     import matplotlib.pyplot as plt
 
+    from . import animate as A
     from . import style as S
     S.apply()
     t = st["table"].set_index("date")
@@ -408,7 +409,7 @@ def rain_timeseries_figure(st: dict, rain: dict) -> Path:
             ax.axvspan(d - pd.Timedelta(days=15), d + pd.Timedelta(days=15), color="#efeeea", zorder=0, lw=0)
     axes[0].set_title(f"Rainfall and YLD-like decline, {C.TALUK_NAME} (aligned panels, monthly)", loc="left",
                       fontsize=12, weight="bold")
-    fig.text(0.01, -0.01, "Rain: CHIRPS v3.0 taluk mean. 2023 is the decline baseline year (no decline values). "
+    fig.text(0.01, -0.01, f"Rain: CHIRPS v3.0 taluk mean. {A.BASELINE_YEAR} is the decline reference year (no decline values). "
                           "Read rain first, decline after: the stage's tests use the previous monsoon only.",
              fontsize=8, color=S.MUTED)
     fig.tight_layout()
@@ -485,11 +486,13 @@ def rain_cells_figure(cells: pd.DataFrame, L, rain: dict) -> Path | None:
 
 # ============================================================================= entry point
 def write_report(st: dict, cells: pd.DataFrame | None, paths: dict) -> Path:
+    from . import animate as A
     t = st["table"]
     last = t.iloc[-1]
     peak = t.loc[t.pct_persistent.idxmax()]
     lines = [f"# YLD-like decline: spread and rainfall, {C.TALUK_NAME}", "",
-             "Proxy, not a field diagnosis: monthly Sentinel-2 red-edge (NDRE) loss against the same month of 2023 "
+             "Proxy, not a field diagnosis: monthly Sentinel-2 red-edge (NDRE) loss against the same month of "
+             f"{A.BASELINE_YEAR} "
              "on arecanut, relative to the taluk (see `s2yld/animate.py`).", "",
              f"- Arecanut pixels (40 m): {int(last.arecanut_pixels):,}.",
              f"- Persistent decline peaked at {peak.pct_persistent:.1f}% of arecanut in {peak.date:%B %Y}; "

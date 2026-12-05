@@ -56,7 +56,7 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 - **A weather-adjusted YLD proxy at taluk scale from free satellite data.** Published YLD detection relies on UAV or leaf-photograph imagery. Here red-edge decline is adjusted for rainfall and season and mapped only on arecanut.
 - **A confidence-graded arecanut map for Sringeri and Sulya from Sentinel-2.** The NRSC coffee-atlas workflow is adapted to arecanut at 10 m, together with the sampling design needed to turn it into accuracy-assessed acreage.
 - **Two documented negative results.** Gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. An earlier single-split estimate (κ 0.08 → 0.23) did not survive repeated, distinct spatial folds.
-- **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for both taluks (2023–2025), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
+- **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for every taluk (2018–2025), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
 - **Leakage-free, reproducible evaluation.** Chronological hold-outs for time series, repeated blocked spatial CV with distinct partitions, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, and CI that also tests the QGIS plugin inside QGIS.
 
 ## Pipeline
@@ -188,7 +188,7 @@ Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the re
 
 ![Monthly false colour composite, Sringeri](outputs/sentinel2/sringeri/animations/fcc.gif)
 
-The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2023, standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months since January 2024 (minimum three). In Sringeri the persistent share rises to 2.8% of arecanut by mid-2024, then falls back to about 1.1% by December 2025 as many of those gardens record clear months without decline, so the layer shows where decline repeats, not an irreversible spread. The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
+The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2018 (the reference year), standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months since January 2024 (minimum three); frames from 2019 to 2023 show Stressed and Suspected only. In Sringeri the persistent share rises to 2.8% of arecanut by mid-2024, then falls back to about 1.1% by December 2025 as many of those gardens record clear months without decline, so the layer shows where decline repeats, not an irreversible spread. The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
 
 <details>
 <summary><b>More figures</b></summary>

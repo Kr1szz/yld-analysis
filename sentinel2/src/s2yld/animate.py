@@ -3,15 +3,16 @@
 Monthly Sentinel-2 composites (SCL cloud-masked median, 40 m) are built with
 :func:`s2yld.imagery.build_monthly_indices` and cached under ``data/imagery/<aoi>/monthly/``.
 Each animation is a GIF of 900 x 720 px frames: a map on the left, legend on the right and a
-36-month timeline strip at the bottom that highlights the current month, so the trend stays
+monthly timeline strip (Jan 2018 - Dec 2025) at the bottom that highlights the current month, so the trend stays
 readable through monsoon months that have no clear-sky imagery.
 
 YLD "spread" is a proxy, not a diagnosis. For arecanut pixels, dNDRE = NDRE(month) - NDRE(same month
-of 2023). Each month it is turned into a robust z-score within the taluk, (dNDRE - median) / (1.4826 MAD),
+of 2018, the reference year: the first usable Sentinel-2 L2A year here). Each month it is turned into a robust z-score within the taluk, (dNDRE - median) / (1.4826 MAD),
 so a taluk-wide weather shift cancels, and classified with the label thresholds of ``labels.py``:
 Stressed z <= -0.5, Suspected decline z <= -1.5. A pixel is *persistent decline* while it has been Suspected
-in at least half of its clear months since January 2024 (minimum three): the persistent share rises where
-decline repeats and falls again where a garden records clear months without decline.
+in at least half of its clear months since January 2024 (minimum three; ``PERSIST_FROM``, the same window as
+the monitor): the persistent share rises where decline repeats and falls again where a garden records clear
+months without decline. Frames from 2019 to 2023 show Stressed / Suspected only.
 """
 from __future__ import annotations
 
@@ -23,8 +24,9 @@ import pandas as pd
 
 from . import config as C
 
-START, END = "2023-01-01", "2025-12-01"     # published taluks; an AOI with start_year begins in its January
-BASELINE_YEAR = 2023
+START, END = "2018-01-01", "2025-12-01"     # every taluk; 2018 is the reference year
+BASELINE_YEAR = 2018
+PERSIST_FROM = pd.Timestamp("2024-01-01")   # persistence counts clear months from here (monitor: same window)
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map
 PERSIST_MIN_MONTHS = 3
 PERSIST_MIN_SHARE = 0.5
@@ -36,7 +38,7 @@ INDEX_STYLE = {"NDVI": ("Greens", (0.2, 0.9)), "NDRE": ("Greens", (0.15, 0.65))}
 
 
 def months(start: str | None = None, end: str = END) -> list[pd.Timestamp]:
-    start = start or (START if min(C.YEARS) >= 2023 else f"{min(C.YEARS)}-01-01")
+    start = start or START
     return list(pd.date_range(start, end, freq="MS"))
 
 
@@ -200,7 +202,7 @@ def decline_frames(dates, areca: np.ndarray):
             cls = classify_decline(z) if z is not None else None
         if persist is None:
             persist = Persistence(areca.shape)
-        pers = persist.update(cls) & areca
+        pers = persist.update(cls if d >= PERSIST_FROM else None) & areca
         out = None if cls is None else cls.copy()
         if out is not None:
             out[pers] = 4
@@ -210,7 +212,7 @@ def decline_frames(dates, areca: np.ndarray):
                  "pct_suspected": 100 * float((cls == 3).sum()) / n_valid if n_valid else np.nan,
                  "pct_persistent": 100 * float(pers.sum()) / n_areca if n_areca else np.nan,
                  "decline_valid_pixels": n_valid,
-                 "decline_note": "" if cls is not None else ("no 2023 baseline" if base is None and cur is not None
+                 "decline_note": "" if cls is not None else (f"no {BASELINE_YEAR} reference" if base is None and cur is not None
                                                              else "no clear data")}
         yield d, out, pers, stats
 
@@ -225,7 +227,8 @@ def write_decline(d: pd.Timestamp, cls: np.ndarray, grid: Grid) -> Path:
                        blockxsize=512, blockysize=512) as dst:
         dst.write(cls, 1)
         dst.update_tags(**{f"class_{k}": v for k, v in DECLINE.items()},
-                        method="robust z of NDRE(month) - NDRE(same month 2023) on arecanut pixels; proxy only")
+                        method=f"robust z of NDRE(month) - NDRE(same month {BASELINE_YEAR}) on arecanut pixels; "
+                               "proxy only")
     return p
 
 
@@ -493,7 +496,7 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
     pct = summary.set_index("date").reindex(dates)
     for d, cls, pers, st in decl:
         fig, ax, lax, tax = frame_figure(f"YLD-like decline on arecanut, {C.TALUK_NAME}: {_month(d)}",
-                                         "Proxy: NDRE drop vs the same month of 2023, relative to the taluk "
+                                         f"Proxy: NDRE drop vs the same month of {BASELINE_YEAR}, relative to the taluk "
                                          "(robust z). Not a field diagnosis")
         base_map(ax, L, grid, no_data_fill=False)
         areca_bg = np.where(areca & inside, 1.0, np.nan)
@@ -503,7 +506,7 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
         else:
             show = np.where(pers & inside, 4, 0).astype("uint8")
             placeholder(ax, "No clear-sky data this month\n(persistent decline still shown)"
-                        if st["decline_note"] == "no clear data" else "No 2023 baseline for this month")
+                        if st["decline_note"] == "no clear data" else f"No {BASELINE_YEAR} reference for this month")
         ax.imshow(np.ma.masked_equal(show, 0), extent=grid.extent, cmap=cmap, vmin=-0.5, vmax=4.5,
                   interpolation="nearest", zorder=1)
         finish_map(ax, L, grid)
@@ -511,7 +514,7 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
         handles.append(_cloud_handle("Arecanut, no clear data"))
         _legend(lax, handles, y=0.98, title="Arecanut pixels")
         _legend_note(lax, f"Persistent: Suspected in >= {int(PERSIST_MIN_SHARE * 100)}% of clear months since "
-                          f"Jan {BASELINE_YEAR + 1} (min. {PERSIST_MIN_MONTHS})")
+                          f"{PERSIST_FROM:%b %Y} (min. {PERSIST_MIN_MONTHS})")
         lax.add_artist(lax.legend_)
         lax.legend(handles=M.boundary_legend_handles(), loc="upper left", bbox_to_anchor=(0, 0.42), fontsize=8.5,
                    frameon=False)
@@ -541,7 +544,7 @@ def render_rainfall(dates, L, grid: Grid, rain: pd.DataFrame, cells: pd.DataFram
         mm, src = rain.loc[d, "rain_mm"], rain.loc[d, "rain_source"]
         fig, ax, lax, tax = frame_figure(f"Rainfall, {C.TALUK_NAME} taluk: {_month(d)}",
                                          "Monthly total: WRD-SMS gauge; ERA5 reanalysis where the gauge record "
-                                         "has a gap (Apr-Dec 2023)")
+                                         "has no value (before 2021, Apr-Dec 2023)")
         base_map(ax, L, grid, no_data_fill=False)
         face = cmap(norm(mm)) if np.isfinite(mm) else CLOUD
         L["taluk"].plot(ax=ax, facecolor=face, edgecolor="none", zorder=0.6, alpha=0.95)

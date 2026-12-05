@@ -31,3 +31,28 @@ def test_offsets_follow_each_days_baseline():
     # the same reflectance stored both ways comes back equal
     dn = xr.DataArray(np.array([2500.0, 3500.0]), dims="time", coords={"time": times})
     assert np.allclose(((dn - off) / C.QUANTIFICATION).values, [0.25, 0.25])
+
+
+def test_a_failed_read_is_retried_with_fresh_signing(monkeypatch, tmp_path):
+    items = [_item(10, "43PCR", "02.12")]
+    monkeypatch.setattr(I, "search_items", lambda *a, **k: items)
+    signed, calls = [], []
+    monkeypatch.setattr(I, "_sign_items", lambda its: signed.append(1) or its)
+    monkeypatch.setattr(I, "forget_token", lambda *a: None)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+
+    def flaky(*a):
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("TIFFReadEncodedTile() failed")
+        return "comp"
+    monkeypatch.setattr(I, "_dry_composite", flaky)
+    monkeypatch.setattr(I, "_write_stack", lambda comp, out, meta: out.write_text(comp))
+    out = I.build_composite(2018, (0, 0, 1, 1), out_dir=tmp_path)
+    assert out.read_text() == "comp" and len(calls) == 3 and len(signed) == 3
+    calls.clear()
+    monkeypatch.setattr(I, "_dry_composite", lambda *a: (_ for _ in ()).throw(RuntimeError("still broken")))
+    import pytest
+    with pytest.raises(RuntimeError, match="still broken"):
+        I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
+    assert not (tmp_path / "s2_2019_dry.tif").exists()        # a failure never leaves a composite behind

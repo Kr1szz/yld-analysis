@@ -35,14 +35,14 @@ def test_added_taluks_run_from_2018_only_when_named():
     C.set_aoi("sringeri")
 
 
-def test_monthly_frames_start_with_the_taluk():
+def test_monthly_frames_start_in_2018_for_every_taluk():
     from s2yld import animate as A
-    assert A.months()[0] == A.months()[0].replace(year=2023, month=1)
-    C.set_aoi("koppa")
-    try:
-        assert str(A.months()[0].date()) == "2018-01-01" and str(A.months()[-1].date()) == "2025-12-01"
-    finally:
-        C.set_aoi("sringeri")
+    for key in ("sringeri", "koppa"):
+        C.set_aoi(key)
+        try:
+            assert str(A.months()[0].date()) == "2018-01-01" and str(A.months()[-1].date()) == "2025-12-01"
+        finally:
+            C.set_aoi("sringeri")
 
 
 def test_templates_are_disabled_and_refused():

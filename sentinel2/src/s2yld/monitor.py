@@ -2,7 +2,7 @@
 gardens to visit first and the data coverage -> outputs/monitoring/<taluk>/<YYYY-MM>/.
 
 What is scored
-- The decline proxy of the animations, per 40 m arecanut pixel: robust z of NDRE(month) - NDRE(same month 2023);
+- The decline proxy of the animations, per 40 m arecanut pixel: robust z of NDRE(month) - NDRE(same month 2018);
   Stressed z <= -0.5, Suspected z <= -1.5; Persistent = Suspected in >= half of the clear months since Jan 2024
   (at least 3). This needs only the month's Sentinel-2 composite, so it works for any month with clear data.
 - The saved classifier bundle is checked before anything is scored with it: its features must be computable for
@@ -26,7 +26,7 @@ import pandas as pd
 
 from . import config as C
 
-PERSIST_FROM = pd.Timestamp("2024-01-01")
+PERSIST_FROM = pd.Timestamp("2024-01-01")   # = animate.PERSIST_FROM
 TOP_N = 20
 MIN_UNIT_PIXELS = 4          # 40 m arecanut pixels (0.64 ha) a unit needs to be ranked
 CELL_M = 200.0
@@ -190,7 +190,8 @@ def _maps(month, L, extent, grid, cls, ch, top, units_tab) -> list[Path]:
     handles = [Patch(facecolor=c, label=A.DECLINE[k] if k else "No clear data (cloud) / not assessed")
                for k, c in enumerate(cols)]
     frame(fig, axes, inset, lax, L, extent, [""], handles=handles)
-    set_note(fig, "Robust z of NDRE(month) - NDRE(same month 2023) on arecanut pixels; persistent = Suspected in >= "
+    set_note(fig, f"Robust z of NDRE(month) - NDRE(same month {A.BASELINE_YEAR}) on arecanut pixels; persistent = "
+                  "Suspected in >= "
                   "half of the clear months since Jan 2024. Proxy, not field-verified. Sentinel-2 L2A. UTM 43N.")
     out.append(save(fig, out_dir(month, "maps"), "map_25_monitor_status"))
 
@@ -268,7 +269,8 @@ def run(month: str, L_utm: dict, extent, top_n: int = TOP_N, download: bool = Tr
     used = [monthly_paths(d.year, d.month)[k] for d in needed for k in ("NDRE", "empty")]
     bundle_p = C.MODELS / "clf_RandomForest.joblib"
     gardens_p = C.OUTPUTS / "gardens" / C.AOI / "gardens.gpkg"
-    sig = {"month": f"{m:%Y-%m}", "top_n": top_n, "inputs": _signature(used + [bundle_p, gardens_p])}
+    sig = {"month": f"{m:%Y-%m}", "top_n": top_n, "reference_year": A.BASELINE_YEAR,
+           "inputs": _signature(used + [bundle_p, gardens_p])}
     sig_p = out_dir(m) / "inputs.json"
     if not force and sig_p.exists() and json.loads(sig_p.read_text()) == sig:
         log(f"  monitor {m:%Y-%m}: up to date")

@@ -159,6 +159,9 @@ def newest_baseline_per_day(items) -> list:
     return [it for it in items if bp(it) == best[it.datetime.date()]]
 
 
+COMPOSITE_RETRIES = 4
+
+
 def mixed_baseline_offsets(items, times) -> xr.DataArray:
     """BOA offset per acquisition day (``times``: the loaded time axis) when a composite mixes processing
     baselines below and from 04.00. A day takes its newest baseline (dedupe_items already keeps one item per
@@ -174,8 +177,6 @@ def mixed_baseline_offsets(items, times) -> xr.DataArray:
 
 def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | None = None,
                     max_dates: int = 12, resolution: int = C.S2_RESOLUTION, tag: str = "dry") -> Path:
-    from odc.stac import load as odc_load
-
     out_dir = out_dir or C.IMAGERY
     out = out_dir / f"s2_{year}_{tag}.tif"
     if out.exists():
@@ -189,15 +190,37 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
     print(f"  {year}: {len(items)} items, {len({it.datetime.date() for it in items})} dates, baselines {baselines}")
     if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
         items = newest_baseline_per_day(items)      # so one offset is right for every tile of a fused day
-    items = _sign_items(items)
+    raw = items
+    mixed = any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines)
+    base = min(baselines)
+    for attempt in range(COMPOSITE_RETRIES):
+        items = _sign_items(raw)       # freshly signed each attempt
+        try:
+            comp = _dry_composite(items, bounds_utm, resolution, base, mixed)
+            break
+        except Exception as exc:       # truncated tile reads, warp failures, expired tokens: retried, never masked
+            if attempt == COMPOSITE_RETRIES - 1:
+                raise
+            wait = 60 * 2 ** attempt
+            print(f"  {year}: read failed ({type(exc).__name__}: {str(exc)[:80]}); retry {attempt + 1} in {wait}s",
+                  flush=True)
+            forget_token()
+            time.sleep(wait)
+    _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
+                                  "n_dates": str(len({it.datetime.date() for it in items})),
+                                  "processing_baselines": ",".join(map(str, baselines)),
+                                  "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
+    return out
 
+
+def _dry_composite(items, bounds_utm, resolution: int, base: float, mixed: bool) -> xr.Dataset:
+    """Median reflectance of the signed items (SCL-masked); a read error raises (the caller retries)."""
+    from odc.stac import load as odc_load
     ds = odc_load(items, bands=C.S2_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
                   x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]),
                   groupby="solar_day", chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
     valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
-    base = min(baselines)
-    off = mixed_baseline_offsets(items, ds.time) if any(b < 4.0 for b in baselines) and any(
-        b >= 4.0 for b in baselines) else None
+    off = mixed_baseline_offsets(items, ds.time) if mixed else None
     comp = {}
     for b in C.S2_BANDS:
         if off is None:     # one baseline (every published composite): unchanged path
@@ -206,12 +229,7 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
             dn = ds[b].astype("float32")
             refl = ((dn - off) / C.QUANTIFICATION).where(dn > 0).where(valid)
         comp[b] = refl.median("time", skipna=True)
-    comp = xr.Dataset(comp).compute()
-    _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
-                                  "n_dates": str(len({it.datetime.date() for it in items})),
-                                  "processing_baselines": ",".join(map(str, baselines)),
-                                  "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
-    return out
+    return xr.Dataset(comp).compute()
 
 
 def _write_stack(ds: xr.Dataset, path: Path, meta: dict):

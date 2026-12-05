@@ -14,9 +14,34 @@ from s2yld import animate as A  # noqa: E402
 from s2yld import config as C  # noqa: E402
 
 
-def test_months_cover_three_years():
+def test_months_run_from_the_2018_reference_year():
     m = A.months()
-    assert len(m) == 36 and m[0] == pd.Timestamp("2023-01-01") and m[-1] == pd.Timestamp("2025-12-01")
+    assert len(m) == 96 and m[0] == pd.Timestamp("2018-01-01") and m[-1] == pd.Timestamp("2025-12-01")
+    assert A.BASELINE_YEAR == 2018 and A.months("2023-01-01")[0] == pd.Timestamp("2023-01-01")
+
+
+def test_decline_uses_the_reference_month_and_persistence_starts_in_2024(monkeypatch):
+    shape = (40, 40)
+    areca = np.ones(shape, bool)
+    ref = np.full(shape, 0.5, "float32")
+    low = ref.copy()
+    low[:4, :4] = 0.1                                    # a garden that lost NDRE against 2018
+    seen = []
+
+    def read_month(d, kind):
+        seen.append(d)
+        return ((ref if d.year == 2018 else low) + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape), None)
+    monkeypatch.setattr(A, "read_month", read_month)
+    monkeypatch.setattr(A, "MIN_ARECA_PIXELS", 10)
+    dates = [pd.Timestamp(2018, 1, 1), pd.Timestamp(2023, 1, 1), pd.Timestamp(2023, 2, 1), pd.Timestamp(2023, 3, 1),
+             pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1), pd.Timestamp(2024, 3, 1)]
+    out = {d: (cls, pers) for d, cls, pers, _ in A.decline_frames(dates, areca)}
+    assert pd.Timestamp(2018, 1, 1) not in out                   # the reference year has no frame
+    assert pd.Timestamp(2018, 2, 1) in seen                      # Feb 2023 is compared with Feb 2018
+    assert (out[pd.Timestamp(2023, 3, 1)][0][:4, :4] == 3).all()  # Suspected ...
+    assert not out[pd.Timestamp(2023, 3, 1)][1].any()             # ... but not persistent before 2024
+    assert not out[pd.Timestamp(2024, 2, 1)][1].any()             # two months since Jan 2024: not yet
+    assert out[pd.Timestamp(2024, 3, 1)][1][:4, :4].all()         # three: persistent
 
 
 def test_robust_z_and_classes_use_the_label_thresholds():
@@ -65,14 +90,14 @@ def test_gauge_gaps_are_filled_from_era5_without_overwriting_gauge_months():
 def test_timeline_and_gif(tmp_path):
     import matplotlib.pyplot as plt
     dates = A.months()
-    vals = np.arange(36, dtype=float)
+    vals = np.arange(len(dates), dtype=float)
     vals[[5, 6]] = np.nan
     frames = []
     for d in dates[:3]:
         fig, ax, lax, tax = A.frame_figure("t", "s")
         A.placeholder(ax, "No clear-sky Sentinel-2 data")
         A.timeline(tax, dates, vals, d, color="#157f3b", ylabel="y")
-        assert tax.get_xlim()[1] > 35                       # all 36 months on the strip
+        assert tax.get_xlim()[1] > len(dates) - 1           # every month on the strip
         assert any(line.get_xdata()[0] == dates.index(d) for line in tax.get_lines())   # current-month marker
         frames.append(A.to_image(fig))
     assert frames[0].size == (900, 720)
