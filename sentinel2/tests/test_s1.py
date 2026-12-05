@@ -224,3 +224,44 @@ def test_overview_role_on_vh_is_normalised_for_odc():
     fixed = s1_data_roles([it])[0]
     assert fixed.assets["vh"].roles == ["data"] and it.assets["vh"].roles == ["data", "overview"]   # a copy
     assert {k for k, _ in parse_item(fixed).bands} >= {"vv", "vh"}
+
+
+def test_s1_layer_is_built_day_by_day_and_drops_a_day_that_never_reads(monkeypatch, tmp_path):
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    import numpy as np
+    import odc.stac
+    import rasterio
+    import xarray as xr
+    from rasterio.transform import from_origin
+
+    from s2yld import ancillary as A
+    from s2yld import config as C
+    from s2yld import s1 as S1
+    grid = {"transform": from_origin(500000, 1500040, 10, 10), "crs": "EPSG:32643", "shape": (4, 4),
+            "bounds": (500000, 1500000, 500040, 1500040)}
+    mk = lambda d: SimpleNamespace(id=f"S1_{d}", datetime=datetime(2025, 1, d), assets={"vv": 0, "vh": 0},
+                                   properties={"platform": "sentinel-1a", "sat:orbit_state": "descending"})
+    monkeypatch.setattr(A, "_search", lambda *a, **k: [mk(5), mk(17), mk(29)])
+    monkeypatch.setattr(A, "_sign_items", lambda its, c: its)
+    monkeypatch.setattr(A, "s1_data_roles", lambda its: its)
+    monkeypatch.setattr(S1, "_with_retries", lambda fn, log=print, **k: fn())
+    level = {5: 0.01, 17: 0.03, 29: None}                # day 29 never reads
+
+    def load(items, **kw):
+        d = items[0].datetime.day
+        if level[d] is None:
+            raise RuntimeError("TIFFReadEncodedTile() failed")
+        v = np.full((1, 4, 4), level[d], "float32")
+        xs, ys = 500005 + 10 * np.arange(4), 1500035 - 10 * np.arange(4)
+        return xr.Dataset({"vv": (("time", "y", "x"), v * 4), "vh": (("time", "y", "x"), v)},
+                          coords={"time": [np.datetime64(f"2025-01-{d:02d}")], "x": xs, "y": ys})
+    monkeypatch.setattr(odc.stac, "load", load)
+    out = A.build_s1(grid, tmp_path / "anc_s1_2025_dry.tif", year=2025, months=(1,), with_rvi=True, tag="t")
+    with rasterio.open(out) as src:
+        vh = src.read(list(src.descriptions).index("s1_vh_db") + 1)
+        tags = src.tags()
+    assert np.allclose(vh, 10 * np.log10(0.02), atol=1e-4)          # median of the two readable days
+    assert tags["dropped_unreadable_dates"] == "2025-01-29" and tags["n_scenes"] == "2"
+    assert not list((tmp_path / "_daycache").rglob("*.tif"))
