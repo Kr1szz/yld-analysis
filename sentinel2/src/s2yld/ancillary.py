@@ -153,6 +153,10 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
                     query={"sar:instrument_mode": {"eq": "IW"}})
     if orbit_state:
         items = [it for it in items if str(it.properties.get("sat:orbit_state", "")).lower() == orbit_state]
+    single_pol = [it.id for it in items if not {"vv", "vh"} <= set(it.assets)]
+    if single_pol:                     # VV-only acquisitions: the layers need both polarisations
+        print(f"  {start}..{end}: {len(single_pol)} single-polarisation scene(s) without VH skipped", flush=True)
+        items = [it for it in items if {"vv", "vh"} <= set(it.assets)]
     if not items:
         print(f"  WARNING: no Sentinel-1 RTC items for {start}..{end}"
               f"{f' ({orbit_state})' if orbit_state else ''}; skipping radar layers", flush=True)
@@ -196,7 +200,8 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
             layers["s1_rvi"] = np.where((vv > 0) & (vh > 0), 4 * vh / (vv + vh), np.nan).astype("float32")
     if extended:
         tags["n_scenes"] = int(ds.sizes["time"])
-        tags.update(dropped_unreadable_dates=",".join(dropped) or "none")
+        tags.update(dropped_unreadable_dates=",".join(dropped) or "none",
+                    skipped_single_pol=",".join(single_pol) or "none")
         tags.update(platforms=",".join(platforms), orbit_state=orbit_state or "any", season_tag=tag or "",
                     date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
                     averaging="median of linear power, then 10*log10; RVI from linear medians")

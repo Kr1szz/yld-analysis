@@ -200,3 +200,12 @@ def test_frames_without_points_are_not_scenes():
     edge = SimpleNamespace(id="edge", geometry=mapping(box(75.22, 13.32, 75.28, 13.38)))  # in the bbox, no point
     got = covering_items([near, edge], lon=[75.2, 75.3], lat=[13.3, 13.4])
     assert [it.id for it in got] == ["covers"]
+
+
+def test_single_polarisation_scenes_are_skipped():
+    from types import SimpleNamespace
+    from s2yld import s1
+    mk = lambda i, assets: SimpleNamespace(id=i, assets=dict.fromkeys(assets),
+                                           properties={"sar:instrument_mode": "IW", "sat:orbit_state": "descending"})
+    items = [mk("dual", ["vv", "vh"]), mk("vv_only", ["vv"])]
+    assert [it.id for it in s1.filter_items(items)] == ["dual"]
