@@ -32,7 +32,7 @@ STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train",
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
 OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "animate", "features", "temporal", "monsoon", "sensors_monthly", "rain_yld",
-                 "yld_spread"]
+                 "yld_spread", "fieldplan", "ordinal"]
 
 
 def log(msg: str) -> None:
@@ -121,10 +121,14 @@ def step_train(args, inside):
     if args.yld_labels_file:
         from s2yld.yld_labels import features_table_as_inputs, load_yld_file, match_to_points
         kind, tab = load_yld_file(args.yld_labels_file)
-        if kind == "points":
-            matched = match_to_points(tab, df)
-            labels = labels.drop(columns=["class"]).merge(matched[["point_id", "class"]], on="point_id", how="inner")
+        if kind in ("points", "field"):
+            matched = match_to_points(tab, df, drop_unmatched=(kind == "field"))
+            keep = ["point_id", "class"] + (["yld_severity"] if "yld_severity" in matched.columns else [])
+            labels = labels.drop(columns=["class"]).merge(matched[keep], on="point_id", how="inner")
             info["label_source"] = f"field labels from {Path(args.yld_labels_file).name} (matched to GEE points)"
+            if kind == "field":
+                info["label_source"] += (f"; {len(matched)} of {len(tab)} visits within 30 m of a point, "
+                                         f"at risk = severity >= {C.FIELD_SEVERITY_THRESHOLD}")
         else:
             X, labels = features_table_as_inputs(tab)
             info["label_source"] = f"notebook feature table {Path(args.yld_labels_file).name}"
@@ -460,6 +464,30 @@ def step_yld_spread(L):
     log(f"YLD spread -> {res['paths']['report'].relative_to(ROOT.parent)}")
 
 
+def step_fieldplan(L, args):
+    """Improvements B: stratified field-visit plan (priority band x uncertainty tercile, minimum spacing, optional
+    road limit) -> outputs/fieldwork/<taluk>/; with a --yld-labels-file in the field schema, also compares the
+    proxy labels and priority bands with the field severity."""
+    from s2yld import fieldplan
+    from s2yld.imagery import _utm_to_lonlat_bbox
+    from s2yld.osm import load_osm
+    Lu, extent = map_context(L)
+    roads, _ = load_osm(_utm_to_lonlat_bbox(Lu["taluk"].total_bounds))   # cached; road distance per visit
+    fieldplan.run(Lu, extent, roads=roads, per_stratum=args.fieldplan_per_stratum,
+                  min_spacing_m=args.fieldplan_spacing_m, max_road_m=args.fieldplan_max_road_m,
+                  labels_file=args.yld_labels_file, log=log)
+
+
+def step_ordinal(L):
+    """Improvements G: ordinal severity models (Frank & Hall RF, ordinal logistic, nominal RF reference) on the
+    published folds -> outputs/ordinal/<taluk>/ (Sringeri; needs the train step's tables)."""
+    from s2yld import ordinal
+    Lu, extent = map_context(L)
+    res = ordinal.run(Lu, extent, log=log)
+    if res is not None:
+        log(f"ordinal -> {res['report'].relative_to(ROOT.parent)}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
@@ -488,7 +516,17 @@ def main(argv=None):
                          "variogram range from the evaluation step (train only; outputs/evaluation/<taluk>/cv_range/)")
     ap.add_argument("--variants", default="all",
                     help="experiments step: comma list of variants from SENSOR_SETS or FEATURE_SETS (default all sensor sets)")
+    ap.add_argument("--fieldplan-per-stratum", type=int, default=None,
+                    help=f"fieldplan step: visits per stratum (9 strata; default {C.FIELDPLAN_PER_STRATUM})")
+    ap.add_argument("--fieldplan-spacing-m", type=float, default=None,
+                    help=f"fieldplan step: minimum distance between visits (default {C.FIELDPLAN_MIN_SPACING_M:.0f} m)")
+    ap.add_argument("--fieldplan-max-road-m", type=float, default=None,
+                    help="fieldplan step: only visit gardens within this distance of an OSM road (default: no limit)")
+    ap.add_argument("--severity-threshold", type=int, default=None,
+                    help=f"field labels: yld_severity >= this counts as at risk (default {C.FIELD_SEVERITY_THRESHOLD})")
     args = ap.parse_args(argv)
+    if args.severity_threshold is not None:
+        C.FIELD_SEVERITY_THRESHOLD = args.severity_threshold
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
     steps = STEPS if args.step == "all" else [args.step]
@@ -539,6 +577,10 @@ def main(argv=None):
             step_rain_yld(L, args)
         if "yld_spread" in steps:
             step_yld_spread(L)
+        if "fieldplan" in steps:
+            step_fieldplan(L, args)
+        if "ordinal" in steps:
+            step_ordinal(L)
         if ("temporal" in steps or args.temporal_validation == "on") and C.HAS_POINTS:
             step_temporal(L)
     if "report" in steps:

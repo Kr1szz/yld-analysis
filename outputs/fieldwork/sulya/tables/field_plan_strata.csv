@@ -1,0 +1,10 @@
+stratum_id,priority_band,uncertainty,area_ha,target,drawn
+0,Top 10%,low,464.2,10,10
+1,Top 10%,mid,634.6,10,10
+2,Top 10%,high,570.7,10,10
+3,Next 15%,low,635.7,10,10
+4,Next 15%,mid,953.3,10,10
+5,Next 15%,high,837.6,10,10
+6,Remaining 75%,low,1863.0,10,10
+7,Remaining 75%,mid,5382.1,10,10
+8,Remaining 75%,high,5042.9,10,10

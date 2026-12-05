@@ -3,6 +3,9 @@
 Accepted formats
 A) Point labels: columns lon, lat, label. Each row is matched to the nearest GEE sample point
    (<= 30 m). label: Healthy/0, Stressed, Suspected YLD/YLD/1/hotspot.
+   Or the field schema of Improvements B (point_id, lon, lat, visit_date, yld_severity 0-4, ...; see
+   fieldplan.py): binary class = severity >= C.FIELD_SEVERITY_THRESHOLD, the 0-4 severity is kept, and rows
+   farther than 30 m from a GEE point are dropped (they cannot be paired with the point time series).
 B) The Colab notebook's feature table (e.g. Sringeri_YLD_ML_Features.csv): YLD_Hotspot_Flag plus
    feature columns and an optional GEE '.geo' column. The models are trained on that table directly.
 """
@@ -48,6 +51,11 @@ def load_yld_file(path: Path) -> tuple[str, pd.DataFrame]:
             df = df.join(_geo_to_lonlat(df[".geo"]))
         df = df.drop(columns=[c for c in ("system:index", ".geo") if c in df.columns])
         return "features", df
+    if "yld_severity" in df.columns:
+        from .fieldplan import severity_to_class, validate_field_labels
+        df = validate_field_labels(df)
+        df["class"] = severity_to_class(df["yld_severity"])
+        return "field", df
     missing = {"lon", "lat", "label"} - set(df.columns)
     if missing:
         raise ValueError(f"{Path(path).name}: expected YLD_Hotspot_Flag (notebook table) or lon/lat/label columns; "
@@ -56,16 +64,20 @@ def load_yld_file(path: Path) -> tuple[str, pd.DataFrame]:
     return "points", df
 
 
-def match_to_points(lab: pd.DataFrame, points: pd.DataFrame, max_dist_m: float = 30.0) -> pd.DataFrame:
+def match_to_points(lab: pd.DataFrame, points: pd.DataFrame, max_dist_m: float = 30.0,
+                    drop_unmatched: bool = False) -> pd.DataFrame:
     pts = points.drop_duplicates("point_id")[["point_id", "lon", "lat"]].reset_index(drop=True)
     gp = gpd.GeoDataFrame(pts, geometry=gpd.points_from_xy(pts.lon, pts.lat), crs=C.WGS84).to_crs(C.UTM)
     gl = gpd.GeoDataFrame(lab, geometry=gpd.points_from_xy(lab.lon, lab.lat), crs=C.WGS84).to_crs(C.UTM)
     j = gpd.sjoin_nearest(gl, gp[["point_id", "geometry"]], how="left", max_distance=max_dist_m, distance_col="d_m")
     unmatched = j["point_id"].isna().sum()
-    if unmatched:
+    if unmatched and drop_unmatched:
+        j = j.dropna(subset=["point_id"])
+    elif unmatched:
         raise ValueError(f"{unmatched} labelled rows are > {max_dist_m:.0f} m from every GEE sample point. "
                          "Use the notebook feature-table format for labels at other locations.")
-    out = j.drop_duplicates("point_id")[["point_id", "class"]].merge(pts, on="point_id")
+    keep = ["point_id", "class"] + (["yld_severity"] if "yld_severity" in j.columns else [])
+    out = j.drop_duplicates("point_id")[keep].merge(pts, on="point_id")
     return out
 
 
