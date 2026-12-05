@@ -1,0 +1,11 @@
+level,repeat,n_points,n_gardens,OA,Kappa,F1_macro,Precision_atrisk,Recall_atrisk,ROC_AUC,PR_AUC
+pixel level (point features),0,27,27,0.5185,-0.1980,0.4000,0.1429,0.1250,0.4704,0.3825
+pixel level (point features),1,27,27,0.5185,-0.1143,0.4420,0.2222,0.2500,0.4145,0.2853
+pixel level (point features),2,27,27,0.5926,-0.0137,0.4923,0.2857,0.2500,0.5789,0.3703
+pixel level (point features),3,27,27,0.5926,0.1187,0.5534,0.3636,0.5000,0.5461,0.4147
+pixel level (point features),4,27,27,0.5185,-0.2952,0.3415,0.0000,0.0000,0.5263,0.3115
+garden level (garden median + IQR + shape),0,27,27,0.4074,-0.1676,0.3864,0.2143,0.3750,0.3421,0.2473
+garden level (garden median + IQR + shape),1,27,27,0.5185,-0.1143,0.4420,0.2222,0.2500,0.3618,0.2547
+garden level (garden median + IQR + shape),2,27,27,0.5556,-0.1489,0.4214,0.1667,0.1250,0.3553,0.2619
+garden level (garden median + IQR + shape),3,27,27,0.4074,-0.2414,0.3647,0.1667,0.2500,0.2961,0.2352
+garden level (garden median + IQR + shape),4,27,27,0.5185,-0.1143,0.4420,0.2222,0.2500,0.4408,0.2838

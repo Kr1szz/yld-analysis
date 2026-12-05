@@ -1,0 +1,191 @@
+{
+ "month": "2025-12",
+ "top_n": 20,
+ "inputs": {
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_01_NDRE.tif": [
+   2990003,
+   1796230385
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_01_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_02_NDRE.tif": [
+   3019283,
+   1796230123
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_02_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_03_NDRE.tif": [
+   3041299,
+   1796230774
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_03_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_04_NDRE.tif": [
+   3056311,
+   1796231004
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_04_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_05_NDRE.tif": [
+   2988228,
+   1796231037
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_05_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_06_NDRE.tif": [
+   2067481,
+   1796231088
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_06_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_07_empty.json": [
+   99,
+   1796231070
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_08_NDRE.tif": [
+   1611335,
+   1796231252
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_08_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_09_NDRE.tif": [
+   707479,
+   1796231176
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_09_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_10_NDRE.tif": [
+   2912221,
+   1796231466
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_10_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_11_NDRE.tif": [
+   2955653,
+   1796231478
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_11_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_12_NDRE.tif": [
+   2969090,
+   1796231640
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2023_12_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_01_NDRE.tif": [
+   3011835,
+   1796231654
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_01_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_02_NDRE.tif": [
+   3004875,
+   1796231952
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_02_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_03_NDRE.tif": [
+   3048197,
+   1796232028
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_03_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_04_NDRE.tif": [
+   3046021,
+   1796399260
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_04_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_05_NDRE.tif": [
+   3023489,
+   1796271555
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_05_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_06_NDRE.tif": [
+   1472187,
+   1796396448
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_06_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_07_empty.json": [
+   99,
+   1796233484
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_08_NDRE.tif": [
+   1922730,
+   1796232877
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_08_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_09_NDRE.tif": [
+   685334,
+   1796232973
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_09_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_10_NDRE.tif": [
+   2847581,
+   1796233424
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_10_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_11_NDRE.tif": [
+   2929805,
+   1796233706
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_11_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_12_NDRE.tif": [
+   2963201,
+   1796233875
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2024_12_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_01_NDRE.tif": [
+   2980120,
+   1796233988
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_01_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_02_NDRE.tif": [
+   3026182,
+   1796234044
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_02_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_03_NDRE.tif": [
+   3045570,
+   1796234111
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_03_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_04_NDRE.tif": [
+   3022554,
+   1796234174
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_04_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_05_NDRE.tif": [
+   2967446,
+   1796234227
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_05_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_06_NDRE.tif": [
+   496112,
+   1796234199
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_06_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_07_empty.json": [
+   99,
+   1796234237
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_08_NDRE.tif": [
+   750204,
+   1796234268
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_08_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_09_NDRE.tif": [
+   1091600,
+   1796234356
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_09_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_10_NDRE.tif": [
+   2947049,
+   1796234402
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_10_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_11_NDRE.tif": [
+   2965589,
+   1796234495
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_11_empty.json": null,
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_12_NDRE.tif": [
+   2977703,
+   1796234520
+  ],
+  "sentinel2/data/imagery/sulya/monthly/s2_2025_12_empty.json": null,
+  "outputs/sentinel2/sulya/models/clf_RandomForest.joblib": null,
+  "outputs/gardens/sulya/gardens.gpkg": [
+   24096768,
+   1796445706
+  ]
+ }
+}
