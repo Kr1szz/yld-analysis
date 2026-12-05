@@ -471,7 +471,7 @@ def lst_point_monthly(points: pd.DataFrame, years=C.YEARS, per_month: int = 4, l
     pad = 0.03
     bbox = [pts.lon.min() - pad, pts.lat.min() - pad, pts.lon.max() + pad, pts.lat.max() + pad]
     frames = [done] if len(done) else []
-    for month in pd.date_range(f"{min(years)}-01-01", f"{max(years)}-12-01", freq="MS"):
+    for month in pd.date_range(f"{min(years)}-01-01", min(f"{max(years)}-12-01", f"{C.LAST_MONTH}-01"), freq="MS"):
         key = month.strftime("%Y-%m")
         if key in have:
             continue

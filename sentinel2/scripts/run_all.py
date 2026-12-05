@@ -225,9 +225,7 @@ def step_maps(L, inside):
         figs += P.run_plantation_plots(pstate)
     stacks = {y: C.IMAGERY / f"s2_{y}_dry.tif" for y in C.YEARS}
     have = {y: p for y, p in stacks.items() if p.exists()}
-    if len(have) > 3:   # a start_year taluk: first, middle and last year keep the 3-panel layout
-        ys = sorted(have)
-        have = {y: have[y] for y in (ys[0], ys[len(ys) // 2], ys[-1])}
+    have = {y: have[y] for y in C.shown_years(have)}   # more than three years: first, middle and last
     idx = {y: {n: p.with_name(p.stem + f"_{n}.tif") for n in ("NDVI", "NDRE", "NDMI")} for y, p in have.items()}
     if have:
         maps += M.composite_maps(Lu, have, extent, points)

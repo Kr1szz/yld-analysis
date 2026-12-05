@@ -206,7 +206,7 @@ def _read(path, band=None):
 
 def m1_availability(log=print) -> pd.DataFrame:
     rows = []
-    start, end = f"{min(C.YEARS)}-01-01", f"{max(C.YEARS)}-12-01"
+    start, end = f"{min(C.YEARS)}-01-01", f"{C.LAST_MONTH}-01"
     s2 = C.TABLES / "monthly_raster_summary.csv"
     if s2.exists():
         t = pd.read_csv(s2, parse_dates=["date"])

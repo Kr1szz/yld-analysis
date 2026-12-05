@@ -29,7 +29,7 @@ import pandas as pd
 
 from . import config as C
 
-YEARS = C.YEARS   # 2018-2025
+YEARS = C.YEARS   # 2018-2026
 RECOVERY_MAX_DATES = 12
 RECOVERY_MAX_CLOUD = 100.01
 RECOVERY_BUFFER_PX = 1        # at 40 m: one pixel around cloud/shadow on scenes above 80 % cloud
@@ -138,15 +138,18 @@ def _radar_frame(df: pd.DataFrame, point_mean: pd.Series, vh_mean: pd.Series) ->
     return X
 
 
-def fill_points(opt: pd.DataFrame, s1: pd.DataFrame, index: str = "NDRE", start: str = "2023-01-01",
-                end: str = "2025-12-01") -> tuple[pd.DataFrame, pd.DataFrame]:
+def fill_points(opt: pd.DataFrame, s1: pd.DataFrame, index: str = "NDRE", start: str | None = None,
+                end: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Full point-month calendar for ``index``: observed values kept, gaps estimated by the method that did best
-    on held-out monsoon observations. Returns (filled table, validation metrics)."""
+    on held-out monsoon observations. Returns (filled table, validation metrics). The calendar spans the optical
+    table (first to last month, at most C.LAST_MONTH) unless ``start`` / ``end`` are given."""
     from sklearn.ensemble import HistGradientBoostingRegressor
 
     from .timeseries import decimal_years
     bad = opt["qa_contaminated"] if "qa_contaminated" in opt else pd.Series(False, index=opt.index)
     o = opt[~bad][["point_id", "date", index]].dropna()
+    start = start or f"{pd.Timestamp(opt.date.min()):%Y-%m}-01"
+    end = end or min(f"{pd.Timestamp(opt.date.max()):%Y-%m}-01", f"{C.LAST_MONTH}-01")
     cal = calendar(opt, start, end).merge(o, on=["point_id", "date"], how="left")
     cal = cal.merge(s1[["point_id", "date", *S1_COLS]], on=["point_id", "date"], how="left")
     cal["t"] = decimal_years(cal.date)

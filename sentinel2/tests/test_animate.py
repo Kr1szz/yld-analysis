@@ -16,7 +16,7 @@ from s2yld import config as C  # noqa: E402
 
 def test_months_run_from_the_2018_reference_year():
     m = A.months()
-    assert len(m) == 96 and m[0] == pd.Timestamp("2018-01-01") and m[-1] == pd.Timestamp("2025-12-01")
+    assert len(m) == 107 and m[0] == pd.Timestamp("2018-01-01") and m[-1] == pd.Timestamp("2026-11-01")
     assert A.BASELINE_YEAR == 2018 and A.PERSIST_WINDOW_MONTHS == 24
 
 

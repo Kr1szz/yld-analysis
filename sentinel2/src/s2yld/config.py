@@ -17,8 +17,20 @@ POINTS_CSV = RAW / "sringeri_points.csv"
 # Defined in sentinel2/aois.yaml (enabled AOIs -> AOIS, disabled templates -> AOI_TEMPLATES). Per-AOI names
 # and folders are bound by set_aoi(); modules read them at call time.
 AOIS_FILE = ROOT / "aois.yaml"
-DEFAULT_YEARS = tuple(range(2018, 2026))   # dry seasons 2018-2025 (2018: first usable S2 L2A year here); an AOI
+DEFAULT_YEARS = tuple(range(2018, 2027))   # dry seasons 2018-2026 (2018: first usable S2 L2A year here); an AOI
                                            # may set start_year in aois.yaml. Label years stay BASELINE/FINAL_YEAR.
+LAST_MONTH = "2026-11"                     # last complete month of data: monthly series and seasons end here
+
+
+def shown_years(years) -> list[int]:
+    """Years drawn side by side on a map: all of them up to three, else the first, middle and last."""
+    ys = sorted(years)
+    return ys if len(ys) <= 3 else [ys[0], ys[len(ys) // 2], ys[-1]]
+
+
+def season_complete(year: int, months) -> bool:
+    """False for a season that ends after LAST_MONTH (e.g. Oct-Dec 2026 on 5 December 2026)."""
+    return f"{year}-{max(months):02d}" <= LAST_MONTH
 
 
 def load_aois(path: Path = AOIS_FILE) -> tuple[str, dict, dict]:

@@ -56,7 +56,7 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 - **A weather-adjusted YLD proxy at taluk scale from free satellite data.** Published YLD detection relies on UAV or leaf-photograph imagery. Here red-edge decline is adjusted for rainfall and season and mapped only on arecanut.
 - **A confidence-graded arecanut map for Sringeri and Sulya from Sentinel-2.** The NRSC coffee-atlas workflow is adapted to arecanut at 10 m, together with the sampling design needed to turn it into accuracy-assessed acreage.
 - **Two documented negative results.** Gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. An earlier single-split estimate (κ 0.08 → 0.23) did not survive repeated, distinct spatial folds.
-- **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for every taluk (2018–2025), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
+- **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for every taluk (January 2018 – November 2026), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
 - **Leakage-free, reproducible evaluation.** Chronological hold-outs for time series, repeated blocked spatial CV with distinct partitions, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, and CI that also tests the QGIS plugin inside QGIS.
 
 ## Pipeline
@@ -176,7 +176,7 @@ An earlier single-split run reported κ 0.08 → 0.23. That figure was an artefa
 
 ![Robustness of the fusion result](outputs/combined/sringeri/experiments/figures/delta_kappa_by_variant.png)
 
-### Month by month (2018–2025)
+### Month by month (2018 – November 2026)
 
 Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the relative YLD-like decline on arecanut and rainfall change through the seasons. The strip under each map shows all 36 months and highlights the current one, so the trend stays readable through monsoon months without clear-sky imagery (shown in grey).
 

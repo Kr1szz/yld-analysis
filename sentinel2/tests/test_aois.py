@@ -27,7 +27,7 @@ def test_every_taluk_runs_from_2018_and_added_ones_only_when_named():
     for key in ("sringeri", "sulya", "koppa", "thirthahalli"):
         C.set_aoi(key)
         try:
-            assert C.YEARS == tuple(range(2018, 2026)) and C.IMAGERY == C.DATA / "imagery" / key
+            assert C.YEARS == tuple(range(2018, 2027)) and C.IMAGERY == C.DATA / "imagery" / key
         finally:
             C.set_aoi("sringeri")
     # the label years of the published model are not data years
@@ -35,7 +35,7 @@ def test_every_taluk_runs_from_2018_and_added_ones_only_when_named():
 
 
 def test_start_year_still_overrides(tmp_path):
-    assert C.years_for({"start_year": 2021}) == (2021, 2022, 2023, 2024, 2025)
+    assert C.years_for({"start_year": 2021}) == (2021, 2022, 2023, 2024, 2025, 2026)
     assert C.years_for({}) == C.DEFAULT_YEARS
 
 
@@ -44,7 +44,7 @@ def test_monthly_frames_start_in_2018_for_every_taluk():
     for key in ("sringeri", "koppa"):
         C.set_aoi(key)
         try:
-            assert str(A.months()[0].date()) == "2018-01-01" and str(A.months()[-1].date()) == "2025-12-01"
+            assert str(A.months()[0].date()) == "2018-01-01" and str(A.months()[-1].date()) == "2026-11-01"
         finally:
             C.set_aoi("sringeri")
 
@@ -75,3 +75,9 @@ def test_an_enabled_template_with_a_boundary_file(tmp_path):
                  "    boundary_file: data/boundaries/koppa.gpkg\n    enabled: true\n")
     _, enabled, templates = C.load_aois(y)
     assert enabled["koppa"]["boundary_file"] == "data/boundaries/koppa.gpkg" and not templates
+
+
+def test_last_month_and_shown_years():
+    assert C.LAST_MONTH == "2026-11"
+    assert C.shown_years(range(2018, 2027)) == [2018, 2022, 2026] and C.shown_years([2023, 2025]) == [2023, 2025]
+    assert C.season_complete(2026, (6, 7, 8, 9)) and not C.season_complete(2026, (10, 11, 12))

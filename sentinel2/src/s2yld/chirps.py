@@ -93,7 +93,7 @@ def _append(path: Path, new: list[pd.DataFrame], done: pd.DataFrame) -> pd.DataF
     return out
 
 
-def fetch_monthly(start: str = "1991-01", end: str = "2026-10", log=print) -> pd.DataFrame:
+def fetch_monthly(start: str = "1991-01", end: str = C.LAST_MONTH, log=print) -> pd.DataFrame:
     """Monthly totals for every cell of the taluk window (cached, resumable; months not yet published stop it)."""
     p = monthly_path()
     done = pd.read_csv(p, parse_dates=["date"]) if p.exists() else pd.DataFrame()
