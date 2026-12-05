@@ -98,3 +98,5 @@ qgis_plugin/dist/
 dataset.csv
 # QGIS style database written next to the cwd by a bare QgsApplication
 symbology-style.db
+# Animation previews rendered while downloads run (the full animate step replaces them)
+outputs/sentinel2/*/animations_preview/

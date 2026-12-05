@@ -387,10 +387,10 @@ def step_comparison(L):
             .round(3).to_string(index=False))
 
 
-def step_animate(L, workers: int):
+def step_animate(L, workers: int, preview: bool = False):
     from s2yld import animate as A
     from s2yld import maps as M
-    res = A.run(M.project_layers(L), log=log, workers=workers)
+    res = A.run(M.project_layers(L), log=log, workers=workers, preview=preview)
     for name, path in res["gifs"].items():
         log(f"animation {name} -> {path.relative_to(ROOT.parent)}")
     log(f"monthly summary -> {res['summary'].relative_to(ROOT.parent)}")
@@ -528,6 +528,9 @@ def main(argv=None):
     ap.add_argument("--yld-labels-file", type=Path, default=None,
                     help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
     ap.add_argument("--workers", type=int, default=3, help="months downloaded in parallel by the animate step")
+    ap.add_argument("--preview", action="store_true",
+                    help="animate: render from the cached months while downloads run (no download; GIFs to "
+                         "animations_preview/; months not on disk drawn as 'not downloaded yet')")
     ap.add_argument("--label-years", default=None, metavar="BASE,FINAL",
                     help="proxy-label years (default 2023,2025 = the published run); predictors are the two years "
                          "before FINAL. Non-default years or --point-source pc write to outputs/temporal/<taluk>/")
@@ -600,7 +603,7 @@ def main(argv=None):
         if "comparison" in steps:
             step_comparison(L)
         if "animate" in steps:
-            step_animate(L, args.workers)
+            step_animate(L, args.workers, args.preview)
         if "features" in steps:
             step_features(L)
         if "monsoon" in steps:
