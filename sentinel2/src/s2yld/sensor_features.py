@@ -251,12 +251,67 @@ def add_derived(X: pd.DataFrame) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------- registry
-POINT_BUILDERS = {"s1": s1_point_features, "s3opt": s3opt_point_features, "lst": lst_point_features}
-PIXEL_BUILDERS = {"s1": s1_pixel_features, "s3opt": s3opt_pixel_features, "lst": lst_pixel_features}
+# Improvements round: static feature groups (imported lazily; those modules use the helpers above)
+def _hydro_points(points, canopy_ids=None):
+    from .drainage_features import point_features as f
+    return f(points)
+
+
+def _hydro_pixels(grid, canopy_flat=None):
+    from .drainage_features import pixel_features as f
+    return f(grid)
+
+
+def _ts_points(points, canopy_ids=None):
+    from .timeseries import point_features as f
+    return f(points)
+
+
+def _ts_pixels(grid, canopy_flat=None):
+    from .timeseries import pixel_features as f
+    return f(grid)
+
+
+def _rain_points(points, canopy_ids=None):
+    from .rain_features import point_features as f
+    return f(points)
+
+
+def _rain_pixels(grid, canopy_flat=None):
+    from .rain_features import pixel_features as f
+    return f(grid)
+
+
+def _rain_names():
+    from .rain_features import feature_names as f
+    return f()
+
+
+def _hydro_names():
+    from .drainage_features import feature_names as f
+    return f()
+
+
+def _ts_names():
+    from .timeseries import FEATURE_ORDER
+    return list(FEATURE_ORDER)
+
+
+def _spread_names():
+    from .spread import NEIGHBOUR_FEATURES
+    return list(NEIGHBOUR_FEATURES)
+
+
+POINT_BUILDERS = {"s1": s1_point_features, "s3opt": s3opt_point_features, "lst": lst_point_features,
+                  "hydro": _hydro_points, "timeseries": _ts_points, "rain": _rain_points}
+PIXEL_BUILDERS = {"s1": s1_pixel_features, "s3opt": s3opt_pixel_features, "lst": lst_pixel_features,
+                  "hydro": _hydro_pixels, "timeseries": _ts_pixels, "rain": _rain_pixels}
+FOLD_GROUPS = C.FOLD_FEATURE_GROUPS   # built inside each CV fold, never here
 
 
 def feature_names(sensors) -> list[str]:
-    names = {"s1": s1_feature_names, "s3opt": s3opt_feature_names, "lst": lst_feature_names}
+    names = {"s1": s1_feature_names, "s3opt": s3opt_feature_names, "lst": lst_feature_names,
+             "hydro": _hydro_names, "timeseries": _ts_names, "spread": _spread_names, "rain": _rain_names}
     return [n for s in extra_sensors(sensors) for n in names[s]()]
 
 
@@ -264,15 +319,19 @@ def extra_sensors(sensors) -> list[str]:
     return [s for s in sensors if s != "s2"]
 
 
+def static_groups(sensors) -> list[str]:
+    return [s for s in extra_sensors(sensors) if s not in FOLD_GROUPS]
+
+
 def point_features(sensors, points: pd.DataFrame, canopy_ids) -> pd.DataFrame | None:
     """Extra-sensor features at the points for a sensor set (None for Sentinel-2 alone)."""
-    parts = [POINT_BUILDERS[s](points, canopy_ids) for s in extra_sensors(sensors)]
+    parts = [POINT_BUILDERS[s](points, canopy_ids) for s in static_groups(sensors)]
     return pd.concat(parts, axis=1) if parts else None
 
 
 def pixel_features(sensors, grid: dict, canopy_flat: np.ndarray) -> dict[str, np.ndarray]:
     cols = {}
-    for s in extra_sensors(sensors):
+    for s in static_groups(sensors):
         cols.update(PIXEL_BUILDERS[s](grid, canopy_flat))
     return cols
 

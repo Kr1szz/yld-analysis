@@ -65,6 +65,41 @@ python scripts/run_all.py --aoi all --step comparison
 
 Sentinel-3 cells (~300 m optical, ~1 km LST) span many gardens: they are covariates and a comparison, never garden-level maps. The Sentinel-3 readers follow the product structure recorded in `../docs/references/s3_product_inspection.md` (`scripts/inspect_s3.py`).
 
+## Feature extraction: drainage, spread and time series (opt-in)
+
+The `features` step builds three groups of covariates and their maps. The classifier variants that use them run through the `experiments` step like the sensor sets (`--variants hydro,spread,hydro_spread,timeseries`; registry `config.FEATURE_SETS`).
+
+| Group | Module | Layers / features | Data |
+|---|---|---|---|
+| Drainage and waterlogging | `hydro.py`, `waterways.py`, `soil.py`, `drainage_features.py` | `twi`, `flow_acc_log`, `hand`, `dist_drainage_m`, `dist_stream_m`, `soil_clay_0_30`, `soil_sand_0_30` → `anc_hydro.tif`, `anc_soil.tif` | Copernicus DEM (hydrology at 30 m: priority-flood fill, D8, TWI = ln(a/tan β) with slope floor 0.001, HAND to drainage cells with ≥ 0.5 km² upstream); OSM `waterway=river\|stream\|canal\|drain` (cached GeoPackage); SoilGrids 2.0 WCS, 250 m |
+| Spread | `spread.py` | `nb_atrisk_share_{1,2,5}km`, `nb_atrisk_idw`, `nb_dist_atrisk_m`; Gi* and local Moran hotspots | Training labels only, computed inside every CV fold through the `fold_features` hook of `models.run_classification` (a test point never sees its own or any other test label) |
+| Time series | `timeseries.py` | 19 features: harmonic mean, trend, two amplitudes/phases and residual SD of NDRE and NDVI, Theil–Sen slope, largest negative NDRE break, valid months → `ts_features.tif` | Cached monthly composites (40 m), 2023-01 to 2024-04 (before the label period) |
+
+```bash
+python scripts/run_all.py --aoi all --step features                     # rasters, maps, figures, report
+python scripts/run_all.py --aoi sringeri --step experiments --variants hydro,spread,hydro_spread,timeseries
+```
+
+Points and pixels read the same rasters with the same nearest-cell rule, so a point and the pixel containing it get identical values. Layers that cannot be built (OSM or SoilGrids unreachable) are left out of the feature list, never filled. Outputs: `../outputs/features/<taluk>/` (maps 15–19, figures, `tables/hotspot_summary.csv`, `report.md`); variants under `../outputs/experiments/<taluk>/<variant>/`. Sulya has no labelled points, so it gets the maps, the grid hotspots and the `hydro` plantation variant only.
+
+## Monsoon cloud gaps (opt-in)
+
+June–September scenes over the Western Ghats are almost entirely cloud: the standard monthly rule (scenes below 80 % cloud, the 4 clearest dates) keeps 0–2 dates a month and July is usually empty. The `monsoon` step deals with the gaps in three layers, all kept separate from the default products:
+
+| Layer | What it does | Where |
+|---|---|---|
+| 1. Recover real observations | Rebuilds Jun–Sep composites from every acquisition (up to 12 dates, no scene cloud limit). Pixels are still SCL-masked, and on dates where every tile is above 80 % cloud the mask is grown by one 40 m pixel against cloud and shadow edges. A date the standard rule keeps is never masked further, so recovery only adds observations. | `data/imagery/<aoi>/monthly_recovered/`, `tables/monsoon_recovery_rasters.csv` |
+| 2. Radar estimate | For point-months still missing, a gradient-boosted model of NDRE/NDVI from Sentinel-1 VV, VH, VH/VV, RVI, month and the point's dry-season mean. Validated leave-one-monsoon-season-out on the monsoon observations that do exist. | `data/raw/<aoi>_points_gapfilled.csv` |
+| 3. Harmonic / point-mean fallback | Months without radar get the next-best method in the validation ranking. | same file |
+
+Every value in the filled table carries `source_<index>` (`observed`, `radar`, `harmonic`, `point mean`) and `est_rmse_<index>` (0 for observations, the validation RMSE for estimates). Sringeri validation on 229 held-out monsoon observations: NDRE RMSE 0.054 with radar, against 0.060 for the point mean and 0.061 for the harmonic fit (monsoon NDRE SD 0.076). Estimates are for continuity and display (time-series plots, animations). They are **not** used for labels, month-to-month change or the default training, which still use observations only.
+
+```bash
+python scripts/run_all.py --aoi all --step monsoon     # needs the s1 step's point table for the radar layer
+```
+
+Outputs: `../outputs/gapfill/<taluk>/` (tables, `figures/monsoon_recovery_coverage.png`, `monsoon_fill_validation.png`, `monsoon_example_series.png`, `report.md`). Sulya has no labelled points, so it gets the raster recovery only.
+
 ## Labelling workflow: turn the first-pass arecanut map into an assessed map
 
 1. Run `--step plantation`. It writes `outputs/sentinel2/<taluk>/labelling/` (at the repository root), containing about 300 stratified random points:

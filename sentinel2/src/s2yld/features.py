@@ -45,7 +45,7 @@ def classification_features(df: pd.DataFrame) -> pd.DataFrame:
         feats.append(f)
     out = pd.concat(feats, axis=1)
     for ix in POINT_INDICES:
-        out[f"d{ix}_23_24"] = s24[ix] - s23[ix]
+        out[f"d{ix}_{C.BASELINE_YEAR % 100:02d}_{C.MID_YEAR % 100:02d}"] = s24[ix] - s23[ix]
     out.attrs["years_used"] = [C.BASELINE_YEAR, C.MID_YEAR]
     return out
 

@@ -124,14 +124,17 @@ def show(ax, img, meta, **kw):
     return ax.imshow(img, extent=M._raster_extent(meta), interpolation="nearest", zorder=1, **kw)
 
 
-def frame(fig, axes_flat, inset, lax, L, extent, titles, cbar=None, cbar_label="", handles=()):
+def frame(fig, axes_flat, inset, lax, L, extent, titles, cbar=None, cbar_label="", handles=(), legend_y=0.70,
+          cbar_ticks=None):
     for i, (ax, t) in enumerate(zip(axes_flat, titles)):
         M.finish_frame(ax, L, extent, t, label_taluks=(i == 0))
     M.add_locator(inset, L, extent)
-    y = 0.70
+    y = legend_y
     if cbar is not None:
         cax = lax.inset_axes([0.05, 0.86, 0.8, 0.05])
-        fig.colorbar(cbar, cax=cax, orientation="horizontal", label=cbar_label)
+        cb = fig.colorbar(cbar, cax=cax, orientation="horizontal", label=cbar_label)
+        if cbar_ticks is not None:
+            cb.set_ticks(cbar_ticks)
     lax.legend(handles=list(M.boundary_legend_handles()) + list(handles), loc="upper left",
                bbox_to_anchor=(0, y), alignment="left")
 
@@ -506,7 +509,7 @@ def _priority_agreement(L, extent, out_dir):
     if not base.exists():
         return []
     sets = {"baseline": base}
-    sets.update({v: C.IMAGERY / f"risk_probability_RandomForest_{v}.tif" for v in C.SENSOR_SETS
+    sets.update({v: C.IMAGERY / f"risk_probability_RandomForest_{v}.tif" for v in C.VARIANT_SETS
                  if (C.IMAGERY / f"risk_probability_RandomForest_{v}.tif").exists()})
     if len(sets) < 2:
         return []
@@ -547,7 +550,7 @@ def experiment_maps(L, extent, variant: str) -> list[Path]:
         cls, meta = read(final_p)
         cls = np.nan_to_num(cls).astype("uint8")
         area = pd.read_csv(tdir / "plantation_acreage.csv") if (tdir / "plantation_acreage.csv").exists() else None
-        sensors = "+".join(C.SENSOR_SETS[variant][0])
+        sensors = "+".join(C.VARIANT_SETS[variant][0])
         with maps_dir(mdir):
             if area is not None:
                 out.append(M.landcover_map(L, cls, meta, extent, area, "map_11_landcover_final",

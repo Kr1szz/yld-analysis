@@ -353,7 +353,7 @@ def write_grid(path: Path, layers: dict[str, np.ndarray], grid: dict, tags: dict
 
 
 def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, log=print,
-                    counts_only: bool = False) -> tuple[Path | None, list[dict]]:
+                    counts_only: bool = False, cap: int = C.S3_MAX_SCENES_PER_SEASON) -> tuple[Path | None, list[dict]]:
     """Seasonal median composite of one product (cached). Returns (path or None, scenes used)."""
     from .s1 import season_range
     product = PRODUCTS[key]
@@ -362,7 +362,7 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
     if out.exists():
         return out, []
     start, end = season_range(year, season)
-    items = choose(search(product, bbox_lonlat, start, end),
+    items = choose(search(product, bbox_lonlat, start, end), cap=cap,
                    overpass=C.S3_LST_OVERPASS if key == "lst" else None)
     if not items:
         log(f"  WARNING: no {key.upper()} scenes for {start}..{end}")

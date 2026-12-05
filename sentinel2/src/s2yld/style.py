@@ -16,8 +16,8 @@ AXIS = "#c3c2b7"
 
 # Categorical slots 1-3 (validated all-pairs in light mode) for the three model families.
 MODEL_COLORS = {"RandomForest": "#2a78d6", "SVM": "#eb6834", "SVR": "#eb6834", "AdaBoost": "#1baf7a",
-                "Persistence": MUTED}
-MODEL_ORDER = ["RandomForest", "SVM", "SVR", "AdaBoost", "Persistence"]
+                "Logistic": "#8a63c9", "Persistence": MUTED}   # Logistic: the Phase F baseline (evaluation only)
+MODEL_ORDER = ["RandomForest", "SVM", "SVR", "AdaBoost", "Logistic", "Persistence"]
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a"]
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 

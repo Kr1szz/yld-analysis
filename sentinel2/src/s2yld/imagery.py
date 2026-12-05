@@ -122,6 +122,14 @@ def dedupe_items(items):
     return [v[1] for v in best.values()]
 
 
+def buffer_day(tile_cloud_covers) -> bool:
+    """Monsoon recovery buffers a date's SCL mask only when every tile of that date is at or above the standard
+    ``MONTHLY_MAX_CLOUD`` limit. A date the standard rule keeps (any tile below it) is never masked further, so
+    recovery only ever adds observations."""
+    cc = [float(c) for c in tile_cloud_covers]
+    return bool(cc) and min(cc) >= MONTHLY_MAX_CLOUD
+
+
 def search_items(bbox_lonlat, start: str, end: str, max_cloud: float = C.S2_MAX_CLOUD, max_items: int = 12):
     import pystac_client
     cat = pystac_client.Client.open(C.STAC_URL)
@@ -323,13 +331,18 @@ def monthly_paths(year: int, month: int, out_dir: Path | None = None) -> dict[st
 
 
 def build_monthly_indices(year: int, month: int, bounds_utm, inside_mask_fn=None, out_dir: Path | None = None,
-                          resolution: int = MONTHLY_RESOLUTION, max_dates: int = MONTHLY_MAX_DATES) -> dict:
+                          resolution: int = MONTHLY_RESOLUTION, max_dates: int = MONTHLY_MAX_DATES,
+                          max_cloud: float = MONTHLY_MAX_CLOUD, buffer_px: int = 0) -> dict:
     """Cloud-masked median composite of one calendar month: NDVI, NDRE and a NIR/Red/Green FCC stack.
 
     Writes ``s2_<year>_<MM>_{NDVI,NDRE}.tif`` (float32) and ``s2_<year>_<MM>_fcc.tif`` (int16 reflectance x 1e4,
     bands B08/B04/B03). Months without scenes, or with less than ``MONTHLY_MIN_VALID`` clear pixels inside the
     taluk (``inside_mask_fn(meta) -> bool array``), are recorded as ``s2_<year>_<MM>_empty.json`` instead.
     Existing outputs are reused, so an interrupted run resumes.
+
+    Monsoon recovery (``monsoon.recover_monthly``) passes ``max_cloud`` > 100 (every acquisition), more dates and
+    ``buffer_px`` > 0: on scenes above the standard ``MONTHLY_MAX_CLOUD`` limit, pixels within ``buffer_px`` of a
+    masked SCL pixel are dropped as well (hazy cloud edges). The defaults build the published composites.
     """
     import json
 
@@ -355,21 +368,59 @@ def build_monthly_indices(year: int, month: int, bounds_utm, inside_mask_fn=None
         p["empty"].write_text(json.dumps(info))
         return {"year": year, "month": month, "empty": True, **info}
 
-    items = search_items(_utm_to_lonlat_bbox(bounds_utm), start, end, max_cloud=MONTHLY_MAX_CLOUD,
-                         max_items=max_dates)
+    items = search_items(_utm_to_lonlat_bbox(bounds_utm), start, end, max_cloud=max_cloud, max_items=max_dates)
     if not items:
         return empty("no Sentinel-2 scenes below the scene cloud limit", n_dates=0, valid_fraction=0.0)
     baselines = sorted({float(it.properties.get("s2:processing_baseline", "0")) for it in items})
-    if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
-        raise RuntimeError(f"Mixed processing baselines in {start}..{end}: {baselines}")
+    mixed = any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines)
+    day_base = {}
+    if mixed:
+        # Pre-2022 archive months mix original (< 04.00, no offset) and reprocessed (>= 04.00, +1000 DN) items.
+        # Each date keeps its newest-baseline tiles only and gets its own offset; single-baseline months (all
+        # published composites) take the unchanged path below.
+        bp = lambda it: float(it.properties.get("s2:processing_baseline", "0"))   # noqa: E731
+        for it in items:
+            day_base[it.datetime.date()] = max(day_base.get(it.datetime.date(), 0.0), bp(it))
+        items = [it for it in items if bp(it) == day_base[it.datetime.date()]]
+
+    def refl(ds, b):
+        if not mixed:
+            return dn_to_reflectance(ds[b], min(baselines))
+        days = pd.to_datetime(ds.time.values).date
+        off = xr.DataArray([C.BOA_OFFSET if day_base.get(d, 0.0) >= 4.0 else 0 for d in days], dims="time",
+                           coords={"time": ds.time})
+        dn = ds[b].astype("float32")
+        return ((dn - off) / C.QUANTIFICATION).where(dn > 0)
     n_dates = len({it.datetime.date() for it in items})
-    ds = odc_load(_sign_items(items), bands=MONTHLY_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
-                  x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]), groupby="solar_day",
-                  chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
+    def load(its):
+        return odc_load(_sign_items(its), bands=MONTHLY_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
+                        x=(bounds_utm[0], bounds_utm[2]), y=(bounds_utm[1], bounds_utm[3]), groupby="solar_day",
+                        chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
+
     # read errors raise and the month is retried: an unreadable scene must never look like cloud
-    valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
-    comp = xr.Dataset({b: dn_to_reflectance(ds[b], min(baselines)).where(valid).median("time", skipna=True)
-                       for b in MONTHLY_BANDS}).compute()
+    if buffer_px <= 0:   # the standard rule (published composites): one fused slice per acquisition day
+        ds = load(items)
+        valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
+        comp = xr.Dataset({b: refl(ds, b).where(valid).median("time", skipna=True)
+                           for b in MONTHLY_BANDS}).compute()
+    else:
+        # Monsoon recovery: every MGRS tile is its own slice. Fusing a clear tile with a cloudy one of the same
+        # day lets the cloudy tile win where they overlap; per tile, every clear observation reaches the median.
+        # The SCL mask of a tile-day above MONTHLY_MAX_CLOUD is grown by ``buffer_px`` against cloud/shadow edges;
+        # a tile the standard rule keeps is never masked further.
+        from scipy.ndimage import binary_dilation
+        slices = []
+        for tile in sorted({it.properties.get("s2:mgrs_tile", "") for it in items}):
+            its = [it for it in items if it.properties.get("s2:mgrs_tile", "") == tile]
+            cc = {it.datetime.date(): it.properties.get("eo:cloud_cover", 0) for it in its}
+            ds = load(its)
+            bad = np.isin(ds["SCL"].values, list(C.SCL_MASK_CLASSES))
+            for t, day in enumerate(pd.to_datetime(ds.time.values).date):
+                if buffer_day([cc.get(day, 0)]):
+                    bad[t] = binary_dilation(bad[t], iterations=buffer_px)
+            valid = xr.DataArray(~bad, coords=ds["SCL"].coords, dims=ds["SCL"].dims)
+            slices.append(xr.Dataset({b: refl(ds, b).where(valid) for b in MONTHLY_BANDS}))
+        comp = xr.concat(slices, dim="time").median("time", skipna=True).compute()
     xs, ys = comp.x.values, comp.y.values
     res = float(xs[1] - xs[0])
     transform = rasterio.transform.from_origin(xs[0] - res / 2, ys[0] + res / 2, res, res)
@@ -381,7 +432,10 @@ def build_monthly_indices(year: int, month: int, bounds_utm, inside_mask_fn=None
         return empty(f"clear fraction {vf:.3f} below {MONTHLY_MIN_VALID}", n_dates=n_dates, valid_fraction=vf)
     tags = {"year": str(year), "month": str(month), "n_dates": str(n_dates), "valid_fraction": f"{vf:.4f}",
             "processing_baselines": ",".join(map(str, baselines)),
-            "source": "Sentinel-2 L2A, Microsoft Planetary Computer; SCL-masked monthly median"}
+            **({"baseline_handling": "mixed month: newest baseline per date, BOA offset per date"} if mixed else {}),
+            "source": "Sentinel-2 L2A, Microsoft Planetary Computer; SCL-masked monthly median",
+            **({"scene_rule": f"all scenes up to {min(max_cloud, 100):.0f} % cloud, {buffer_px} px SCL buffer above "
+                              f"{MONTHLY_MAX_CLOUD} %"} if buffer_px or max_cloud != MONTHLY_MAX_CLOUD else {})}
     b3, b4, b5, b8 = (comp[b].values.astype("float32") for b in MONTHLY_BANDS)
     for name, arr in (("NDVI", ndvi(b8, b4)), ("NDRE", ndre(b8, b5))):
         _write_single(np.asarray(arr, dtype="float32"), meta, p[name], name)

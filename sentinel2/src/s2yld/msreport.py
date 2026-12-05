@@ -155,8 +155,8 @@ def variant_report(variant: str) -> Path | None:
     base = C.variant_dir(variant)
     if not base.exists():
         return None
-    sensors = "+".join(C.SENSOR_SETS[variant][0])
-    lines = [f"# {C.TALUK_NAME}: sensor set `{variant}` ({sensors})", "", C.SENSOR_SETS[variant][1] + ".", "",
+    sensors = "+".join(C.VARIANT_SETS[variant][0])
+    lines = [f"# {C.TALUK_NAME}: sensor set `{variant}` ({sensors})", "", C.VARIANT_SETS[variant][1] + ".", "",
              "Compared with the published Sentinel-2 baseline on identical points, folds, repeats, seeds and grids. "
              "Descriptive results on proxy labels.", ""]
     lines += ["## Maps", ""] + _embed((base / "maps").glob("*.png"), base, CAPTIONS)
@@ -197,8 +197,8 @@ def experiments_taluk_report() -> Path | None:
                     cols=["run", "model", "metric", "baseline_mean", "fused_mean", "delta", "ci_low", "ci_high"])
     fig = list((base / "figures").glob("*.png")) if (base / "figures").exists() else []
     lines += _embed(fig, base, FIG_CAPTIONS)
-    variants = sorted(p.name for p in base.iterdir() if p.is_dir() and p.name in C.SENSOR_SETS)
-    lines += ["## Variants", ""] + [f"- [{v}]({v}/report.md): {C.SENSOR_SETS[v][1]}" for v in variants] + [""]
+    variants = sorted(p.name for p in base.iterdir() if p.is_dir() and p.name in C.VARIANT_SETS)
+    lines += ["## Variants", ""] + [f"- [{v}]({v}/report.md): {C.VARIANT_SETS[v][1]}" for v in variants] + [""]
     lines += ["## Caveats", "", "- All differences are descriptive (proxy labels, one outcome year, small samples); "
               "none is claimed significant.", "- Proxy and weak labels come from Sentinel-2, which favours it."]
     if not C.HAS_POINTS:

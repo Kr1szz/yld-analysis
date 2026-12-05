@@ -137,12 +137,24 @@ def yld_inputs() -> dict:
 
 def yld_variant_X(variant: str, X_base: pd.DataFrame, points: pd.DataFrame, canopy_ids) -> pd.DataFrame:
     from .sensor_features import add_derived, point_features
-    sensors = C.SENSOR_SETS[variant][0]
+    sensors = C.VARIANT_SETS[variant][0]
     extra = point_features(sensors, points, canopy_ids)
     if "s2" in sensors:
         X = X_base.join(extra) if extra is not None else X_base.copy()
         return add_derived(X)
     return extra.reindex(X_base.index)  # same point order as the baseline -> identical folds
+
+
+def spread_hook():
+    """Per-fold neighbourhood features from training labels only (coordinates projected to metres)."""
+    import geopandas as gpd
+
+    from .spread import fold_features
+
+    def hook(coords_lonlat, y, tr, te):
+        g = gpd.GeoSeries(gpd.points_from_xy(coords_lonlat[:, 0], coords_lonlat[:, 1]), crs=C.WGS84).to_crs(C.UTM)
+        return fold_features(np.column_stack([g.x, g.y]), np.asarray(y), tr, te)
+    return hook
 
 
 def run_yld(variants=YLD_VARIANTS, repeats: int = C.CV_REPEATS, jobs: int = -1, log=log_default) -> dict:
@@ -166,8 +178,9 @@ def run_yld(variants=YLD_VARIANTS, repeats: int = C.CV_REPEATS, jobs: int = -1, 
             except FileNotFoundError as exc:
                 log(f"  YLD {v}: skipped ({exc})")
                 continue
-            log(f"YLD {v}: {X.shape[1]} features")
-            res = run_classification(X, labels, repeats, n_jobs=jobs)
+            hook = spread_hook() if set(C.VARIANT_SETS[v][0]) & set(C.FOLD_FEATURE_GROUPS) else None
+            log(f"YLD {v}: {X.shape[1]} features" + (" + neighbourhood context inside each fold" if hook else ""))
+            res = run_classification(X, labels, repeats, n_jobs=jobs, fold_features=hook)
         results[v] = res
         tdir = C.variant_dir(v, "tables")
         tdir.mkdir(parents=True, exist_ok=True)
@@ -177,7 +190,7 @@ def run_yld(variants=YLD_VARIANTS, repeats: int = C.CV_REPEATS, jobs: int = -1, 
         X.to_csv(tdir / "classification_features.csv", index_label="point_id")
         if "permutation" in res and res["permutation"] is not None:
             res["permutation"].to_csv(tdir / "classification_permutation_importance.csv")
-        new = [f for f in feature_names(C.SENSOR_SETS[v][0]) if f in X] if extra_sensors(C.SENSOR_SETS[v][0]) else []
+        new = [f for f in feature_names(C.VARIANT_SETS[v][0]) if f in X] if extra_sensors(C.VARIANT_SETS[v][0]) else []
         if new:
             mt = missingness_train_test(X, labels, new, repeats).assign(variant=v)
             mt.to_csv(tdir / "missingness_train_vs_test.csv", index=False)
@@ -190,7 +203,7 @@ def run_yld(variants=YLD_VARIANTS, repeats: int = C.CV_REPEATS, jobs: int = -1, 
                     boots.append({**paired_bootstrap(base["oof"], res["oof"], model, metric), "variant": v})
     out = C.EXP_OUT / "tables"
     out.mkdir(parents=True, exist_ok=True)
-    order = YLD_VARIANTS  # earlier runs of other variants are kept (same baseline, same folds)
+    order = YLD_VARIANTS + tuple(C.FEATURE_SETS)  # earlier runs of other variants are kept (same folds)
     summary = write_merged(pd.concat(rows, ignore_index=True), out / "yld_variant_summary.csv", order)
     if deltas:
         write_merged(pd.concat(deltas, ignore_index=True), out / "yld_paired_fold_deltas.csv", order)
@@ -219,7 +232,10 @@ def yld_risk_maps(results: dict, inputs: dict, L, log=log_default) -> dict:
     for v, res in results.items():
         if v == "baseline" or not res.get("final"):
             continue
-        sensors = C.SENSOR_SETS[v][0]
+        sensors = C.VARIANT_SETS[v][0]
+        if set(sensors) & set(C.FOLD_FEATURE_GROUPS):
+            log(f"  risk maps {v}: skipped (label-derived neighbourhood features have no wall-to-wall layer)")
+            continue
         try:
             out[v] = predict_risk_rasters(res["final"], res["features"], stacks, wx, inputs["points"], L,
                                           mask10=mask10, sensors=sensors, out_dir=C.variant_dir(v, "tables"),
@@ -232,6 +248,7 @@ def yld_risk_maps(results: dict, inputs: dict, L, log=log_default) -> dict:
 
 # ----------------------------------------------------------------------------- plantation map
 S2_GROUP_PREFIXES = ("dry_", "post_", "diff_", "tex_")
+HYDRO_PREFIXES = ("twi", "flow_acc_log", "hand", "dist_drainage_m", "dist_stream_m", "soil_")
 
 
 def plantation_extra_layers(sensors, grid: dict) -> dict[str, np.ndarray]:
@@ -263,6 +280,12 @@ def plantation_extra_layers(sensors, grid: dict) -> dict[str, np.ndarray]:
             add(f"s3_{ix.lower()}", index_path(C.PLANTATION_YEAR, "dry", ix), ix)
         for b in ("OTCI", "GIFAPAR"):
             add(f"s3_{b.lower()}", composite_path("lfr", C.PLANTATION_YEAR, "dry"), b)
+    if "hydro" in sensors:
+        from .drainage_features import layers as hydro_layers
+        if not hydro_layers():
+            raise FileNotFoundError("anc_hydro.tif is missing")
+        for name, path, band in hydro_layers():
+            add(name, path, band)
     if "lst" in sensors:
         p = composite_path("lst", C.PLANTATION_YEAR, "dry")
         add("lst_mean", p, "LST")
@@ -282,6 +305,8 @@ def plantation_columns(all_columns, sensors) -> list[str]:
             keep = "s3opt" in sensors
         elif c.startswith("lst_"):
             keep = "lst" in sensors
+        elif c.startswith(HYDRO_PREFIXES):
+            keep = "hydro" in sensors
         else:
             keep = "s2" in sensors  # any other spectral-derived column travels with Sentinel-2
         if keep:
@@ -317,7 +342,7 @@ def run_plantation_variant(boundaries: dict, variant: str, log=log_default) -> d
 
     from .plantation import (CLASS_IDS, Base, acreage, base_weak_labels, features_at, grade_arecanut, predict_map,
                              refine, sample_training, train_models, write_class_raster, write_conf_raster)
-    sensors = C.SENSOR_SETS[variant][0]
+    sensors = C.VARIANT_SETS[variant][0]
     dry = C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif"
     post = C.IMAGERY / f"s2_{C.PLANTATION_YEAR - 1}_post.tif"
     s1_pub = C.IMAGERY / f"anc_s1_{C.PLANTATION_YEAR}_dry.tif"
@@ -376,7 +401,7 @@ def run_plantation(boundaries: dict, variants=PLANT_VARIANTS, log=log_default) -
     if len(out):
         t = C.EXP_OUT / "tables"
         t.mkdir(parents=True, exist_ok=True)
-        out = write_merged(out, t / "plantation_variant_summary.csv", PLANT_VARIANTS)
+        out = write_merged(out, t / "plantation_variant_summary.csv", PLANT_VARIANTS + tuple(C.FEATURE_SETS))
     return out
 
 
