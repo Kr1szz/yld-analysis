@@ -98,6 +98,18 @@ MONSOON_MAX_CLOUD = 100.01
 MONSOON_BUFFER_PX = 3
 
 
+def read_or_skip(fn, day, ids: list[str], unreadable: list, log=print):
+    """``fn()`` with the network retries; a day still unreadable after them (a damaged file on the server) is
+    recorded in ``unreadable`` and skipped (None), never treated as cloud."""
+    from .s1 import _with_retries
+    try:
+        return _with_retries(fn, log)
+    except Exception as exc:  # noqa: BLE001
+        unreadable.extend(ids)
+        log(f"  S2 points: {day} unreadable after retries, skipped ({', '.join(ids)}: {exc!s:.60})")
+        return None
+
+
 def build(points: pd.DataFrame, start: str = "2023-01", end: str = "2026-12", max_dates: int = MAX_DATES,
           log=print) -> pd.DataFrame:
     """Point-month table for every month from ``start`` to ``end`` (cached, resumable)."""
@@ -128,7 +140,7 @@ def build(points: pd.DataFrame, start: str = "2023-01", end: str = "2026-12", ma
         cap, n_dates = (MONSOON_MAX_CLOUD, MONSOON_MAX_DATES) if monsoon else (MONTHLY_MAX_CLOUD, max_dates)
         items = _with_retries(lambda: search_items(bbox, month.strftime("%Y-%m-%d"), last,
                                                    max_cloud=cap, max_items=n_dates), log)
-        per_scene = []
+        per_scene, unreadable = [], []
         for day in sorted({it.datetime.date() for it in items}):
             day_items = [it for it in items if it.datetime.date() == day]
             baseline = min(float(it.properties.get("s2:processing_baseline", "0")) for it in day_items)
@@ -152,20 +164,28 @@ def build(points: pd.DataFrame, start: str = "2023-01", end: str = "2026-12", ma
                 stack = {b: ds[b].values for b in GEE_TO_PC.values()}
                 return scene_values(stack, ds["SCL"].values, r, c, baseline, buffer_px=buf)
 
+            ids = [it.id for it in day_items]
             if not monsoon:   # standard rule: the day's tiles fused, as in the monthly composites
-                per_scene.append(values(_with_retries(lambda: load_day([day_items]), log)[0], 0))
+                dss = read_or_skip(lambda: load_day([day_items]), day, ids, unreadable, log)
+                if dss is not None:
+                    per_scene.append(values(dss[0], 0))
                 continue
             # monsoon: tile by tile, clearest first; each point takes the first tile that is clear there, so a
             # cloudy tile never overrides a clear one where they overlap. Buffer only tiles above the standard limit.
             tiles = sorted(day_items, key=lambda it: it.properties.get("eo:cloud_cover", 0))
-            dss = _with_retries(lambda: load_day([[it] for it in tiles]), log)
+            dss = read_or_skip(lambda: load_day([[it] for it in tiles]), day, ids, unreadable, log)
+            if dss is None:
+                continue
             day_vals = None
             for it, ds in zip(tiles, dss):
                 buf = MONSOON_BUFFER_PX if buffer_day([it.properties.get("eo:cloud_cover", 0)]) else 0
                 v = values(ds, buf)
                 day_vals = v if day_vals is None else day_vals.where(day_vals["B8"].notna(), v)
             per_scene.append(day_vals)
+        if unreadable and not per_scene:
+            raise RuntimeError(f"every scene of {key} unreadable: an outage, not data; the month is not written")
         m = month_rows(per_scene, pts.point_id, month, pts)
+        m["unreadable_scenes"] = ";".join(unreadable)
         m["scene_rule"] = "monsoon: all scenes, SCL + 30 m buffer above 80 % cloud" if monsoon else "standard"
         rows_out.append(m)
         log(f"  S2 points {key}: {len(per_scene)} dates, median clear obs/point {int(np.median(m.n_obs))}")
