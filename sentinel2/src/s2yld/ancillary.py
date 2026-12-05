@@ -230,8 +230,11 @@ def settlement_distance(worldcover: np.ndarray, res: float = 10.0) -> np.ndarray
 
 
 def run_ancillary(stack_path: Path) -> dict[str, Path | None]:
+    """DEM, WorldCover and the plantation-year Sentinel-1 layer. Each is fetched with the network retries (fresh
+    SAS token each attempt); a retry re-reads the same scenes, so the layers are unchanged."""
+    from .s1 import _with_retries
     grid = reference_grid(stack_path)
     d = C.IMAGERY
-    return {"dem": build_dem(grid, d / "anc_dem.tif"),
-            "worldcover": build_worldcover(grid, d / "anc_worldcover.tif"),
-            "s1": build_s1(grid, d / f"anc_s1_{C.PLANTATION_YEAR}_dry.tif")}
+    return {"dem": _with_retries(lambda: build_dem(grid, d / "anc_dem.tif")),
+            "worldcover": _with_retries(lambda: build_worldcover(grid, d / "anc_worldcover.tif")),
+            "s1": _with_retries(lambda: build_s1(grid, d / f"anc_s1_{C.PLANTATION_YEAR}_dry.tif"))}
