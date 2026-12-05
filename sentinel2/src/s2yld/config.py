@@ -20,6 +20,11 @@ AOIS_FILE = ROOT / "aois.yaml"
 DEFAULT_YEARS = tuple(range(2018, 2027))   # dry seasons 2018-2026 (2018: first usable S2 L2A year here); an AOI
                                            # may set start_year in aois.yaml. Label years stay BASELINE/FINAL_YEAR.
 LAST_MONTH = "2026-11"                     # last complete month of data: monthly series and seasons end here
+# Dry-season composite recipe. FULL_YEARS (the published 2023-2025 composites, which hold the classifier years and
+# the plantation season) use 10 m from the 12 clearest dates; the other years are built at 20 m from the 6
+# clearest dates (about 5-6x less download; enough for yearly index and change maps).
+FULL_YEARS = (2023, 2024, 2025)
+BACKFILL_RESOLUTION, BACKFILL_MAX_DATES = 20, 6
 
 
 def shown_years(years) -> list[int]:

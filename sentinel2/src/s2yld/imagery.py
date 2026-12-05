@@ -178,13 +178,14 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
     if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
         items = newest_baseline_per_day(items)      # so one offset is right for every tile of a fused day
     days = sorted({it.datetime.date() for it in items})
-    cache = out.parent / "_daycache" / out.stem
+    cache = out.parent / "_daycache" / f"{out.stem}_{resolution}m"   # never mix grids
     paths = [_cached_day(day, [it for it in items if it.datetime.date() == day], bounds_utm, resolution, cache, year)
              for day in days]
     comp = _median_of_days(paths)
     _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
                                   "n_dates": str(len({it.datetime.date() for it in items})),
                                   "processing_baselines": ",".join(map(str, baselines)),
+                                  "resolution_m": str(resolution), "max_dates": str(max_dates),
                                   "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
     for f in paths:                    # the composite is complete: its day files are no longer needed
         f.unlink(missing_ok=True)
@@ -387,13 +388,18 @@ def run_imagery(boundaries: dict, points: pd.DataFrame | None, years=C.YEARS) ->
     C.ensure_dirs()
     bounds = study_extent(boundaries, points)
     results, checks = {}, []
+    post_year = C.PLANTATION_YEAR - 1
+    if C.PLANTATION_YEAR in years:     # the plantation inputs first: the plantation map needs only these
+        build_composite(C.PLANTATION_YEAR, bounds)
+        build_composite(post_year, bounds, months=C.POST_MONSOON_MONTHS, tag="post")
     for y in years:
-        p = build_composite(y, bounds)
+        full = y in C.FULL_YEARS
+        p = build_composite(y, bounds, max_dates=12 if full else C.BACKFILL_MAX_DATES,
+                            resolution=C.S2_RESOLUTION if full else C.BACKFILL_RESOLUTION)
         idx = write_index_rasters(p)
         if points is not None and len(points):
             checks.append(compare_with_points(p, points, y))
         results[y] = {"stack": p, **idx}
-    post_year = C.PLANTATION_YEAR - 1
     post = build_composite(post_year, bounds, months=C.POST_MONSOON_MONTHS, tag="post")
     cmp = pd.concat(checks, ignore_index=True) if checks else pd.DataFrame()
     if len(cmp):

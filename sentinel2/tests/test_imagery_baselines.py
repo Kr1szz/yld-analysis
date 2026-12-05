@@ -80,7 +80,7 @@ def test_a_failed_day_is_retried_alone_and_cached_days_survive_a_restart(monkeyp
     fail11["n"] = 99
     with pytest.raises(RuntimeError):
         I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
-    assert (tmp_path / "_daycache" / "s2_2019_dry").exists()
+    assert (tmp_path / "_daycache" / "s2_2019_dry_10m").exists()
     loads.clear()
     fail11["n"] = 0
     I.build_composite(2019, (0, 0, 1, 1), out_dir=tmp_path)
