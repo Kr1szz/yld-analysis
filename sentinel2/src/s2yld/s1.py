@@ -191,7 +191,8 @@ def _scene_point_values(item, points_utm: pd.DataFrame, bounds, resolution: int 
     from odc.stac import load as odc_load
 
     from .imagery import _sign_items
-    ds = odc_load(_sign_items([item], C.S1_COLLECTION), bands=["vv", "vh"], crs=C.UTM, resolution=resolution,
+    from .ancillary import s1_data_roles
+    ds = odc_load(s1_data_roles(_sign_items([item], C.S1_COLLECTION)), bands=["vv", "vh"], crs=C.UTM, resolution=resolution,
                   x=(bounds[0], bounds[2]), y=(bounds[1], bounds[3])).isel(time=0)
     xs, ys = ds.x.values, ds.y.values
     cols = np.round((points_utm.x.values - xs[0]) / (xs[1] - xs[0])).astype(int)

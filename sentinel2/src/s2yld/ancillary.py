@@ -154,7 +154,7 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     if orbit_state:
         items = [it for it in items if str(it.properties.get("sat:orbit_state", "")).lower() == orbit_state]
     single_pol = [it.id for it in items if not {"vv", "vh"} <= set(it.assets)]
-    if single_pol:                     # VV-only acquisitions: the layers need both polarisations
+    if single_pol:                     # VV-only acquisitions (if any): the layers need both polarisations
         print(f"  {start}..{end}: {len(single_pol)} single-polarisation scene(s) without VH skipped", flush=True)
         items = [it for it in items if {"vv", "vh"} <= set(it.assets)]
     if not items:
@@ -163,7 +163,7 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
         return None
     platforms = sorted({str(it.properties.get("platform", "unknown")).upper() for it in items})
     dates = sorted(it.datetime.date() for it in items)
-    items = _sign_items(items, C.S1_COLLECTION)
+    items = s1_data_roles(_sign_items(items, C.S1_COLLECTION))
     from odc.stac import load as odc_load
     b = grid["bounds"]
     res = abs(grid["transform"].a)
@@ -206,6 +206,19 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
                     date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
                     averaging="median of linear power, then 10*log10; RVI from linear medians")
     return write_layers(layers, grid, out, tags)
+
+
+def s1_data_roles(items, bands=("vv", "vh")) -> list:
+    """Copies of Sentinel-1 items whose polarisation assets have the role 'data' only. Catalogue entries from
+    2026 tag VH as ['data', 'overview'], and odc-stac skips 'overview' assets ('No such band/alias: vh')."""
+    out = []
+    for it in items:
+        it = it.clone()
+        for b in bands:
+            if b in it.assets and it.assets[b].roles and "overview" in it.assets[b].roles:
+                it.assets[b].roles = [r for r in it.assets[b].roles if r != "overview"] or ["data"]
+        out.append(it)
+    return out
 
 
 def settlement_distance(worldcover: np.ndarray, res: float = 10.0) -> np.ndarray:

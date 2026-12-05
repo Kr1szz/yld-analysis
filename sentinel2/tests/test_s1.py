@@ -209,3 +209,18 @@ def test_single_polarisation_scenes_are_skipped():
                                            properties={"sar:instrument_mode": "IW", "sat:orbit_state": "descending"})
     items = [mk("dual", ["vv", "vh"]), mk("vv_only", ["vv"])]
     assert [it.id for it in s1.filter_items(items)] == ["dual"]
+
+
+def test_overview_role_on_vh_is_normalised_for_odc():
+    import pystac
+    from odc.stac import parse_item
+    from s2yld.ancillary import s1_data_roles
+    it = pystac.Item("x", {"type": "Point", "coordinates": [75.2, 13.4]}, [75.2, 13.4, 75.2, 13.4],
+                     __import__("datetime").datetime(2026, 1, 16), {"proj:code": "EPSG:32643",
+                     "proj:shape": [10, 10], "proj:transform": [10, 0, 500000, 0, -10, 1500000, 0, 0, 1]})
+    for b, roles in (("vv", ["data"]), ("vh", ["data", "overview"])):
+        it.add_asset(b, pystac.Asset(f"https://example/{b}.tif", media_type=pystac.MediaType.COG, roles=roles,
+                                     extra_fields={"raster:bands": [{"data_type": "float32", "nodata": -32768}]}))
+    fixed = s1_data_roles([it])[0]
+    assert fixed.assets["vh"].roles == ["data"] and it.assets["vh"].roles == ["data", "overview"]   # a copy
+    assert {k for k, _ in parse_item(fixed).bands} >= {"vv", "vh"}
