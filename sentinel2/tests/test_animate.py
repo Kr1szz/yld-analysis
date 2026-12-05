@@ -29,6 +29,8 @@ def test_decline_uses_the_reference_month_and_a_rolling_persistence_window(monke
     seen = []
 
     def read_month(d, kind):
+        if kind == "NDVI":
+            return np.full(shape, 0.8, "float32"), None             # clear canopy: not cloud-contaminated
         seen.append(d)
         return ((ref if d.year == 2018 else low) + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape), None)
     monkeypatch.setattr(A, "read_month", read_month)
@@ -186,6 +188,8 @@ def test_persistence_is_reported_only_once_the_window_is_full(monkeypatch):
     areca = np.ones(shape, bool)
 
     def read_month(d, kind):
+        if kind == "NDVI":
+            return np.full(shape, 0.8, "float32"), None
         a = np.full(shape, 0.5, "float32") + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape)
         if d.year > 2018:
             a[:3, :3] = 0.1
@@ -197,3 +201,20 @@ def test_persistence_is_reported_only_once_the_window_is_full(monkeypatch):
     out = {d: pers for d, _, pers, _ in A.decline_frames(dates, areca)}
     assert not out[pd.Timestamp("2019-06-01")].any() and not out[pd.Timestamp("2020-11-01")].any()
     assert out[pd.Timestamp("2020-12-01")][:3, :3].all()
+
+
+
+def test_a_cloud_contaminated_month_or_reference_gets_no_classes(monkeypatch):
+    shape = (40, 40)
+    areca = np.ones(shape, bool)
+
+    def read_month(d, kind):
+        if kind == "NDVI":                          # July 2018 (the July reference) is cloud the SCL missed
+            return np.full(shape, 0.15 if (d.year, d.month) == (2018, 7) else 0.8, "float32"), None
+        return np.random.default_rng(d.year * 12 + d.month).normal(0.5, 0.05, shape).astype("float32"), None
+    monkeypatch.setattr(A, "read_month", read_month)
+    dates = [pd.Timestamp(2018, 6, 1), pd.Timestamp(2018, 7, 1), pd.Timestamp(2019, 6, 1), pd.Timestamp(2019, 7, 1)]
+    out = {d: (cls, st) for d, cls, _, st in A.decline_frames(dates, areca)}
+    assert out[pd.Timestamp(2019, 6, 1)][0] is not None
+    cls, st = out[pd.Timestamp(2019, 7, 1)]
+    assert cls is None and st["decline_note"].startswith("cloud missed") and "2018-07" in st["decline_note"]
