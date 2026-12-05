@@ -5,7 +5,7 @@ Sampling design (``--step fieldplan``, both taluks)
   are arecanut), so a visit lands inside a garden rather than on its edge.
 - Score: Sringeri, P(at-risk) of the published Random Forest risk map; uncertainty = SD of P(at-risk) across the
   three published models (RF, SVM, AdaBoost). Sulya has no labelled points and so no risk model: the score is the
-  share of clear months since January 2024 in which the pixel was flagged Suspected (robust z of NDRE change vs
+  share of clear months since January 2019 in which the pixel was flagged Suspected (robust z of NDRE change vs
   the same month of 2018 <= -1.5, the proxy behind the YLD-spread animation), and the uncertainty is the
   Agresti-Coull standard error of that share (few clear months = uncertain).
 - Strata: priority band (Top 10% / Next 15% / Remaining 75%, within-taluk percentile of the score) crossed with the
@@ -37,7 +37,7 @@ SEVERITY = {0: "none", 1: "slight yellowing of the outer whorl", 2: "moderate", 
             4: "crown reduction / dead"}
 DRAINAGE = ("good", "moderate", "poor")
 UNC_LABELS = ("low", "mid", "high")
-SINCE = pd.Timestamp("2024-01-01")
+SINCE = pd.Timestamp("2019-01-01")   # = animate.PERSIST_FROM
 MIN_CLEAR = 3
 
 
@@ -341,7 +341,7 @@ def plan_map(L, extent, sc: dict, st: np.ndarray, plan: pd.DataFrame, spacing: f
     frame(fig, axes, inset, lax, L, extent, [""], handles=handles)
     src = ("Random Forest risk map (P(at-risk)); uncertainty = SD across RF, SVM and AdaBoost"
            if sc["source"] == "model" else
-           "Decline proxy: share of clear months flagged Suspected since Jan 2024 (Sentinel-2 monthly NDRE, 40 m); "
+           f"Decline proxy: share of clear months flagged Suspected since {SINCE:%b %Y} (Sentinel-2 monthly NDRE, 40 m); "
            "uncertainty = its standard error")
     set_note(fig, f"Priority: {src}. Arecanut: final land-cover map. UTM 43N.")
     return save(fig, out_dir("maps"), "map_14_field_plan")
@@ -441,7 +441,7 @@ def evaluate(field: pd.DataFrame, sc: dict, proxy: dict | None, threshold: int |
             cm = confusion_matrix(obs, pred, labels=[0, 1])
             k = cohen_kappa_score(obs, pred) if len(set(obs)) > 1 or len(set(pred)) > 1 else float("nan")
             out["proxy_confusion"], out["proxy_kappa"] = cm, float(k)
-            lines += ["", f"Proxy label (Suspected in >= half the clear months since Jan 2024) vs field "
+            lines += ["", f"Proxy label (Suspected in >= half the clear months since {SINCE:%b %Y}) vs field "
                           f"(severity >= {t}): kappa = {k:.2f}, n = {ok.sum()}.", "",
                       "| | proxy not at risk | proxy at risk |", "|---|---:|---:|",
                       f"| field not at risk | {cm[0, 0]} | {cm[0, 1]} |", f"| field at risk | {cm[1, 0]} | {cm[1, 1]} |"]

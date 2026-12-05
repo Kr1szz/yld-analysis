@@ -343,7 +343,7 @@ def run(L_utm: dict, log=print, download: bool = True) -> dict:
     """Build (``download``) and render. Without ``download``, S1/S3 months with no composite on disk are treated
     as not downloaded yet (a preview while the downloads run), not as cloud."""
     from . import animate as A
-    dates = A.months("2023-01-01")   # S1 / S3 monthly composites: 2023-2025 (the S2 frames start in 2018)
+    dates = A.months()   # 2018-2025, as the Sentinel-2 frames
     if download:
         build_s1_monthly(dates, log)
         build_s3_monthly(dates, log)

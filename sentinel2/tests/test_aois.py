@@ -21,18 +21,22 @@ def test_yaml_reproduces_the_original_aois_exactly():
     assert C.ALL_AOIS == ["sringeri", "sulya"]                 # what --aoi all runs, as before
 
 
-def test_added_taluks_run_from_2018_only_when_named():
-    for key, taluk in (("koppa", "Koppa"), ("thirthahalli", "Tirthahalli")):
-        assert C.AOIS[key]["taluk"] == taluk and C.AOIS[key]["in_all"] is False
+def test_every_taluk_runs_from_2018_and_added_ones_only_when_named():
+    for key in ("koppa", "thirthahalli"):
+        assert C.AOIS[key]["in_all"] is False
+    for key in ("sringeri", "sulya", "koppa", "thirthahalli"):
         C.set_aoi(key)
         try:
             assert C.YEARS == tuple(range(2018, 2026)) and C.IMAGERY == C.DATA / "imagery" / key
         finally:
             C.set_aoi("sringeri")
-    assert C.YEARS == C.DEFAULT_YEARS == (2023, 2024, 2025)    # the published taluks keep their years
-    C.set_aoi("sulya")
-    assert C.YEARS == (2023, 2024, 2025)
-    C.set_aoi("sringeri")
+    # the label years of the published model are not data years
+    assert (C.BASELINE_YEAR, C.FINAL_YEAR) == (2023, 2025)
+
+
+def test_start_year_still_overrides(tmp_path):
+    assert C.years_for({"start_year": 2021}) == (2021, 2022, 2023, 2024, 2025)
+    assert C.years_for({}) == C.DEFAULT_YEARS
 
 
 def test_monthly_frames_start_in_2018_for_every_taluk():

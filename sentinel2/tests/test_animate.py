@@ -17,10 +17,10 @@ from s2yld import config as C  # noqa: E402
 def test_months_run_from_the_2018_reference_year():
     m = A.months()
     assert len(m) == 96 and m[0] == pd.Timestamp("2018-01-01") and m[-1] == pd.Timestamp("2025-12-01")
-    assert A.BASELINE_YEAR == 2018 and A.months("2023-01-01")[0] == pd.Timestamp("2023-01-01")
+    assert A.BASELINE_YEAR == 2018 and A.PERSIST_FROM == pd.Timestamp("2019-01-01")
 
 
-def test_decline_uses_the_reference_month_and_persistence_starts_in_2024(monkeypatch):
+def test_decline_uses_the_reference_month_and_persistence_starts_in_2019(monkeypatch):
     shape = (40, 40)
     areca = np.ones(shape, bool)
     ref = np.full(shape, 0.5, "float32")
@@ -33,6 +33,8 @@ def test_decline_uses_the_reference_month_and_persistence_starts_in_2024(monkeyp
         return ((ref if d.year == 2018 else low) + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape), None)
     monkeypatch.setattr(A, "read_month", read_month)
     monkeypatch.setattr(A, "MIN_ARECA_PIXELS", 10)
+    monkeypatch.setattr(A, "PERSIST_FROM", pd.Timestamp("2024-01-01"))   # the window rule, on short data
+    assert A.PERSIST_FROM.year == 2024
     dates = [pd.Timestamp(2018, 1, 1), pd.Timestamp(2023, 1, 1), pd.Timestamp(2023, 2, 1), pd.Timestamp(2023, 3, 1),
              pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1), pd.Timestamp(2024, 3, 1)]
     out = {d: (cls, pers) for d, cls, pers, _ in A.decline_frames(dates, areca)}

@@ -17,7 +17,8 @@ POINTS_CSV = RAW / "sringeri_points.csv"
 # Defined in sentinel2/aois.yaml (enabled AOIs -> AOIS, disabled templates -> AOI_TEMPLATES). Per-AOI names
 # and folders are bound by set_aoi(); modules read them at call time.
 AOIS_FILE = ROOT / "aois.yaml"
-DEFAULT_YEARS = (2023, 2024, 2025)   # dry seasons of the published taluks; start_year in aois.yaml extends back
+DEFAULT_YEARS = tuple(range(2018, 2026))   # dry seasons 2018-2025 (2018: first usable S2 L2A year here); an AOI
+                                           # may set start_year in aois.yaml. Label years stay BASELINE/FINAL_YEAR.
 
 
 def load_aois(path: Path = AOIS_FILE) -> tuple[str, dict, dict]:

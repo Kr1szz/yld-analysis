@@ -9,12 +9,12 @@
 #   enabled                     false = template: not run by --aoi all and refused by --aoi <name>
 #   in_all                      optional, default true; false = run only when named (--aoi <name>), so --aoi all
 #                               keeps meaning the published taluks
-#   start_year                  optional first dry season (default 2023): composites and monthly frames from Jan
-#                               of that year to 2025. 2018 is the first usable Sentinel-2 L2A year here.
+#   start_year                  optional first dry season; default 2018 (the first usable Sentinel-2 L2A year
+#                               here) for every taluk: composites 2018-2025, monthly frames Jan 2018 - Dec 2025
 #
 # The templates below are neighbouring arecanut taluks. Their taluk names were checked against the cached
 # geoBoundaries ADM3 layer (data/boundaries/admin_boundaries_*.gpkg): "Koppa" and "Narasimharajapura"
-# (district "Chikmagalur") and "Tirthahalli" (district "Shimoga"). Koppa and Tirthahalli are enabled from 2018
+# (district "Chikmagalur") and "Tirthahalli" (district "Shimoga"). Koppa and Tirthahalli are enabled
 # (no labelled points: plantation map, decline proxy, rain-YLD, gardens and monitoring, as for Sulya).
 state: Karnataka
 aois:
@@ -43,7 +43,6 @@ aois:
     boundary_file: null
     enabled: true
     in_all: false
-    start_year: 2018
   narasimharajapura:
     taluk: Narasimharajapura
     taluk_aliases: [narasimharajapura, n.r. pura, nr pura, narasimharajpura]
@@ -61,4 +60,3 @@ aois:
     boundary_file: null
     enabled: true
     in_all: false
-    start_year: 2018

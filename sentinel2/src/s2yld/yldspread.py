@@ -2,7 +2,7 @@
 
 Uses the monthly decline proxy of :mod:`s2yld.animate` unchanged (NDRE drop against the same month of 2018,
 robust z within the taluk, *persistent* = Suspected in at least half of a pixel's clear months since January
-2024, minimum three). Two extra layers make the spread readable:
+2019, minimum three). Two extra layers make the spread readable:
 
 - *previously persistent*: pixels that were persistent at some earlier month but no longer are, so a garden
   that recovers stays visible as part of the history instead of vanishing;
@@ -132,7 +132,7 @@ def cell_table(st: dict, rain: dict) -> pd.DataFrame:
     mon = m[m.month.isin(C.MONSOON_MONTHS)]
     tot = mon.groupby(["lon", "lat", mon.date.dt.year]).mm.sum(min_count=4).unstack()
     clim = tot[[y for y in CLIM_YEARS if y in tot.columns]].mean(axis=1)
-    for y in (2023, 2024, 2025):
+    for y in C.YEARS:
         if y in tot.columns:
             out = out.join((100 * (tot[y] - clim) / clim).rename(f"monsoon_{y}_anom_pct"), on=["lon", "lat"])
     out = out.join(clim.rename("monsoon_clim_mm"), on=["lon", "lat"])
@@ -203,7 +203,7 @@ def render_yld_only(st: dict, L) -> list:
         if not clear:
             A.placeholder(ax, "Monsoon cloud: no new observation\n(persistent decline carried forward)")
         A._legend(lax, class_handles(), y=0.98, title="Arecanut pixels")
-        lax.text(0, 0.55, "Persistent: Suspected in >= half of\nthe clear months since Jan 2024 (min. 3).\n"
+        lax.text(0, 0.55, f"Persistent: Suspected in >= half of\nthe clear months since {A.PERSIST_FROM:%b %Y} (min. 3).\n"
                           "Recovered: was persistent earlier,\nno longer.", transform=lax.transAxes, fontsize=7.8,
                  color=S.INK_2, va="top")
         _strip(tax, dates, t.pct_persistent, i, color=CLASS_COLORS[4], ylabel="% of arecanut", fmt="{:.1f}%",
@@ -323,7 +323,7 @@ def onset_figure(st: dict, L) -> Path:
     ax.set_title(f"When decline first became persistent, {C.TALUK_NAME} arecanut ({share:.1f}% ever persistent)",
                  loc="left", fontsize=12, weight="bold")
     fig.text(0.01, 0.01, "Grey-green: arecanut never persistent. Persistence needs three Suspected months, so the "
-                         "earliest possible onset is March 2024; monsoon months add no observations.",
+                         f"earliest possible onset is March {A.PERSIST_FROM.year}; monsoon months add no observations.",
              fontsize=8, color=S.MUTED)
     return _save(fig, "yld_onset_map")
 

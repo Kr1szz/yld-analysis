@@ -176,7 +176,7 @@ An earlier single-split run reported κ 0.08 → 0.23. That figure was an artefa
 
 ![Robustness of the fusion result](outputs/combined/sringeri/experiments/figures/delta_kappa_by_variant.png)
 
-### Month by month (2023–2025)
+### Month by month (2018–2025)
 
 Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the relative YLD-like decline on arecanut and rainfall change through the seasons. The strip under each map shows all 36 months and highlights the current one, so the trend stays readable through monsoon months without clear-sky imagery (shown in grey).
 
@@ -188,7 +188,7 @@ Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the re
 
 ![Monthly false colour composite, Sringeri](outputs/sentinel2/sringeri/animations/fcc.gif)
 
-The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2018 (the reference year), standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months since January 2024 (minimum three); frames from 2019 to 2023 show Stressed and Suspected only. In Sringeri the persistent share rises to 2.8% of arecanut by mid-2024, then falls back to about 1.1% by December 2025 as many of those gardens record clear months without decline, so the layer shows where decline repeats, not an irreversible spread. The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
+The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2018 (the reference year), standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months since January 2019 (minimum three), so the layer shows where decline repeats, not an irreversible spread. [Persistence figures for the 2018 reference are being recomputed.] The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
 
 <details>
 <summary><b>More figures</b></summary>
