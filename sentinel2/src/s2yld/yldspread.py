@@ -9,7 +9,7 @@ robust z within the taluk, *persistent* = Suspected in at least half of a pixel'
 - *onset*: the first month a pixel became persistent.
 
 Rainfall is CHIRPS v3.0 (0.05 deg, ~5 km): the taluk mean for the timelines and each cell's anomaly against
-its own 2017-2022 mean for that calendar month on the maps. Everything here is descriptive: the rainfall
+its own 1991-2017 mean for that calendar month on the maps. Everything here is descriptive: the rainfall
 cells are 5 km, so they cannot separate gardens inside one cell, and an association between cells is not a
 cause. The statistical tests are in :mod:`s2yld.rain_yld`.
 
@@ -35,7 +35,7 @@ CLASS_NAMES = {1: "Arecanut, no decline flag", 2: "Was persistent, recovered",
 CLASS_COLORS = {1: "#dfe3d6", 2: "#f0b7ad", 3: "#e0533d", 4: "#6b1414"}
 RAIN_ANOM_LIM = 100.0            # +-% for the diverging rainfall-anomaly colours
 MIN_CELL_PIXELS = 200            # arecanut pixels (40 m) a CHIRPS cell needs to enter the cell comparison
-CLIM_YEARS = range(2017, 2023)
+from .chirps import NORMAL_LABEL, NORMAL_YEARS as CLIM_YEARS   # 1991-2017 rainfall normal
 
 
 def out_dir(kind: str | None = None) -> Path:
@@ -79,7 +79,7 @@ def spread_states(dates, L_utm: dict) -> dict:
 
 # ============================================================================= rainfall
 def rain_inputs(L_utm: dict) -> dict | None:
-    """CHIRPS monthly: taluk mean, its 2017-2022 calendar-month climatology, per-cell anomalies (%)."""
+    """CHIRPS monthly: taluk mean, its 1991-2017 calendar-month climatology, per-cell anomalies (%)."""
     from .chirps import RES_DEG, load_monthly
     from .rain_yld import chirps_taluk_monthly
     try:
@@ -87,7 +87,8 @@ def rain_inputs(L_utm: dict) -> dict | None:
     except FileNotFoundError:
         return None
     taluk = chirps_taluk_monthly(m, L_utm["taluk"].to_crs(C.WGS84))
-    base = taluk[taluk.index.year.isin(CLIM_YEARS)]
+    from .chirps import normal_years
+    base = taluk[taluk.index.year.isin(normal_years(taluk.index.year.unique()))]
     clim_t = base.groupby(base.index.month).mean()
     m = m.assign(month=m.date.dt.month)
     clim = m[m.date.dt.year.isin(CLIM_YEARS)].groupby(["lon", "lat", "month"]).mm.mean().rename("clim_mm")
@@ -131,7 +132,8 @@ def cell_table(st: dict, rain: dict) -> pd.DataFrame:
     out = cells.join(g, how="inner")
     mon = m[m.month.isin(C.MONSOON_MONTHS)]
     tot = mon.groupby(["lon", "lat", mon.date.dt.year]).mm.sum(min_count=4).unstack()
-    clim = tot[[y for y in CLIM_YEARS if y in tot.columns]].mean(axis=1)
+    from .chirps import normal_years
+    clim = tot[normal_years(tot.columns)].mean(axis=1)
     for y in C.YEARS:
         if y in tot.columns:
             out = out.join((100 * (tot[y] - clim) / clim).rename(f"monsoon_{y}_anom_pct"), on=["lon", "lat"])
@@ -235,7 +237,7 @@ def render_yld_vs_rain(st: dict, L, rain: dict) -> list:
         fig.text(0.015, 0.975, f"YLD-like decline and rainfall, {C.TALUK_NAME}: {A._month(d)}", fontsize=15,
                  weight="bold", color=S.INK, va="top")
         fig.text(0.015, 0.935, "Left: decline proxy on arecanut. Right: CHIRPS rainfall this month against the "
-                               "2017-2022 mean for the same month (5 km cells). Associations, not causes.",
+                               f"{NORMAL_LABEL} mean for the same month (5 km cells). Associations, not causes.",
                  fontsize=9.5, color=S.INK_2, va="top")
         ax1 = fig.add_axes([0.005, 0.36, 0.36, 0.53])
         lax1 = fig.add_axes([0.355, 0.36, 0.14, 0.53])
@@ -276,7 +278,7 @@ def render_yld_vs_rain(st: dict, L, rain: dict) -> list:
         rax = fig.add_axes([0.07, 0.19, 0.9, 0.11])
         yax = fig.add_axes([0.07, 0.05, 0.9, 0.11], sharex=rax)
         _strip(rax, span, rain_v, k, color="#2f78c4", ylabel="rain\n(mm/month)", fmt="{:,.0f}",
-               line=clim_v, line_label="2017-2022 normal")
+               line=clim_v, line_label=f"{NORMAL_LABEL} normal")
         rax.tick_params(labelbottom=False)
         _strip(yax, span, t.pct_persistent.to_numpy(), k, color=CLASS_COLORS[4], ylabel="persistent\n(% arecanut)",
                fmt="{:.1f}%")
@@ -391,7 +393,7 @@ def rain_timeseries_figure(st: dict, rain: dict) -> Path:
     fig, axes = plt.subplots(4, 1, figsize=(10.5, 8.4), sharex=True,
                              gridspec_kw={"height_ratios": [1.3, 1, 1, 1]})
     axes[0].bar(span, r, width=25, color="#2f78c4", label="this month")
-    axes[0].plot(span, cl, color=S.INK, lw=1.2, label="2017-2022 normal")
+    axes[0].plot(span, cl, color=S.INK, lw=1.2, label=f"{NORMAL_LABEL} normal")
     axes[0].legend(frameon=False, fontsize=8, loc="upper left")
     axes[0].set_ylabel("rain (mm)", fontsize=9)
     axes[1].bar(span, anom, width=25, color=np.where(anom >= 0, "#2a8a7e", "#a8672b"))
@@ -445,7 +447,7 @@ def rain_cells_figure(cells: pd.DataFrame, L, rain: dict) -> Path | None:
         ax.set_xlim(bounds[0] - pad, bounds[2] + pad)
         ax.set_ylim(bounds[1] - pad, bounds[3] + pad)
         ax.set_axis_off()
-        ax.set_title(f"Jun-Sep {y} rain vs 2017-2022 (%)", loc="left", fontsize=10)
+        ax.set_title(f"Jun-Sep {y} rain vs {NORMAL_LABEL} (%)", loc="left", fontsize=10)
         fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap="BrBG"), ax=ax, shrink=0.7, orientation="horizontal",
                      pad=0.02)
     ax = fig.add_subplot(gs[0, 2])
@@ -473,7 +475,7 @@ def rain_cells_figure(cells: pd.DataFrame, L, rain: dict) -> Path | None:
                s=12 + use.arecanut_pixels / use.arecanut_pixels.max() * 220, color="#2f78c4", alpha=0.6,
                edgecolor="white")
     rho, p = stats.spearmanr(use.monsoon_clim_mm, use.pct_ever_persistent, nan_policy="omit")
-    ax.set_xlabel("normal Jun-Sep rain, 2017-2022 (mm)")
+    ax.set_xlabel(f"normal Jun-Sep rain, {NORMAL_LABEL} (mm)")
     ax.set_ylabel("arecanut ever persistent (%)")
     ax.set_title(f"Spearman rho = {rho:.2f} ({_p(p)})", loc="left", fontsize=10)
     fig.suptitle(f"Decline by rainfall cell, {C.TALUK_NAME} (CHIRPS 5 km cells with >= {MIN_CELL_PIXELS} "

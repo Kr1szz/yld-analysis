@@ -4,11 +4,11 @@ Every feature describes rainfall BEFORE the predictor cutoff (April 2024), so th
 from inside the outcome window that the S2 predictors do not see either:
 
 - rain_monsoon_2023_mm: June-September 2023 total;
-- rain_monsoon_2023_anom_pct: that total against the cell's 2017-2022 monsoon mean (per cent);
+- rain_monsoon_2023_anom_pct: that total against the cell's 1991-2017 monsoon mean (per cent);
 - rain_heavy_days_2023: June-September 2023 days with at least 50 mm;
 - rain_wet_spell_2023: longest run of days with at least 2.5 mm (IMD rainy day), June-September 2023;
 - rain_annual_2023_mm: calendar-2023 total;
-- rain_monsoon_clim_mm: the cell's 2017-2022 mean monsoon total (how wet the location is in general).
+- rain_monsoon_clim_mm: the cell's 1991-2017 mean monsoon total (how wet the location is in general).
 
 The layers are written once to ``anc_rain.tif`` (UTM, 250 m, CHIRPS cells repeated by nearest neighbour, never
 smoothed: the information is 5 km). Points and pixels then read that raster with the same nearest-cell rule as
@@ -26,7 +26,7 @@ from .sensor_features import _point_xy, _read, sample_points, to_grid
 
 FEATURES = ("rain_monsoon_2023_mm", "rain_monsoon_2023_anom_pct", "rain_heavy_days_2023", "rain_wet_spell_2023",
             "rain_annual_2023_mm", "rain_monsoon_clim_mm")
-CLIM_YEARS = range(2017, 2023)
+from .chirps import NORMAL_YEARS as CLIM_YEARS   # 1991-2017 rainfall normal
 FEATURE_YEAR = 2023
 GRID_RES = 250.0
 
@@ -44,7 +44,8 @@ def cell_table(monthly: pd.DataFrame, daily: pd.DataFrame | None, year: int = FE
     ann = m.groupby(["lon", "lat", "year"]).mm.sum(min_count=12).unstack("year")
     out = pd.DataFrame(index=mon.index)
     out["rain_monsoon_2023_mm"] = mon.get(year)
-    clim = mon[[y for y in clim_years if y in mon.columns]].mean(axis=1)
+    from .chirps import normal_years
+    clim = mon[normal_years(mon.columns, clim_years)].mean(axis=1)
     out["rain_monsoon_2023_anom_pct"] = 100 * (out["rain_monsoon_2023_mm"] - clim) / clim
     out["rain_annual_2023_mm"] = ann.get(year)
     out["rain_monsoon_clim_mm"] = clim
