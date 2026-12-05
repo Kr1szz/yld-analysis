@@ -92,3 +92,10 @@ def test_every_style_used_by_discovered_layers_is_defined(tmp_path):
     specs = core.discover_layers(make_repo(tmp_path / "r"), "sringeri", include_monthly=True)
     used = {s.style for s in specs} - {"table"}
     assert used <= defined, used - defined
+
+
+def test_plugin_taluks_match_aois_yaml():
+    yaml = pytest.importorskip("yaml")
+    doc = yaml.safe_load((REPO / "sentinel2" / "aois.yaml").read_text())["aois"]
+    assert core.AOIS == [k for k, a in doc.items() if a.get("enabled", True)]
+    assert core.PUBLISHED_AOIS == [k for k in core.AOIS if doc[k].get("in_all", True)]

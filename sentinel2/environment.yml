@@ -1,0 +1,36 @@
+# Conda alternative to requirements.txt (conda-forge builds of the geospatial stack).
+#   conda env create -f sentinel2/environment.yml && conda activate yld-sentinel2
+# For exact versions use requirements.lock with pip (the tested environment); this file pins minimums only.
+name: yld-sentinel2
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.12
+  - pandas>=3.1
+  - numpy>=2.5
+  - scipy>=1.18
+  - scikit-learn>=1.9
+  - matplotlib-base>=3.11
+  - matplotlib-scalebar>=0.9
+  - seaborn-base>=0.13
+  - joblib>=1.6
+  - tabulate>=0.10
+  - pdfplumber>=0.11
+  - geopandas-base>=1.2
+  - shapely>=2.2
+  - pyproj>=3.8
+  - pyogrio>=0.13
+  - rasterio>=1.5
+  - rioxarray>=0.24
+  - xarray>=2026.9
+  - dask-core>=2026.8
+  - pystac-client>=0.9
+  - planetary-computer>=1.0
+  - odc-stac>=0.5.3
+  - requests>=2.34
+  - h5netcdf>=1.4
+  - h5py>=3.12
+  - fsspec>=2024.6
+  - aiohttp>=3.10
+  - openpyxl>=3.1.5
+  - pytest>=9.2

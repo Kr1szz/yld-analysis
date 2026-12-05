@@ -288,7 +288,7 @@ class LoadOutputsAlgorithm(_Base):
 
         root = _repo(self, parameters, context)
         choice = (core.AOIS + ["both"])[self.parameterAsEnum(parameters, "AOI", context)]
-        aois = core.AOIS if choice == "both" else [choice]
+        aois = core.PUBLISHED_AOIS if choice == "both" else [choice]
         extras = self.parameterAsBool(parameters, "EXTRAS", context)
         monthly = self.parameterAsBool(parameters, "MONTHLY", context)
         replace = self.parameterAsBool(parameters, "REPLACE", context)

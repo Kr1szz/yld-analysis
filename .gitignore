@@ -75,6 +75,13 @@ outputs/fieldwork/*/maps/*.pdf
 outputs/fieldwork/*/chips/
 # Ordinal severity models (Improvements G): map PDFs
 outputs/ordinal/*/maps/*.pdf
+# Garden-level analysis (Improvements H): polygons and map PDFs stay local
+outputs/gardens/*/gardens.gpkg
+outputs/gardens/*/maps/*.pdf
+# QField package (Improvements J): rebuilt by --step qfield
+outputs/fieldwork/*/qfield/
+# Monthly monitoring: map PDFs
+outputs/monitoring/*/*/maps/*.pdf
 # Experiments beside the tracked default run
 outputs/combined/*
 !outputs/combined/sringeri/
@@ -89,3 +96,5 @@ qgis_plugin/dist/
 
 # Scratch exports
 dataset.csv
+# QGIS style database written next to the cwd by a bare QgsApplication
+symbology-style.db

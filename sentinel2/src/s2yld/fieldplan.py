@@ -392,6 +392,8 @@ def write_report(info: dict) -> Path:
     ev = info.get("evaluation")
     if ev:
         L += ["## Field labels vs the maps", "", ev["text"], ""]
+    from .manifest import citation
+    L += ["", citation(), ""]
     p = out_dir() / "report.md"
     p.write_text("\n".join(L))
     return p
@@ -515,3 +517,114 @@ def run(L_utm: dict, extent, roads=None, per_stratum: int | None = None, min_spa
     log(f"  field plan: {len(plan)} visits, min spacing {info['min_pair_m']:.0f} m -> "
         f"{info['report'].relative_to(C.OUTPUTS.parent)}")
     return info
+
+
+# ============================================================================= active learning: next visits
+def garden_scores(sc: dict, gardens) -> pd.DataFrame:
+    """Per garden: mean score and mean uncertainty over its pixels on the score grid, centroid, area."""
+    from rasterio.features import rasterize
+    g = gardens.to_crs(sc["meta"]["crs"])
+    gid = rasterize(((geom, int(i)) for geom, i in zip(g.geometry, g.garden_id) if geom is not None),
+                    out_shape=sc["meta"]["shape"], transform=sc["meta"]["transform"], fill=0, dtype="int32")
+    ok = (gid > 0) & np.isfinite(sc["score"]) & np.isfinite(sc["unc"])
+    n = int(gid.max()) + 1
+    cnt = np.bincount(gid[ok], minlength=n)
+    s = np.bincount(gid[ok], weights=sc["score"][ok], minlength=n) / np.maximum(cnt, 1)
+    u = np.bincount(gid[ok], weights=sc["unc"][ok], minlength=n) / np.maximum(cnt, 1)
+    c = g.geometry.representative_point()
+    out = pd.DataFrame({"garden_id": g.garden_id.astype(int).to_numpy(), "x": c.x.to_numpy(), "y": c.y.to_numpy(),
+                        "area_ha": (g.geometry.area / 1e4).to_numpy()})
+    out["n_pixels"] = cnt[out.garden_id]
+    out["score"], out["uncertainty"] = s[out.garden_id], u[out.garden_id]
+    return out[out.n_pixels > 0].reset_index(drop=True)
+
+
+def information_gain(score: np.ndarray, unc: np.ndarray) -> np.ndarray:
+    """Expected information gain proxy: high P(at-risk) (within-taluk rank) x high uncertainty (rank), so a visit
+    goes where the map says 'probably diseased' but is least sure."""
+    r = lambda v: pd.Series(v).rank(pct=True).to_numpy()
+    return r(score) * r(unc)
+
+
+def rank_next_visits(gs: pd.DataFrame, visited: set, n: int, min_spacing_m: float, seed: int = C.SEED) -> pd.DataFrame:
+    """Greedy: highest gain first, skipping visited gardens and any within min_spacing_m of one already picked.
+    Exact ties are broken by a seeded random key, so the ranking is deterministic for a seed."""
+    d = gs[~gs.garden_id.isin(visited)].sort_values("garden_id", kind="mergesort").copy()   # tie keys by garden
+    d["gain"] = information_gain(d.score.to_numpy(), d.uncertainty.to_numpy())
+    d["tie"] = np.random.default_rng(seed).random(len(d))
+    d = d.sort_values(["gain", "tie"], ascending=[False, False], kind="mergesort")
+    picked, xy = [], np.empty((0, 2))
+    for _, r in d.iterrows():
+        if len(xy) and np.min(np.hypot(xy[:, 0] - r.x, xy[:, 1] - r.y)) < min_spacing_m:
+            continue
+        picked.append(r)
+        xy = np.vstack([xy, [r.x, r.y]])
+        if len(picked) == n:
+            break
+    return pd.DataFrame(picked).drop(columns="tie").reset_index(drop=True)
+
+
+def visited_gardens(labels_file: Path | None, gardens) -> set:
+    """Gardens that already hold a field visit (points of a field-schema labels file)."""
+    if labels_file is None or not Path(labels_file).exists():
+        return set()
+    import geopandas as gpd
+    f = pd.read_csv(labels_file)
+    if not {"lon", "lat"} <= set(f.columns):
+        return set()
+    pts = gpd.GeoDataFrame(f, geometry=gpd.points_from_xy(f.lon, f.lat), crs=C.WGS84).to_crs(gardens.crs)
+    j = gpd.sjoin(pts, gardens[["garden_id", "geometry"]], how="inner", predicate="within")
+    return set(j.garden_id.astype(int))
+
+
+def next_visits(n: int = 30, min_spacing_m: float | None = None, labels_file: Path | None = None,
+                log=print) -> dict:
+    import geopandas as gpd
+    gp = C.OUTPUTS / "gardens" / C.AOI / "gardens.gpkg"
+    if not gp.exists():
+        raise FileNotFoundError("next-visits needs the garden objects: run --step gardens first")
+    sc = model_score() or proxy_score()
+    if sc is None:
+        raise FileNotFoundError("no risk rasters and no monthly composites")
+    gardens = gpd.read_file(gp)[["garden_id", "geometry"]]
+    gs = garden_scores(sc, gardens)
+    visited = visited_gardens(labels_file, gardens)
+    spacing = C.FIELDPLAN_MIN_SPACING_M if min_spacing_m is None else min_spacing_m
+    nv = rank_next_visits(gs, visited, n, spacing)
+    nv = _lonlat(nv, sc["meta"]["crs"])
+    nv.insert(0, "point_id", [f"{C.AOI[:3].upper()}N{i + 1:03d}" for i in range(len(nv))])
+    nv.insert(1, "visit_rank", np.arange(1, len(nv) + 1))
+    form = nv[["point_id", "lon", "lat"]].copy()
+    for c in FIELD_COLUMNS[3:]:
+        form[c] = ""
+    out_dir("tables").mkdir(parents=True, exist_ok=True)
+    form.to_csv(out_dir() / "next_visits.csv", index=False)
+    nv.to_csv(out_dir("tables") / "next_visits_key.csv", index=False, float_format="%.4f")
+    write_kml(nv, out_dir() / "next_visits.kml")
+    log(f"  next visits: {len(nv)} gardens ({len(visited)} already visited excluded), score from the "
+        f"{'risk model' if sc['source'] == 'model' else 'decline proxy'}")
+    return {"next": nv, "visited": visited, "score_source": sc["source"]}
+
+
+# ============================================================================= QField round trip
+def import_filled(gpkg: Path, labels_csv: Path, layer: str = "field_plan") -> pd.DataFrame:
+    """Read the field_plan layer edited in QField, keep visited rows (severity filled), validate them against the
+    schema and merge them into labels_csv (one row per point_id; the latest visit_date wins)."""
+    import geopandas as gpd
+    g = gpd.read_file(gpkg, layer=layer)
+    if "lon" not in g or g["lon"].isna().any():
+        g["lon"], g["lat"] = g.geometry.to_crs(C.WGS84).x.round(6), g.geometry.to_crs(C.WGS84).y.round(6)
+    df = pd.DataFrame(g.drop(columns="geometry"))
+    sev = df["yld_severity"].replace("", np.nan) if "yld_severity" in df else pd.Series(dtype=float)
+    df = df[sev.notna()].copy()
+    if df.empty:
+        raise ValueError(f"{Path(gpkg).name}: no visited points (yld_severity empty everywhere)")
+    df = validate_field_labels(df[[c for c in FIELD_COLUMNS if c in df.columns]])
+    if Path(labels_csv).exists():
+        old = validate_field_labels(pd.read_csv(labels_csv))
+        df = pd.concat([old, df], ignore_index=True)
+    df = df.sort_values(["point_id", "visit_date"]).drop_duplicates("point_id", keep="last").reset_index(drop=True)
+    out = df.copy()
+    out["visit_date"] = out["visit_date"].dt.strftime("%Y-%m-%d")
+    out[FIELD_COLUMNS].to_csv(labels_csv, index=False)
+    return df

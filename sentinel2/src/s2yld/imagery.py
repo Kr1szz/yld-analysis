@@ -132,10 +132,14 @@ def buffer_day(tile_cloud_covers) -> bool:
 
 def search_items(bbox_lonlat, start: str, end: str, max_cloud: float = C.S2_MAX_CLOUD, max_items: int = 12):
     import pystac_client
-    cat = pystac_client.Client.open(C.STAC_URL)
-    search = cat.search(collections=[C.S2_COLLECTION], bbox=bbox_lonlat, datetime=f"{start}/{end}",
-                        query={"eo:cloud_cover": {"lt": max_cloud}}, limit=100, max_items=500)
-    items = dedupe_items(list(search.items()))
+    from .manifest import tracked_search
+
+    def run():
+        cat = pystac_client.Client.open(C.STAC_URL)
+        return cat.search(collections=[C.S2_COLLECTION], bbox=bbox_lonlat, datetime=f"{start}/{end}",
+                          query={"eo:cloud_cover": {"lt": max_cloud}}, limit=100, max_items=500).items()
+    items = dedupe_items(tracked_search(C.S2_COLLECTION, run, bbox=list(bbox_lonlat), datetime=f"{start}/{end}",
+                                        query={"eo:cloud_cover": {"lt": max_cloud}}, max_items=500))
     if not items:
         return []
     # Keep the clearest acquisition dates (both MGRS tiles of a date are kept together).
@@ -144,6 +148,28 @@ def search_items(bbox_lonlat, start: str, end: str, max_cloud: float = C.S2_MAX_
     best_days = set(by_day.groupby("day")["cc"].mean().nsmallest(max_items).index)
     chosen = [it for it in items if it.datetime.date() in best_days]
     return chosen
+
+
+def newest_baseline_per_day(items) -> list:
+    """Drop the tiles of a day whose processing baseline is older than that day's newest."""
+    bp = lambda it: float(it.properties.get("s2:processing_baseline", "0"))   # noqa: E731
+    best = {}
+    for it in items:
+        best[it.datetime.date()] = max(best.get(it.datetime.date(), 0.0), bp(it))
+    return [it for it in items if bp(it) == best[it.datetime.date()]]
+
+
+def mixed_baseline_offsets(items, times) -> xr.DataArray:
+    """BOA offset per acquisition day (``times``: the loaded time axis) when a composite mixes processing
+    baselines below and from 04.00. A day takes its newest baseline (dedupe_items already keeps one item per
+    tile and day, so tiles of one day rarely differ)."""
+    day_base = {}
+    for it in items:
+        d = it.datetime.date()
+        day_base[d] = max(day_base.get(d, 0.0), float(it.properties.get("s2:processing_baseline", "0")))
+    days = pd.to_datetime(times.values).date
+    return xr.DataArray([C.BOA_OFFSET if day_base.get(d, 0.0) >= 4.0 else 0 for d in days], dims="time",
+                        coords={"time": times})
 
 
 def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | None = None,
@@ -161,6 +187,8 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
         raise RuntimeError(f"No Sentinel-2 scenes for {year} {start}..{end}")
     baselines = sorted({float(it.properties.get("s2:processing_baseline", "0")) for it in items})
     print(f"  {year}: {len(items)} items, {len({it.datetime.date() for it in items})} dates, baselines {baselines}")
+    if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
+        items = newest_baseline_per_day(items)      # so one offset is right for every tile of a fused day
     items = _sign_items(items)
 
     ds = odc_load(items, bands=C.S2_BANDS + ["SCL"], crs=C.UTM, resolution=resolution,
@@ -168,11 +196,15 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
                   groupby="solar_day", chunks={"x": 1024, "y": 1024}, resampling={"SCL": "nearest", "*": "bilinear"})
     valid = ~ds["SCL"].isin(list(C.SCL_MASK_CLASSES))
     base = min(baselines)
-    if any(b < 4.0 for b in baselines) and any(b >= 4.0 for b in baselines):
-        raise RuntimeError("Mixed processing baselines within one composite; split the date range.")
+    off = mixed_baseline_offsets(items, ds.time) if any(b < 4.0 for b in baselines) and any(
+        b >= 4.0 for b in baselines) else None
     comp = {}
     for b in C.S2_BANDS:
-        refl = dn_to_reflectance(ds[b], base).where(valid)
+        if off is None:     # one baseline (every published composite): unchanged path
+            refl = dn_to_reflectance(ds[b], base).where(valid)
+        else:               # Jan-Apr 2022 straddles 04.00 (25 Jan 2022): each date gets its own offset
+            dn = ds[b].astype("float32")
+            refl = ((dn - off) / C.QUANTIFICATION).where(dn > 0).where(valid)
         comp[b] = refl.median("time", skipna=True)
     comp = xr.Dataset(comp).compute()
     _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),

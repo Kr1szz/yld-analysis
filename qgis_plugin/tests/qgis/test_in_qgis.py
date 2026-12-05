@@ -104,6 +104,8 @@ def real_repo(tmp_path):
             _raster(f, 3 if n == "anc_s1_2025_dry.tif" else 4)   # seasonal composites carry RVI as band 4
         elif n.startswith("s3_syn"):
             _raster(f, 10)
+        elif n in ("anc_hydro.tif", "anc_soil.tif"):
+            _raster(f, 6 if n == "anc_hydro.tif" else 4)
         elif n.startswith(("landcover", "arecanut_confidence", "anc_worldcover")) or n.endswith("_decline.tif"):
             _raster(f, 1, gdal.GDT_Byte, fill=[1, 2, 3, 4] if "worldcover" not in n else [10, 20, 80])
         else:
@@ -120,6 +122,33 @@ def real_repo(tmp_path):
                                            "Suspected YLD\nP3,75.28,13.41,Renamed class\n")
     (out / "labelling/reference_points.csv").write_text("id,lon,lat,label,notes\nSRI001,75.25,13.4,,\n"
                                                         "SRI002,75.3,13.45,,\n")
+    feat = root / "outputs/features/sringeri/tables"
+    (feat / "hotspots_grid_100m.csv").write_text("row,col,x,y,hotspot\n1,1,520000,1480000,hot\n"
+                                                  "1,2,520100,1480000,cold\n1,3,520200,1480000,not significant\n")
+    (feat / "hotspots_points.csv").write_text("point_id,lon,lat,hotspot\nP1,75.25,13.4,hot\n")
+    field = root / "outputs/fieldwork/sringeri"
+    for f, pid in (("field_plan.csv", "SRIF001"), ("next_visits.csv", "SRIN001")):
+        (field / f).write_text(f"point_id,lon,lat,yld_severity\n{pid},75.25,13.4,\n")
+    (field / "field_labels.csv").write_text("point_id,lon,lat,yld_severity\nSRIF001,75.25,13.4,3\n")
+    for month in ("2025-11", "2025-12"):
+        t = root / f"outputs/monitoring/sringeri/{month}/tables"
+        (t / "unit_status.csv").write_text("unit_id,lon,lat,pct_persistent\n1,75.25,13.4,12.5\n2,75.3,13.45,0\n")
+        (t / "top_gardens.csv").write_text("rank,unit_id,lon,lat\n1,1,75.25,13.4\n")
+    g = root / "outputs/gardens/sringeri/gardens.gpkg"
+    g.unlink()
+    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(g))
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(32643)
+    lyr = ds.CreateLayer("gardens", srs, ogr.wkbMultiPolygon)
+    lyr.CreateField(ogr.FieldDefn("priority_band", ogr.OFTString))
+    for i, band in enumerate(("Top 10%", "Remaining 75%")):
+        f = ogr.Feature(lyr.GetLayerDefn())
+        f.SetField("priority_band", band)
+        x = 520000 + 200 * i
+        f.SetGeometry(ogr.CreateGeometryFromWkt(
+            f"MULTIPOLYGON((({x} 1480000,{x + 100} 1480000,{x + 100} 1480100,{x} 1480100,{x} 1480000)))"))
+        lyr.CreateFeature(f)
+    ds = None
     comb = root / "outputs/combined/sringeri/tables"
     (comb / "final_fit_predictions.csv").write_text("point_id,lon,lat,RandomForest_prob_atrisk\nP1,75.25,13.4,0.1\n"
                                                     "P2,75.3,13.45,0.9\n")
@@ -132,7 +161,7 @@ def real_repo(tmp_path):
 def test_compat_enums_resolve(qgis_app):
     from yld_toolkit import compat
     for name in ("FOLDER", "FILE", "INTEGER", "NO_THREADING", "INTERPOLATED", "STATS_MIN", "STATS_MAX",
-                 "FIXED_TEMPORAL_RANGE"):
+                 "FIXED_TEMPORAL_RANGE", "VECTOR_FIXED_TEMPORAL_RANGE"):
         assert getattr(compat, name) is not None, name
     assert compat.QAction is not None
 
@@ -156,10 +185,28 @@ RENDERERS = {"landcover": QgsPalettedRasterRenderer, "confidence": QgsPalettedRa
              "fcc": QgsMultiBandColorRenderer, "s1_fcc": QgsMultiBandColorRenderer,
              "s3_fcc": QgsMultiBandColorRenderer, "s1_db": QgsSingleBandGrayRenderer,
              "rvi": QgsSingleBandPseudoColorRenderer, "otci": QgsSingleBandPseudoColorRenderer,
-             "lst": QgsSingleBandPseudoColorRenderer}
+             "lst": QgsSingleBandPseudoColorRenderer, "uncertainty": QgsSingleBandPseudoColorRenderer,
+             "twi": QgsSingleBandPseudoColorRenderer, "hand": QgsSingleBandPseudoColorRenderer,
+             "dist_stream": QgsSingleBandPseudoColorRenderer, "soil_clay": QgsSingleBandPseudoColorRenderer}
 VECTOR_RENDERERS = {"yld_points": "categorizedSymbol", "combined_points": "graduatedSymbol", "taluk": "singleSymbol",
                     "taluks": "singleSymbol", "district": "singleSymbol", "roads": "singleSymbol",
-                    "places": "singleSymbol", "reference": "singleSymbol"}
+                    "places": "singleSymbol", "reference": "singleSymbol", "hotspots": "categorizedSymbol",
+                    "gardens": "categorizedSymbol", "field_plan": "singleSymbol", "next_visits": "singleSymbol",
+                    "field_labels": "categorizedSymbol", "monitor": "graduatedSymbol", "monitor_top": "singleSymbol"}
+
+
+def test_improvement_layers_open_where_they_should(qgis_app, real_repo):
+    from yld_toolkit import core, styles
+    specs = {s.name: s for s in core.discover_layers(real_repo, "sringeri")}
+    grid = styles.open_layer(specs["dNDRE hot / cold spots (Gi*, 100 m cells, FDR)"])
+    assert grid.crs().authid() == core.UTM_EPSG and grid.featureCount() == 2   # 'not significant' filtered out
+    assert abs(grid.extent().xMinimum() - 520000) < 1
+    styles.apply_style(grid, specs["dNDRE hot / cold spots (Gi*, 100 m cells, FDR)"])
+    assert [c.value() for c in grid.renderer().categories()] == [v for v, _, _ in core.HOTSPOT_CLASSES]
+    lab = styles.open_layer(specs["Field labels (visited)"])
+    styles.apply_style(lab, specs["Field labels (visited)"])
+    assert [c.value() for c in lab.renderer().categories()] == [0, 1, 2, 3, 4]
+    assert next(lab.getFeatures())["yld_severity"] == 3      # typed as a number, so it matches a category
 
 
 def test_every_layer_opens_and_gets_its_style(qgis_app, real_repo):
@@ -188,7 +235,8 @@ def test_every_layer_opens_and_gets_its_style(qgis_app, real_repo):
 
 def test_rainfall_table_is_filtered_per_taluk(qgis_app, real_repo):
     from yld_toolkit import core, styles
-    spec = next(s for s in core.discover_layers(real_repo, "sringeri") if s.subset)
+    spec = next(s for s in core.discover_layers(real_repo, "sringeri")
+                if s.subset and s.name.startswith("Monthly rainfall"))
     layer = styles.open_layer(spec)
     assert layer.featureCount() == 2 and {f["location"] for f in layer.getFeatures()} == {"Sringeri"}
 

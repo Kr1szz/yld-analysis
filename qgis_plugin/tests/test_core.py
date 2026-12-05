@@ -136,7 +136,7 @@ def test_lean_load_drops_extras(fake_repo):
 def test_monthly_layers_carry_month_ranges(fake_repo):
     specs = core.discover_layers(fake_repo, "sringeri", include_monthly=True)
     monthly = [s for s in specs if s.temporal]
-    assert {s.group for s in monthly} == set(core.MONTHLY_GROUPS)
+    assert {s.group for s in monthly} == set(core.MONTHLY_GROUPS) | {"Monitoring"}
     assert all(not s.visible for s in monthly)
     dec = next(s for s in monthly if s.name == "NDRE 2024-12")
     assert dec.temporal == ("2024-12-01T00:00:00", "2025-01-01T00:00:00")   # year rollover
@@ -158,6 +158,35 @@ def test_editable_reference_gpkg_replaces_the_csv(fake_repo):
     specs = core.discover_layers(fake_repo, "sringeri")
     ref = [s for s in specs if s.style == "reference"]
     assert len(ref) == 1 and ref[0].editable and ref[0].sublayer == "reference_points"
+
+
+def test_improvement_layers_are_discovered(fake_repo):
+    specs = core.discover_layers(fake_repo, "sringeri")
+    by = {}
+    for s in specs:
+        by.setdefault(s.group, []).append(s)
+    assert {s.style for s in by["Spread & uncertainty"]} == {"uncertainty", "hotspots"}
+    grid = next(s for s in by["Spread & uncertainty"] if "100 m" in s.name)
+    assert grid.xy == ("x", "y", core.UTM_EPSG) and "not significant" in grid.subset
+    assert {s.style for s in by["Gardens & field visits"]} == {"gardens", "field_plan", "next_visits"}
+    assert next(s for s in by["Gardens & field visits"] if s.style == "gardens").sublayer == "gardens"
+    # only the newest monitor month without the monthly layers, and no time range
+    mon = by["Monitoring"]
+    assert [s.name for s in mon] == ["Monitor 2025-12: % persistent decline per garden", "Monitor 2025-12: top gardens"]
+    assert not any(s.temporal for s in mon)
+    hydro = {s.name: s.band for s in by["Drainage & soil"]}
+    assert hydro["Height above nearest drainage (m)"] == 3 and hydro["Distance to OSM stream (m)"] == 6
+    assert not any(s.visible for g in ("Spread & uncertainty", "Monitoring", "Drainage & soil") for s in by[g])
+    # field labels appear once the QField import has written them
+    (fake_repo / "outputs/fieldwork/sringeri/field_labels.csv").write_text("point_id,lon,lat,yld_severity\n")
+    assert any(s.style == "field_labels" and s.visible for s in core.discover_layers(fake_repo, "sringeri"))
+
+
+def test_monitor_months_get_time_ranges_with_the_monthly_layers(fake_repo):
+    specs = core.discover_layers(fake_repo, "sringeri", include_monthly=True)
+    mon = [s for s in specs if s.style == "monitor"]
+    assert [s.temporal for s in mon] == [core.month_range(2025, 12), core.month_range(2025, 11)]
+    assert sum(s.style == "monitor_top" for s in specs) == 1
 
 
 def test_discover_layers_rejects_unknown_taluk(fake_repo):

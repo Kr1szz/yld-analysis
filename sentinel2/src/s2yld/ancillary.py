@@ -28,13 +28,17 @@ def reference_grid(stack_path: Path) -> dict:
 
 def _search(collection: str, bbox, datetime: str | None = None, query: dict | None = None, max_items: int = 200):
     import pystac_client
-    cat = pystac_client.Client.open(C.STAC_URL)
+
+    from .manifest import tracked_search
     kw = {"collections": [collection], "bbox": bbox, "limit": 100, "max_items": max_items}
     if datetime:
         kw["datetime"] = datetime
     if query:
         kw["query"] = query
-    return list(cat.search(**kw).items())
+
+    def run():
+        return pystac_client.Client.open(C.STAC_URL).search(**kw).items()
+    return tracked_search(collection, run, bbox=list(bbox), datetime=datetime, query=query, max_items=max_items)
 
 
 def _to_grid(arr, src_transform, src_crs, grid, resampling) -> np.ndarray:

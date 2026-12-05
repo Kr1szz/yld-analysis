@@ -1,0 +1,7 @@
+.git
+**/.venv
+**/.venv-qgis
+**/__pycache__
+sentinel2/data/imagery
+outputs
+docs

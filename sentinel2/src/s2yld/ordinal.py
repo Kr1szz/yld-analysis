@@ -327,6 +327,8 @@ def write_report(cv: dict, paths: dict) -> Path:
         if p is not None:
             L.append(f"- {k}: `{Path(p).relative_to(out_dir())}`")
     L.append("- tables: `tables/ordinal_summary.csv`, `ordinal_per_repeat.csv`, `ordinal_oof.csv`")
+    from .manifest import citation
+    L += ["", citation()]
     p = out_dir() / "report.md"
     p.write_text("\n".join(L) + "\n")
     return p

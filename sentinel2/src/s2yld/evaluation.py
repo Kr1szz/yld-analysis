@@ -217,6 +217,30 @@ def run(L=None, extent=None, repeats: int = C.CV_REPEATS, n_jobs: int = 4, log=p
     return res
 
 
+def write_model_sd(paths: dict | None = None, out: Path | None = None) -> Path | None:
+    """SD of P(at-risk) across the three published models as a GeoTIFF (``risk_sd_models.tif``, for QGIS)."""
+    import rasterio
+    paths = paths or {m: C.IMAGERY / f"risk_probability_{m}.tif" for m in ("RandomForest", "SVM", "AdaBoost")}
+    if not all(Path(p).exists() for p in paths.values()):
+        return None
+    grids = []
+    for p in paths.values():
+        with rasterio.open(p) as src:
+            grids.append(src.read(1).astype("float64"))
+            profile = src.profile
+    G = np.stack(grids)
+    ok = np.isfinite(G).all(axis=0)
+    sd = np.full(G.shape[1:], np.nan, dtype="float32")
+    sd[ok] = G[:, ok].std(axis=0)
+    out = out or C.IMAGERY / "risk_sd_models.tif"
+    profile.update(dtype="float32", count=1, nodata=np.nan, compress="deflate")
+    with rasterio.open(out, "w", **profile) as dst:
+        dst.write(sd, 1)
+        dst.set_band_description(1, "sd_p_atrisk_across_models")
+        dst.update_tags(source="SD of P(at-risk) across RandomForest, SVM, AdaBoost (evaluation.write_model_sd)")
+    return out
+
+
 def uncertainty(X, labels, res_k, L, log=print) -> dict | None:
     """SD of P(at-risk) across the three published models and across RF refits on the five folds of repeat 0."""
     import rasterio
@@ -238,6 +262,7 @@ def uncertainty(X, labels, res_k, L, log=print) -> dict | None:
             meta = {"transform": src.transform, "crs": src.crs, "shape": (src.height, src.width)}
     G = np.stack(grids)
     sd_models = np.nanstd(G, axis=0)
+    write_model_sd(paths)
     mean_p = np.nanmean(G, axis=0)
     ent = entropy(mean_p)
     # fold refits (Random Forest, repeat 0 folds, tuned within each training fold as in the CV)

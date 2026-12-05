@@ -22,8 +22,11 @@ The fusion experiment covers Sringeri, with 2023–2024 predictor histories and 
 ```bash
 cd sentinel2
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt          # minimum versions
+# or, the exact tested environment:  .venv/bin/pip install -r requirements.lock
 ```
+
+Every catalogue search writes a scene manifest (`data/manifests/<taluk>/manifest_<product>.csv`). `--use-manifest` replays exactly those items. See [Testing](../README.md#testing) for the Docker image and the conda file.
 
 ## Run
 
@@ -141,6 +144,112 @@ With the proxy labels only 2 points are Suspected YLD, so the models effectively
 ```bash
 python scripts/run_all.py --aoi sringeri --step ordinal
 ```
+
+## Garden-level analysis (opt-in)
+
+`--step gardens` turns the arecanut map into garden objects:
+1. Start from pixels with arecanut confidence of at least moderate, inside the taluk.
+2. Open with a 3 × 3 cross to cut one-pixel bridges, then take 4-connected components.
+3. Split patches over 5 ha with a marker watershed (`scipy.ndimage.watershed_ift`). NDVI texture (the 3 × 3 SD of the dry-season NDVI) marks bunds, paths and shade-tree lines; its top 10 % within the patch acts as a barrier, and markers sit at the distance maxima between barriers and edges.
+4. Drop pieces under 0.2 ha.
+
+`--gardens-file` (digitised polygons, any vector format) replaces the segmentation.
+
+Each garden gets:
+- the median and IQR of every classification feature over its 20 m pixels (the published raster recipe);
+- area, perimeter, compactness and elongation.
+
+On Sringeri, a Random Forest (the published pipeline) is trained on the same labelled points two ways: with the point's own features and with its garden's features. The folds are spatial blocks of garden centroids, so a garden is never split across folds. A final garden-level model ranks every garden into priority bands.
+
+Only 27 of the 95 labelled points fall inside a segmented garden. With so few, neither level beats chance (κ around zero, and it moves by ±0.1 between runs), so the comparison waits for field labels. Sulya has no labelled points and gets the garden objects and shape metrics only.
+
+```bash
+python scripts/run_all.py --aoi all --step gardens
+python scripts/run_all.py --aoi sringeri --step gardens --gardens-file digitised_gardens.gpkg
+```
+
+Outputs go to `../outputs/gardens/<taluk>/`:
+- `tables/garden_risk.csv`, one row per garden;
+- `tables/garden_vs_pixel_summary.csv`;
+- `maps/map_23_garden_priority.png`;
+- `maps/map_24_garden_segmentation_check.png`, the 3 × 3 km window with the most arecanut;
+- `report.md`.
+
+`gardens.gpkg` is kept locally and not tracked.
+
+## Next visits and the QField package (opt-in)
+
+`--step next-visits` picks the next gardens to visit (active learning):
+- each garden gets a score and an uncertainty: on Sringeri, the RF P(at-risk) and the SD across RF, SVM and AdaBoost; on Sulya, the decline proxy and its standard error;
+- gain = rank(score) × rank(uncertainty), so high-risk gardens the models disagree on come first;
+- gardens with a field label already (from `--yld-labels-file`) are skipped;
+- picks are greedy by gain with the same minimum spacing as the field plan; ties break on a seeded order, so the list is the same for the same seed.
+
+`--step qfield` packs the stratified plan and the next visits for a phone:
+- `yld_field_<taluk>.gpkg` has two layers: the visits (with the empty form columns of the field schema) and the garden polygons by priority band;
+- `yld_field_<taluk>.qgs` has the form: severity 0–4 and drainage as drop-downs, a date that defaults to today, a photo field saving to `DCIM/`, and read-only `point_id`, `lon` and `lat`. It also has OpenStreetMap and Esri imagery basemaps, with relative paths throughout.
+
+The project is built inside QGIS's own Python, found through `QGIS_PREFIX_PATH`, `/opt/qgis-git` or `/usr`. Without QGIS the GeoPackage is still written, and `qfield_package.md` gives the command to build the project later. Copy the whole `qfield/` folder to the phone, or use QFieldSync.
+
+Back from the field, `--qfield-import` reads the edited GeoPackage:
+- it keeps the rows with a severity and checks them against the field schema;
+- every problem is listed, and nothing is written if any is found;
+- the rows are merged into `outputs/fieldwork/<taluk>/field_labels.csv`; for a point visited twice, the latest `visit_date` wins.
+
+```bash
+python scripts/run_all.py --aoi all --step next-visits --next-visits-n 30
+python scripts/run_all.py --aoi all --step qfield
+python scripts/run_all.py --aoi sringeri --step qfield --qfield-import yld_field_sringeri.gpkg
+python scripts/run_all.py --aoi sringeri --step fieldplan --yld-labels-file ../outputs/fieldwork/sringeri/field_labels.csv
+```
+
+Outputs go to `../outputs/fieldwork/<taluk>/`:
+- `next_visits.csv` (form), `next_visits.kml`, `tables/next_visits_key.csv` (score, uncertainty, gain);
+- `qfield_package.md`;
+- `qfield/` (not tracked; rebuild with the step).
+
+## Monthly monitoring (opt-in)
+
+`scripts/monitor.py` (or `../pipeline/run_monitor.py`) reports one month for one taluk:
+- the decline proxy per garden: the share of clear arecanut pixels flagged Suspected this month, and the share in persistent decline (Suspected in at least half of the clear months since January 2024, minimum 3);
+- the change since the previous month (new, still persistent, recovered);
+- the top gardens to visit;
+- the data coverage: Sentinel-2 clear share and Sentinel-1 availability.
+
+The units are the gardens of `--step gardens`; without them, 200 m cells of arecanut.
+
+The saved classifier bundles describe the Jan–Apr 2024 dry season. The monitor checks a bundle's features and as-of date against the month, and refuses to score with it when they do not match. The refusal is written in the report. Missing monthly composites are built (`--no-download` uses the cache only). A month whose inputs have not changed is not recomputed unless `--force`.
+
+```bash
+python scripts/monitor.py --month 2025-12 --aoi all
+```
+
+Outputs go to `../outputs/monitoring/<taluk>/<YYYY-MM>/`:
+- `tables/unit_status.csv`, `tables/top_gardens.csv`, `tables/coverage.csv`;
+- `maps/map_25_monitor_status.png`, `maps/map_26_monitor_change.png`;
+- `report.md`, `inputs.json`.
+
+For December 2025, 11.1 % of Sringeri's arecanut pixels were flagged and 1.1 % were in persistent decline; for Sulya, 12.0 % and 2.1 %.
+
+## Study areas (`aois.yaml`)
+
+`--aoi <name>` accepts every enabled entry of `aois.yaml`. Each entry gives:
+- the taluk and district names as in geoBoundaries ADM3, with the spellings that match them;
+- whether labelled GEE points exist (point-based steps skip the taluk otherwise);
+- an optional `boundary_file`;
+- optional `start_year`: the first dry season (default 2023);
+- optional `in_all: false`: the taluk runs only when named.
+
+`--aoi all` runs the taluks with `in_all`, which are still Sringeri and Sulya, so the published run is unchanged.
+
+Koppa and Tirthahalli (`--aoi koppa`, `--aoi thirthahalli`) are enabled from 2018. 2018 is the first usable Sentinel-2 L2A dry season on Planetary Computer. They get:
+- dry-season composites for every year from 2018 to 2025;
+- monthly frames from January 2018;
+- the steps that need no labelled points, as Sulya does: plantation map, decline proxy, rain–YLD, YLD spread, gardens and monitoring.
+
+The decline proxy keeps its 2023 reference year, so it matches the other taluks; frames before 2023 therefore show NDRE relative to 2023. The Jan–Apr 2022 composite mixes processing baselines below and from 04.00 (the switch was on 25 January 2022), so each date gets its own BOA offset.
+
+Narasimharajapura is a disabled template; `--aoi narasimharajapura` refuses it until `enabled: true`.
 
 ## Labelling workflow: turn the first-pass arecanut map into an assessed map
 
