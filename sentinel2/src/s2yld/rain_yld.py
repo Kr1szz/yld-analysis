@@ -854,9 +854,16 @@ def write_report(res: dict) -> Path:
     L = [f"# Rainfall and YLD risk, {C.TALUK_NAME}", "", "**Plain answer.** " + plain_answer(res), ""]
     sa = res.get("sources")
     if sa is not None:
+        from .chirps import NORMAL_LABEL, NORMAL_YEARS
         seas = sa["monsoon"]
+        normal = seas[seas.year.isin(NORMAL_YEARS)].drop(columns="year").mean().to_frame().T
+        table = pd.concat([normal.assign(year=f"{NORMAL_LABEL} mean"),
+                           seas[seas.year >= min(C.YEARS)].astype({"year": str})], ignore_index=True)
+        table = table[["year"] + [c for c in seas.columns if c != "year"]]
         L += ["## 1. Which rainfall to trust", "",
-              "June-September totals by source (taluk means):", "", seas.round(0).to_markdown(index=False), ""]
+              f"June-September totals by source (taluk means), the analysis years and the CHIRPS {NORMAL_LABEL} "
+              "normal (the gauge and ERA5 records do not reach back that far):", "",
+              table.round(0).to_markdown(index=False), ""]
         if "gauge_disagrees_gt_50pct" in sa["monthly"]:
             f = sa["monthly"]
             fl = f[f.gauge_disagrees_gt_50pct.fillna(False) & f.month.isin(C.MONSOON_MONTHS)]
