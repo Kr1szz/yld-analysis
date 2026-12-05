@@ -193,28 +193,9 @@ No reference labels have been supplied yet, so no accuracy assessment is availab
 |   2025 | B8     | 100 |      0.9272 |                 -0.0096 | 0.0173 |     0.2841 |        0.2744 |
 |   2025 | B11    | 100 |      0.9749 |                 -0.0054 | 0.0094 |     0.1794 |        0.1740 |
 
-### Field-check priority (20 m, mask = arecanut map)
-
-Risk is shown as within-taluk percentile ranks of P(At-risk), because the probabilities are not calibrated (proxy labels, balanced class weights).
-
-| model        | priority_band                         |   area_ha |   mean_p_atrisk |
-|:-------------|:--------------------------------------|----------:|----------------:|
-| RandomForest | Top 10%                               |   1477.10 |            0.78 |
-| RandomForest | Next 15%                              |   2215.60 |            0.68 |
-| RandomForest | Remaining 75%                         |  11078.20 |            0.42 |
-| RandomForest | Masked (not arecanut / outside taluk) |  29625.60 |          nan    |
-| SVM          | Top 10%                               |   1477.10 |            0.52 |
-| SVM          | Next 15%                              |   2215.60 |            0.47 |
-| SVM          | Remaining 75%                         |  11078.20 |            0.30 |
-| SVM          | Masked (not arecanut / outside taluk) |  29625.60 |          nan    |
-| AdaBoost     | Top 10%                               |   1584.00 |            0.80 |
-| AdaBoost     | Next 15%                              |   2373.80 |            0.71 |
-| AdaBoost     | Remaining 75%                         |  10813.10 |            0.44 |
-| AdaBoost     | Masked (not arecanut / outside taluk) |  29625.60 |          nan    |
-
 ### Relative NDRE change on arecanut
 
-The raw ΔNDRE over arecanut has a median of -0.033. This is a taluk-wide weather and season shift, which the relative map removes (robust z = (ΔNDRE − median) / 0.027). Arecanut declining well beyond typical gardens covers z ≤ −1.5: 918 ha; z ≤ −2: 420 ha.
+The raw ΔNDRE over arecanut has a median of -0.002. This is a taluk-wide weather and season shift, which the relative map removes (robust z = (ΔNDRE − median) / 0.056). Arecanut declining well beyond typical gardens covers z ≤ −1.5: 940 ha; z ≤ −2: 400 ha.
 
 ## Figures
 
@@ -244,9 +225,9 @@ The raw ΔNDRE over arecanut has a median of -0.033. This is a taluk-wide weathe
 
 - [map_01_study_area](maps/map_01_study_area.png)
 - [map_02_fcc_3yr](maps/map_02_fcc_3yr.png)
-- [map_02_fcc_2023](maps/map_02_fcc_2023.png)
-- [map_02_fcc_2024](maps/map_02_fcc_2024.png)
-- [map_02_fcc_2025](maps/map_02_fcc_2025.png)
+- [map_02_fcc_2018](maps/map_02_fcc_2018.png)
+- [map_02_fcc_2022](maps/map_02_fcc_2022.png)
+- [map_02_fcc_2026](maps/map_02_fcc_2026.png)
 - [map_02_truecolour_3yr](maps/map_02_truecolour_3yr.png)
 - [map_02_swir_fcc_3yr](maps/map_02_swir_fcc_3yr.png)
 - [map_03_ndvi_3yr](maps/map_03_ndvi_3yr.png)
@@ -259,8 +240,6 @@ The raw ΔNDRE over arecanut has a median of -0.033. This is a taluk-wide weathe
 - [map_04b_relative_dndre_arecanut](maps/map_04b_relative_dndre_arecanut.png)
 - [map_05_derived_classes](maps/map_05_derived_classes.png)
 - [map_06_model_predictions_points](maps/map_06_model_predictions_points.png)
-- [map_07_risk_probability_models](maps/map_07_risk_probability_models.png)
-- [map_08_risk_priority_rf](maps/map_08_risk_priority_rf.png)
 
 ## Limitations
 
