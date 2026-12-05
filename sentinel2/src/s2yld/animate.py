@@ -10,9 +10,9 @@ YLD "spread" is a proxy, not a diagnosis. For arecanut pixels, dNDRE = NDRE(mont
 of 2018, the reference year: the first usable Sentinel-2 L2A year here). Each month it is turned into a robust z-score within the taluk, (dNDRE - median) / (1.4826 MAD),
 so a taluk-wide weather shift cancels, and classified with the label thresholds of ``labels.py``:
 Stressed z <= -0.5, Suspected decline z <= -1.5. A pixel is *persistent decline* while it has been Suspected
-in at least half of its clear months since January 2019, the first year after the reference (minimum three;
-``PERSIST_FROM``, the same window as the monitor): the persistent share rises where decline repeats and falls
-again where a garden records clear months without decline.
+in at least half of its clear months within a rolling 24-month window ending that month (minimum three;
+``PERSIST_WINDOW_MONTHS``, the same rule as the monitor): the persistent share rises where decline repeats and
+falls again where a garden records clear months without decline, and decline from years ago drops out.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from . import config as C
 
 START, END = "2018-01-01", "2025-12-01"     # every taluk; 2018 is the reference year
 BASELINE_YEAR = 2018
-PERSIST_FROM = pd.Timestamp(f"{BASELINE_YEAR + 1}-01-01")   # persistence counts clear months from here (monitor too)
+PERSIST_WINDOW_MONTHS = 24   # persistence looks at the clear months of the last 24 calendar months (monitor too)
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map
 PERSIST_MIN_MONTHS = 3
 PERSIST_MIN_SHARE = 0.5
@@ -206,17 +206,24 @@ def classify_decline(z: np.ndarray) -> np.ndarray:
 
 
 class Persistence:
-    """Per-pixel counts of clear and Suspected months; persistent = Suspected in >= half (min. 3) of them."""
+    """Per-pixel clear and Suspected months within a rolling window of ``window`` calendar months (the month
+    itself and the ``window - 1`` before it); persistent = Suspected in >= half (min. 3) of the clear ones."""
 
-    def __init__(self, shape):
-        self.clear = np.zeros(shape, "uint16")
-        self.suspected = np.zeros(shape, "uint16")
+    def __init__(self, shape, window: int | None = None):
+        self.shape, self.window = shape, window or PERSIST_WINDOW_MONTHS
+        self.hist: list[tuple[pd.Timestamp, np.ndarray, np.ndarray]] = []
 
-    def update(self, cls: np.ndarray | None) -> np.ndarray:
+    def update(self, d: pd.Timestamp, cls: np.ndarray | None) -> np.ndarray:
         if cls is not None:
-            self.clear += cls > 0
-            self.suspected += cls == 3
-        return (self.suspected >= PERSIST_MIN_MONTHS) & (self.suspected >= PERSIST_MIN_SHARE * self.clear)
+            self.hist.append((d, cls > 0, cls == 3))
+        start = d - pd.DateOffset(months=self.window - 1)
+        self.hist = [h for h in self.hist if h[0] >= start]
+        clear = np.zeros(self.shape, "uint16")
+        suspected = np.zeros(self.shape, "uint16")
+        for _, c, s in self.hist:
+            clear += c
+            suspected += s
+        return (suspected >= PERSIST_MIN_MONTHS) & (suspected >= PERSIST_MIN_SHARE * clear)
 
 
 def decline_frames(dates, areca: np.ndarray):
@@ -233,7 +240,7 @@ def decline_frames(dates, areca: np.ndarray):
             cls = classify_decline(z) if z is not None else None
         if persist is None:
             persist = Persistence(areca.shape)
-        pers = persist.update(cls if d >= PERSIST_FROM else None) & areca
+        pers = persist.update(d, cls) & areca
         out = None if cls is None else cls.copy()
         if out is not None:
             out[pers] = 4
@@ -556,8 +563,8 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
         handles = [Patch(facecolor=DECLINE_COLORS[k], label=DECLINE[k]) for k in (4, 3, 2, 1)]
         handles.append(_cloud_handle("Arecanut, no clear data"))
         _legend(lax, handles, y=0.98, title="Arecanut pixels")
-        _legend_note(lax, f"Persistent: Suspected in >= {int(PERSIST_MIN_SHARE * 100)}% of clear months since "
-                          f"{PERSIST_FROM:%b %Y} (min. {PERSIST_MIN_MONTHS})")
+        _legend_note(lax, f"Persistent: Suspected in >= {int(PERSIST_MIN_SHARE * 100)}% of clear months "
+                          f"in the last {PERSIST_WINDOW_MONTHS} months (min. {PERSIST_MIN_MONTHS})")
         lax.add_artist(lax.legend_)
         lax.legend(handles=M.boundary_legend_handles(), loc="upper left", bbox_to_anchor=(0, 0.42), fontsize=8.5,
                    frameon=False)

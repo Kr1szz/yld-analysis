@@ -5,7 +5,7 @@ Sampling design (``--step fieldplan``, both taluks)
   are arecanut), so a visit lands inside a garden rather than on its edge.
 - Score: Sringeri, P(at-risk) of the published Random Forest risk map; uncertainty = SD of P(at-risk) across the
   three published models (RF, SVM, AdaBoost). Sulya has no labelled points and so no risk model: the score is the
-  share of clear months since January 2019 in which the pixel was flagged Suspected (robust z of NDRE change vs
+  share of clear months of the last 24 (Jan 2024 - Dec 2025) in which the pixel was flagged Suspected (robust z of NDRE change vs
   the same month of 2018 <= -1.5, the proxy behind the YLD-spread animation), and the uncertainty is the
   Agresti-Coull standard error of that share (few clear months = uncertain).
 - Strata: priority band (Top 10% / Next 15% / Remaining 75%, within-taluk percentile of the score) crossed with the
@@ -37,7 +37,7 @@ SEVERITY = {0: "none", 1: "slight yellowing of the outer whorl", 2: "moderate", 
             4: "crown reduction / dead"}
 DRAINAGE = ("good", "moderate", "poor")
 UNC_LABELS = ("low", "mid", "high")
-SINCE = pd.Timestamp("2019-01-01")   # = animate.PERSIST_FROM
+WINDOW_MONTHS = 24   # = animate.PERSIST_WINDOW_MONTHS: the score covers the last 24 months of data
 MIN_CLEAR = 3
 
 
@@ -129,9 +129,12 @@ def model_score() -> dict | None:
 
 
 def proxy_score(dates=None) -> dict | None:
-    """Share of clear months since SINCE flagged Suspected (decline proxy), with its Agresti-Coull SE."""
+    """Share of clear months flagged Suspected in the last WINDOW_MONTHS months of data (decline proxy), with
+    its Agresti-Coull SE."""
     from . import animate as A
-    dates = [d for d in (dates or A.months()) if d >= SINCE]
+    dates = sorted(dates or A.months())
+    since = dates[-1] - pd.DateOffset(months=WINDOW_MONTHS - 1)
+    dates = [d for d in dates if d >= since]
     first = next((r for d in dates if (r := A.read_month(d, "NDRE")) is not None), None)
     if first is None:
         return None
@@ -156,7 +159,7 @@ def proxy_score(dates=None) -> dict | None:
     se = np.where(ok, np.sqrt(pt * (1 - pt) / (n + 2.0)), np.nan)
     meta = {"transform": grid.transform, "crs": grid.crs, "shape": grid.shape}
     return {"score": share, "unc": se, "meta": meta, "source": "proxy", "n_clear": np.where(ok, n, 0),
-            "score_label": f"share of clear months flagged Suspected since {SINCE:%b %Y}",
+            "score_label": f"share of clear months flagged Suspected, {since:%b %Y} - {dates[-1]:%b %Y}",
             "unc_label": "Agresti-Coull SE of that share"}
 
 
@@ -341,7 +344,7 @@ def plan_map(L, extent, sc: dict, st: np.ndarray, plan: pd.DataFrame, spacing: f
     frame(fig, axes, inset, lax, L, extent, [""], handles=handles)
     src = ("Random Forest risk map (P(at-risk)); uncertainty = SD across RF, SVM and AdaBoost"
            if sc["source"] == "model" else
-           f"Decline proxy: share of clear months flagged Suspected since {SINCE:%b %Y} (Sentinel-2 monthly NDRE, 40 m); "
+           f"Decline proxy: share of clear months flagged Suspected in the last {WINDOW_MONTHS} months (Sentinel-2 monthly NDRE, 40 m); "
            "uncertainty = its standard error")
     set_note(fig, f"Priority: {src}. Arecanut: final land-cover map. UTM 43N.")
     return save(fig, out_dir("maps"), "map_14_field_plan")
@@ -441,7 +444,7 @@ def evaluate(field: pd.DataFrame, sc: dict, proxy: dict | None, threshold: int |
             cm = confusion_matrix(obs, pred, labels=[0, 1])
             k = cohen_kappa_score(obs, pred) if len(set(obs)) > 1 or len(set(pred)) > 1 else float("nan")
             out["proxy_confusion"], out["proxy_kappa"] = cm, float(k)
-            lines += ["", f"Proxy label (Suspected in >= half the clear months since {SINCE:%b %Y}) vs field "
+            lines += ["", f"Proxy label (Suspected in >= half the clear months of the last {WINDOW_MONTHS}) vs field "
                           f"(severity >= {t}): kappa = {k:.2f}, n = {ok.sum()}.", "",
                       "| | proxy not at risk | proxy at risk |", "|---|---:|---:|",
                       f"| field not at risk | {cm[0, 0]} | {cm[0, 1]} |", f"| field at risk | {cm[1, 0]} | {cm[1, 1]} |"]

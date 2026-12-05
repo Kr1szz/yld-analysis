@@ -211,7 +211,7 @@ Outputs go to `../outputs/fieldwork/<taluk>/`:
 ## Monthly monitoring (opt-in)
 
 `scripts/monitor.py` (or `../pipeline/run_monitor.py`) reports one month for one taluk:
-- the decline proxy per garden: the share of clear arecanut pixels flagged Suspected this month, and the share in persistent decline (Suspected in at least half of the clear months since January 2019, minimum 3);
+- the decline proxy per garden: the share of clear arecanut pixels flagged Suspected this month, and the share in persistent decline (Suspected in at least half of the clear months of the last 24, minimum 3);
 - the change since the previous month (new, still persistent, recovered);
 - the top gardens to visit;
 - the data coverage: Sentinel-2 clear share and Sentinel-1 availability.
@@ -246,7 +246,7 @@ Every taluk runs from 2018, the first usable Sentinel-2 L2A dry season on Planet
 - dry-season composites for every year from 2018 to 2025 (maps show 2018, 2022 and 2025);
 - monthly frames from January 2018 to December 2025, for Sentinel-2 and for the Sentinel-1/3 monthly composites;
 - Sentinel-1 and Sentinel-3 seasonal composites from 2018;
-- the decline proxy against the same month of 2018, with persistence counted from January 2019.
+- the decline proxy against the same month of 2018, with persistence over a rolling 24-month window.
 - the rainfall normal (CHIRPS v3, monthly, cached from 1991) is 1991–2017, the 27 years before the analysis period; a step refuses to compute a normal from fewer than 20 cached years.
 
 The classifier's labels are not data years: they stay the GEE-point NDRE change from 2023 to 2025 (`BASELINE_YEAR`, `FINAL_YEAR`), because the GEE points have no earlier data. A label run from 2018 to 2025 on the Planetary Computer point table is a separate temporal run (`--label-years 2018,2025 --point-source pc`).
