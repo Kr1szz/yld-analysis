@@ -1,0 +1,4 @@
+level,statistic,band_m,n,n_significant_q05,n_decline_cluster,n_gain_cluster,median_neighbours,n_HH,n_LL,global_moran_I
+arecanut grid 100 m,Gi*,500.0,12386,3889,1761.0,2128.0,43.0,,,
+labelled points,Gi*,2000.0,95,0,0.0,0.0,4.0,,,
+labelled points,local Moran's I,2000.0,95,0,,,4.0,0.0,0.0,0.04936163497406303

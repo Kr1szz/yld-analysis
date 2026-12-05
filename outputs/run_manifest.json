@@ -132,23 +132,22 @@
   "sentinel": {
     "args": {
       "animate_workers": 3,
-      "aoi": "sringeri",
+      "aoi": "all",
       "combined_output": "outputs/combined/sringeri",
       "combined_repeats": 5,
       "experiments": false,
       "rainfall_features": "on",
       "sentinel_step": [
-        "maps",
-        "report"
+        "s1"
       ],
       "stage": "sentinel"
     },
-    "duration_s": 283.6,
-    "finished_utc": "2026-12-02T17:18:19+00:00",
+    "duration_s": 937.5,
+    "finished_utc": "2026-12-02T18:43:26+00:00",
     "git": {
-      "branch": "main",
-      "commit": "da4e43cb9ee777bae3fcb8588563cd2f09cdc2b4",
-      "dirty": true
+      "branch": "feature/multisensor",
+      "commit": "85d4990e412aa17b2e517fee68dc3a3fb6b3fb89",
+      "dirty": false
     },
     "inputs_sha256": {
       "outputs/rainfall/analysis/rainfall_monthly_integration.csv": "8b730513dcb9bf5d0deeb09330ab946997d38e3e71ed48137ef5785dc6ddac7d",
@@ -174,6 +173,6 @@
       "executable": "sentinel2/.venv/bin/python",
       "version": "3.14.8"
     },
-    "started_utc": "2026-12-02T17:13:36+00:00"
+    "started_utc": "2026-12-02T18:27:49+00:00"
   }
 }

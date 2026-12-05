@@ -1,0 +1,10 @@
+year,season,path,n_scenes,platforms,orbit_state,dates
+2023,dry,anc_s1_2023_dry.tif,5,SENTINEL-1A,descending,2023-01-08..2023-04-26
+2023,monsoon,anc_s1_2023_monsoon.tif,9,SENTINEL-1A,descending,2023-06-01..2023-09-17
+2023,post,anc_s1_2023_post.tif,4,SENTINEL-1A,descending,2023-10-11..2023-11-16
+2024,dry,anc_s1_2024_dry.tif,7,SENTINEL-1A,descending,2024-01-27..2024-04-20
+2024,monsoon,anc_s1_2024_monsoon.tif,10,SENTINEL-1A,descending,2024-06-07..2024-09-23
+2024,post,anc_s1_2024_post.tif,6,SENTINEL-1A,descending,2024-10-05..2024-12-16
+2025,dry,anc_s1_2025_dry_20m.tif,10,SENTINEL-1A,descending,2025-01-09..2025-04-27
+2025,monsoon,anc_s1_2025_monsoon.tif,10,SENTINEL-1A,descending,2025-06-02..2025-09-30
+2025,post,anc_s1_2025_post.tif,6,SENTINEL-1A,descending,2025-10-12..2025-12-23

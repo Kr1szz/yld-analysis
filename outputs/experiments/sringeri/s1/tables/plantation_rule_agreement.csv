@@ -1,0 +1,2 @@
+model,n_samples,rule_agreement_OA,rule_agreement_kappa,rule_agreement_F1_macro,F1_Arecanut,F1_Forest & other tree crops,F1_Other vegetation,F1_Non-vegetation,variant
+RandomForest,6000,0.8981666666666667,0.8642222222222222,0.8982790790811609,0.8295635552723798,0.8212795549374131,0.9742547425474255,0.968018463567425,s1
