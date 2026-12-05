@@ -233,14 +233,34 @@ class Persistence:
         return (suspected >= PERSIST_MIN_MONTHS) & (suspected >= PERSIST_MIN_SHARE * clear)
 
 
+CONTAM_NDVI = 0.5   # arecanut median NDVI below this: cloud the SCL mask missed (clear canopy is ~0.75 dry, >= 0.56 wet)
+
+
+def cloud_missed(d: pd.Timestamp, areca: np.ndarray) -> float | None:
+    """Arecanut median NDVI of month ``d`` when it is below CONTAM_NDVI (the composite is cloud-contaminated even
+    after SCL masking: Sulya Jul/Aug 2019 read as 86 %/54 % clear with NDVI 0.15/0.01), else None."""
+    r = read_month(d, "NDVI")
+    v = r[0][areca] if r is not None and r[0].shape == areca.shape else np.array([])
+    v = v[np.isfinite(v)]
+    m = float(np.median(v)) if len(v) else None
+    return m if m is not None and m < CONTAM_NDVI else None
+
+
 def decline_frames(dates, areca: np.ndarray):
-    """Yield (date, class map 0-4 or None, persistent mask, stats) for every month after the baseline year."""
+    """Yield (date, class map 0-4 or None, persistent mask, stats) for every month after the baseline year. A
+    month whose composite or reference composite is cloud-contaminated (``cloud_missed``) gets no classes."""
     persist = None
     for d in dates:
         if d.year == BASELINE_YEAR:
             continue
         ref = pd.Timestamp(BASELINE_YEAR, d.month, 1)
         cur, base = read_month(d, "NDRE"), read_month(ref, "NDRE")
+        contam = None
+        if cur is not None and base is not None:
+            bad = [(x, v) for x in (d, ref) if (v := cloud_missed(x, areca)) is not None]
+            if bad:
+                contam = "; ".join(f"cloud missed by SCL in {x:%Y-%m} (arecanut NDVI {v:.2f})" for x, v in bad)
+                cur = None
         cls = None
         if cur is not None and base is not None:
             z = robust_z(cur[0] - base[0], areca)
@@ -260,8 +280,8 @@ def decline_frames(dates, areca: np.ndarray):
                  "pct_persistent": 100 * float(pers.sum()) / n_areca if n_areca else np.nan,
                  "decline_valid_pixels": n_valid,
                  "decline_note": "" if cls is not None else "not downloaded yet" if (d in PENDING or ref in PENDING)
-                 else (f"no {BASELINE_YEAR} reference" if base is None and cur is not None
-                                                             else "no clear data")}
+                 else contam if contam else (f"no {BASELINE_YEAR} reference" if base is None and cur is not None
+                                             else "no clear data")}
         yield d, out, pers, stats
 
 
@@ -565,7 +585,10 @@ def render_decline(decl: list, dates_all, L, grid: Grid, inside: np.ndarray, are
             show = np.where(pers & inside, 4, 0).astype("uint8")
             placeholder(ax, "Not downloaded yet\n(preview: download running)" if st["decline_note"] == "not downloaded yet"
                         else "No clear-sky data this month\n(persistent decline still shown)"
-                        if st["decline_note"] == "no clear data" else f"No {BASELINE_YEAR} reference for this month")
+                        if st["decline_note"] == "no clear data"
+                        else "Cloud the scene mask missed:\nmonth excluded (persistent\ndecline still shown)"
+                        if st["decline_note"].startswith("cloud missed")
+                        else f"No {BASELINE_YEAR} reference for this month")
         ax.imshow(np.ma.masked_equal(show, 0), extent=grid.extent, cmap=cmap, vmin=-0.5, vmax=4.5,
                   interpolation="nearest", zorder=1)
         finish_map(ax, L, grid)

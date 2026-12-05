@@ -144,9 +144,12 @@ def proxy_score(dates=None) -> dict | None:
     n = np.zeros(grid.shape, "int32")
     for d in dates:
         cur = A.read_month(d, "NDRE")
-        base = A.read_month(pd.Timestamp(A.BASELINE_YEAR, d.month, 1), "NDRE")
+        ref = pd.Timestamp(A.BASELINE_YEAR, d.month, 1)
+        base = A.read_month(ref, "NDRE")
         if cur is None or base is None:
             continue
+        if A.cloud_missed(d, areca) is not None or A.cloud_missed(ref, areca) is not None:
+            continue                       # cloud the SCL mask missed: not a clear month
         z = A.robust_z(cur[0] - base[0], areca)
         if z is None:
             continue
