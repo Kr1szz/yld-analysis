@@ -308,7 +308,8 @@ def frame_figure(title: str, subtitle: str):
     fig.text(0.02, 0.975, title, fontsize=15, weight="bold", color=S.INK, va="top")
     fig.text(0.02, 0.928, subtitle, fontsize=9.5, color=S.INK_2, va="top")
     if PREVIEW_NOTE:
-        fig.text(0.98, 0.975, PREVIEW_NOTE, fontsize=8.5, color="#b5302f", va="top", ha="right", weight="bold")
+        fig.text(0.70, 0.262, PREVIEW_NOTE.replace(": ", ":\n", 1), fontsize=8.5, color="#b5302f", va="bottom",
+                 ha="left", weight="bold")     # bottom of the legend column: never over a title
     return fig, ax, lax, tax
 
 
