@@ -184,7 +184,7 @@ def test_retries_refresh_the_token_and_finally_raise(monkeypatch):
             raise OSError("read failed")
         return "ok"
     assert s1._with_retries(flaky, log=lambda m: None, wait=0) == "ok"
-    assert len(calls) == 3 and forgotten == [s1.C.S1_COLLECTION] * 2
+    assert len(calls) == 3 and forgotten == [None] * 2      # every collection (S1 and S2 reads share it)
     import pytest
     with pytest.raises(OSError):
         s1._with_retries(lambda: (_ for _ in ()).throw(OSError("down")), log=lambda m: None, attempts=2, wait=0)
