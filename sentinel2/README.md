@@ -247,6 +247,7 @@ Every taluk runs from 2018, the first usable Sentinel-2 L2A dry season on Planet
 - monthly frames from January 2018 to December 2025, for Sentinel-2 and for the Sentinel-1/3 monthly composites;
 - Sentinel-1 and Sentinel-3 seasonal composites from 2018;
 - the decline proxy against the same month of 2018, with persistence counted from January 2019.
+- the rainfall normal (CHIRPS v3, monthly, cached from 1991) is 1991–2017, the 27 years before the analysis period; a step refuses to compute a normal from fewer than 20 cached years.
 
 The classifier's labels are not data years: they stay the GEE-point NDRE change from 2023 to 2025 (`BASELINE_YEAR`, `FINAL_YEAR`), because the GEE points have no earlier data. A label run from 2018 to 2025 on the Planetary Computer point table is a separate temporal run (`--label-years 2018,2025 --point-source pc`).
 

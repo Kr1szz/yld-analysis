@@ -281,10 +281,10 @@ def _save(fig, name: str) -> Path:
 # ============================================================================= 3. rainfall x drainage at points
 POINT_RAIN = {
     "monsoon_2023_mm": "Jun-Sep 2023 total", "monsoon_2024_mm": "Jun-Sep 2024 total",
-    "monsoon_2023_anom_pct": "Jun-Sep 2023 vs 2017-22 mean (%)", "monsoon_2024_anom_pct": "Jun-Sep 2024 vs 2017-22 mean (%)",
+    "monsoon_2023_anom_pct": "Jun-Sep 2023 vs 1991-2017 mean (%)", "monsoon_2024_anom_pct": "Jun-Sep 2024 vs 1991-2017 mean (%)",
     "heavy_days_2023": "days >= 50 mm, Jun-Sep 2023", "heavy_days_2024": "days >= 50 mm, Jun-Sep 2024",
     "wet_spell_2023": "longest wet spell, 2023", "wet_spell_2024": "longest wet spell, 2024",
-    "annual_2023_mm": "2023 annual total", "monsoon_clim_mm": "2017-22 mean monsoon total",
+    "annual_2023_mm": "2023 annual total", "monsoon_clim_mm": "1991-2017 mean monsoon total",
 }
 
 
@@ -299,7 +299,8 @@ def point_rain(points: pd.DataFrame, monthly: pd.DataFrame, daily: pd.DataFrame 
     m = monthly.assign(year=monthly.date.dt.year, month=monthly.date.dt.month)
     mon = m[m.month.isin(C.MONSOON_MONTHS)].groupby(["lon", "lat", "year"]).mm.sum(min_count=4).unstack("year")
     ann = m.groupby(["lon", "lat", "year"]).mm.sum(min_count=12).unstack("year")
-    clim = mon[[y for y in range(2017, 2023) if y in mon.columns]].mean(axis=1)
+    from .chirps import normal_years
+    clim = mon[normal_years(mon.columns)].mean(axis=1)
     key = pd.MultiIndex.from_frame(pc[["lon", "lat"]])
     out = pd.DataFrame(index=pts.index)
     out["chirps_cell"] = [f"{a:.3f},{b:.3f}" for a, b in zip(pc.lon, pc.lat)]
@@ -861,7 +862,7 @@ def write_report(res: dict) -> Path:
             fl = f[f.gauge_disagrees_gt_50pct.fillna(False) & f.month.isin(C.MONSOON_MONTHS)]
             L += [f"Monsoon months where the gauge differs from the gridded mean by more than 50 %: "
                   f"{', '.join(fl.date.dt.strftime('%Y-%m')) or 'none'}.", ""]
-        L += ["Primary source: **CHIRPS v3** for every analysis (2017 onward, 5 km cells, so the 100 points fall "
+        L += ["Primary source: **CHIRPS v3** for every analysis (1991 onward; normal 1991-2017; 5 km cells, so the 100 points fall "
               "in several cells instead of ERA5's two, and no gaps). The gauge validates it where they overlap; ERA5 "
               "is kept for comparison only.", ""]
     if "yearly" in res:

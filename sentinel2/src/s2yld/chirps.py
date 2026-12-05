@@ -3,7 +3,8 @@
 Only the taluk window of each global GeoTIFF is read (HTTP range requests through GDAL's /vsicurl/), so a month
 costs a few kB. Network access happens only in the two ``fetch_*`` functions; everything else reads the caches:
 
-- ``data/raw/chirps_monthly_<aoi>.csv``: date, lon, lat, mm for every cell of the window, monthly totals.
+- ``data/raw/chirps_monthly_<aoi>.csv``: date, lon, lat, mm for every cell of the window, monthly totals from
+  1991 (``NORMAL_YEARS`` 1991-2017 is the rainfall normal; the analysis years are 2018-2025).
 - ``data/raw/chirps_daily_monsoon_<aoi>.csv.gz``: the same for every June-September day (for heavy-rain days and
   wet spells).
 
@@ -27,6 +28,18 @@ RES_DEG = 0.05
 MARGIN_DEG = 0.05          # one extra cell around the taluk window
 WET_DAY_MM = 2.5           # IMD's rainy-day threshold
 HEAVY_DAY_MM = 50.0        # "days over 50 mm" (spec)
+NORMAL_YEARS = range(1991, 2018)   # rainfall normal: the 27 years before the 2018-2025 analysis period
+NORMAL_LABEL = f"{min(NORMAL_YEARS)}-{max(NORMAL_YEARS)}"
+NORMAL_MIN_YEARS = 20              # fewer cached normal years than this: refuse instead of a short "normal"
+
+
+def normal_years(available, years=NORMAL_YEARS, min_years: int = NORMAL_MIN_YEARS) -> list[int]:
+    """The normal's years present in ``available``; raises if too few are cached (run fetch_monthly)."""
+    have = [y for y in years if y in set(available)]
+    if len(have) < min_years:
+        raise RuntimeError(f"CHIRPS normal {NORMAL_LABEL}: only {len(have)} of {len(years)} years cached for {C.AOI}; "
+                           "run chirps.fetch_monthly() (from 1991)")
+    return have
 
 
 def monthly_path() -> Path:
@@ -80,7 +93,7 @@ def _append(path: Path, new: list[pd.DataFrame], done: pd.DataFrame) -> pd.DataF
     return out
 
 
-def fetch_monthly(start: str = "2017-01", end: str = "2026-10", log=print) -> pd.DataFrame:
+def fetch_monthly(start: str = "1991-01", end: str = "2026-10", log=print) -> pd.DataFrame:
     """Monthly totals for every cell of the taluk window (cached, resumable; months not yet published stop it)."""
     p = monthly_path()
     done = pd.read_csv(p, parse_dates=["date"]) if p.exists() else pd.DataFrame()

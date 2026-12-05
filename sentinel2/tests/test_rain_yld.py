@@ -79,7 +79,7 @@ def test_wet_spell_and_heavy_days():
     assert st.heavy_days == 5 and st.wet_spell_max == 5 and st.n_days == 122
 
 
-def _monthly(years=range(2017, 2025), cells=((75.0, 13.0), (75.05, 13.0))):
+def _monthly(years=range(1991, 2025), cells=((75.0, 13.0), (75.05, 13.0))):
     rows = []
     for lon, lat in cells:
         for d in pd.date_range(f"{min(years)}-01-01", f"{max(years)}-12-01", freq="MS"):
@@ -101,7 +101,7 @@ def test_rain_features_use_only_rain_before_the_predictor_cutoff():
 
 
 def test_point_rain_uses_previous_monsoons_only():
-    m = _monthly(years=range(2017, 2026))
+    m = _monthly(years=range(1991, 2026))
     pts = pd.DataFrame({"point_id": ["A", "B"], "lon": [75.001, 75.049], "lat": [13.0, 13.0]})
     pr = R.point_rain(pts, m, None)
     assert pr.loc["A", "monsoon_2023_anom_pct"] == pytest.approx(50) and pr.loc["B", "monsoon_2023_anom_pct"] == 0
@@ -167,3 +167,14 @@ def test_chirps_centres_snap_back_to_the_5km_grid():
     df = pd.DataFrame({"lon": [75.03, 75.08, 75.12, 75.17], "lat": [13.38, 13.37, 13.43, 13.47]})
     out = CH.snap_centres(df)
     assert list(out.lon) == [75.025, 75.075, 75.125, 75.175] and list(out.lat) == [13.375, 13.375, 13.425, 13.475]
+
+
+def test_rain_normal_is_1991_2017_and_refuses_a_short_cache():
+    from s2yld import chirps
+    assert (min(chirps.NORMAL_YEARS), max(chirps.NORMAL_YEARS)) == (1991, 2017)
+    m = _monthly()
+    m.loc[m.date.dt.year >= 2018, "mm"] *= 3              # the analysis years must not move the normal
+    t = RF.cell_table(m, None).set_index(["lon", "lat"])
+    assert t.loc[(75.05, 13.0), "rain_monsoon_clim_mm"] == pytest.approx(2400)
+    with pytest.raises(RuntimeError, match="only 1 of 27 years"):
+        RF.cell_table(_monthly(years=range(2017, 2025)), None)
