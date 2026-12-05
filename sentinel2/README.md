@@ -41,7 +41,7 @@ From the repository root, `python3 pipeline/run_pipeline.py --stage sentinel` ru
 |---|---|
 | `--aoi sringeri\|sulya\|all` | Choose the taluk(s). Add more in `config.AOIS`. |
 | `--reference-file pts.csv` | Labelled reference points (CSV, KML or GeoJSON). Adds the accuracy assessment and area-adjusted acreage with 95% CIs. |
-| `--yld-labels-file f.csv` | Field YLD labels. Either `lon,lat,label` matched to the GEE points, or the notebook's `Sringeri_YLD_ML_Features.csv` (`YLD_Hotspot_Flag` plus `.geo`). |
+| `--yld-labels-file f.csv` | Field YLD labels: `lon,lat,label` matched to the GEE points, the field schema with `yld_severity` 0–4 (see [field-label plan](#field-label-plan-and-field-schema-opt-in)), or the notebook's `Sringeri_YLD_ML_Features.csv` (`YLD_Hotspot_Flag` plus `.geo`). |
 | `--boundaries-file kgis.shp` | Official KGIS taluk polygons instead of geoBoundaries. |
 | `--repeats N` | Spatial-CV repeats for the YLD classifiers. |
 
@@ -99,6 +99,48 @@ python scripts/run_all.py --aoi all --step monsoon     # needs the s1 step's poi
 ```
 
 Outputs: `../outputs/gapfill/<taluk>/` (tables, `figures/monsoon_recovery_coverage.png`, `monsoon_fill_validation.png`, `monsoon_example_series.png`, `report.md`). Sulya has no labelled points, so it gets the raster recovery only.
+
+## Field-label plan and field schema (opt-in)
+
+The proxy labels come from NDRE change, so the models can only be checked properly against garden visits. The `fieldplan` step says where to go and what to record.
+
+- **Where.** Interior arecanut pixels of the final map, stratified by priority band (Top 10% / Next 15% / Remaining 75%) × uncertainty tercile. The terciles are cut within each band: across the whole taluk, high risk always comes with high model disagreement, so taluk-wide terciles would leave "top band, low uncertainty" empty. The default is 10 visits per stratum (90 in total), at least 300 m apart, with an optional limit on distance to an OSM road.
+- **Score.** Sringeri uses the Random Forest P(at-risk), with the SD across RF, SVM and AdaBoost as the uncertainty. Sulya has no labelled points and so no risk model. There, the score is the share of clear months since January 2024 in which the pixel was flagged Suspected (the YLD-spread proxy), and the uncertainty is its standard error.
+- **What to record** (checked on load): `point_id, lon, lat, visit_date, yld_severity, garden_area_ha, drainage, surveyor, photo_ref, notes`.
+  - `yld_severity`: 0 none, 1 slight yellowing of the outer whorl, 2 moderate, 3 severe, 4 crown reduction or dead.
+  - `drainage`: good, moderate or poor.
+  - `garden_area_ha`: optional.
+- **Using the filled file.** Pass it as `--yld-labels-file`. Severity ≥ 2 counts as at risk (`--severity-threshold`), and the 0–4 value is kept for ordinal models. For training, only visits within 30 m of a GEE point can be paired with the point time series; the others are dropped and counted. With the same file, `fieldplan` also compares the field severity with the maps: proxy label against field label (confusion matrix, κ), and mean severity per priority band with Spearman ρ.
+
+```bash
+python scripts/run_all.py --aoi all --step fieldplan                                   # 90 visits per taluk
+python scripts/run_all.py --aoi sringeri --step fieldplan --fieldplan-per-stratum 8 --fieldplan-max-road-m 500
+python scripts/run_all.py --aoi sringeri --step fieldplan --yld-labels-file visits_filled.csv
+```
+
+Outputs go to `../outputs/fieldwork/<taluk>/`:
+- `field_plan.csv`: blind to the priority band, for the surveyors;
+- `tables/field_plan_key.csv` and `tables/field_plan_strata.csv`;
+- `field_plan.kml`;
+- `maps/map_14_field_plan.png`;
+- `report.md`.
+
+`field_plan.gpkg`, the map PDF and `chips/` (600 m image windows per visit, reusing the labelling kit) are kept locally and not tracked.
+
+## Ordinal severity models (opt-in)
+
+`--step ordinal` (Sringeri; needs the train step's tables) treats YLD as ordered rather than yes/no. It runs three models on the published spatial folds with the published preprocessing:
+- Frank & Hall: K−1 Random Forests for P(y > k);
+- proportional-odds logistic regression;
+- a nominal multi-class Random Forest as the reference.
+
+It reports quadratic weighted κ, MAE in classes, Spearman ρ of the expected severity, and the binary at-risk metrics derived from the ordinal predictions, and draws `map_22_predicted_severity` (arecanut only). The target is the field severity 0–4 when the labels carry `yld_severity`, otherwise the proxy classes Healthy < Stressed < Suspected YLD.
+
+With the proxy labels only 2 points are Suspected YLD, so the models effectively separate Healthy from Stressed. Frank & Hall reaches QWK 0.20 and binary κ 0.25, against 0.22 for the published binary RF. The step is built for field severity. Outputs: `../outputs/ordinal/<taluk>/`.
+
+```bash
+python scripts/run_all.py --aoi sringeri --step ordinal
+```
 
 ## Labelling workflow: turn the first-pass arecanut map into an assessed map
 

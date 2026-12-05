@@ -257,6 +257,10 @@ CHIP_HALF_M = 300
 
 # --- Field-check priority bands for YLD risk (percentile ranks within taluk) --
 PRIORITY_BANDS = [(0.90, 1.01, "Top 10%"), (0.75, 0.90, "Next 15%"), (0.0, 0.75, "Remaining 75%")]
+# Field-label tooling (Improvements B): 9 strata (priority band x uncertainty tercile)
+FIELDPLAN_PER_STRATUM = 10          # -> 90 visits
+FIELDPLAN_MIN_SPACING_M = 300.0
+FIELD_SEVERITY_THRESHOLD = 2        # yld_severity >= this -> at risk
 
 
 def ensure_dirs() -> None:

@@ -69,6 +69,12 @@ outputs/experiments/*/*/maps/*.pdf
 outputs/experiments/*/*/models/_*_state.joblib
 # Feature extraction (Improvements C-E): PDF copies of the maps
 outputs/features/*/maps/*.pdf
+# Field-label plan (Improvements B): GeoPackage, map PDF and image chips stay local
+outputs/fieldwork/*/field_plan.gpkg
+outputs/fieldwork/*/maps/*.pdf
+outputs/fieldwork/*/chips/
+# Ordinal severity models (Improvements G): map PDFs
+outputs/ordinal/*/maps/*.pdf
 # Experiments beside the tracked default run
 outputs/combined/*
 !outputs/combined/sringeri/
