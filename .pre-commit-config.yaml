@@ -1,0 +1,18 @@
+# Optional: pip install pre-commit && pre-commit install
+# Lint only (ruff check, no reformatting), and only the files a commit touches.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.4
+    hooks:
+      - id: ruff
+        args: ["--select", "E9,F63,F7,F82,F401,F841", "--line-length", "120"]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+        files: \.(py|md|yml|yaml|txt)$
+      - id: trailing-whitespace
+        files: \.(py|yml|yaml)$
+      - id: check-added-large-files
+        args: ["--maxkb=20000"]

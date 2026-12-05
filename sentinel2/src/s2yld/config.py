@@ -14,21 +14,43 @@ SOURCE_PDF = RAW / "Sringeri_3Y_Dataset.pdf"
 POINTS_CSV = RAW / "sringeri_points.csv"
 
 # --- Study areas (AOIs) -------------------------------------------------------
-# Per-AOI names and folders are bound by set_aoi(); modules read them at call time.
-STATE_NAME = "Karnataka"
-AOIS = {
-    "sringeri": {"taluk": "Sringeri", "taluk_aliases": ("sringeri", "shringeri"),
-                 "district": "Chikkamagaluru",
-                 "district_aliases": ("chikmagalur", "chikkamagaluru", "chikkamagalur", "chickmagalur"),
-                 "has_points": True},
-    "sulya": {"taluk": "Sulya", "taluk_aliases": ("sulya", "sullia", "sulia"),
-              "district": "Dakshina Kannada", "district_aliases": ("dakshinakannada", "dakshin kannad"),
-              "has_points": False},
-}
+# Defined in sentinel2/aois.yaml (enabled AOIs -> AOIS, disabled templates -> AOI_TEMPLATES). Per-AOI names
+# and folders are bound by set_aoi(); modules read them at call time.
+AOIS_FILE = ROOT / "aois.yaml"
+DEFAULT_YEARS = (2023, 2024, 2025)   # dry seasons of the published taluks; start_year in aois.yaml extends back
+
+
+def load_aois(path: Path = AOIS_FILE) -> tuple[str, dict, dict]:
+    """(state name, enabled AOIs, disabled templates); aliases as tuples, as the code has always used them."""
+    import yaml
+    doc = yaml.safe_load(Path(path).read_text())
+    enabled, templates = {}, {}
+    for key, a in doc["aois"].items():
+        entry = {"taluk": a["taluk"], "taluk_aliases": tuple(a.get("taluk_aliases", ())),
+                 "district": a["district"], "district_aliases": tuple(a.get("district_aliases", ())),
+                 "has_points": bool(a.get("has_points", False))}
+        if a.get("boundary_file"):
+            entry["boundary_file"] = a["boundary_file"]
+        if a.get("start_year"):
+            entry["start_year"] = int(a["start_year"])
+        if not a.get("in_all", True):
+            entry["in_all"] = False
+        (enabled if a.get("enabled", True) else templates)[key] = entry
+    return doc.get("state", "Karnataka"), enabled, templates
+
+
+def years_for(a: dict) -> tuple[int, ...]:
+    """Dry-season years of an AOI: DEFAULT_YEARS, or start_year .. the last default year."""
+    return tuple(range(a["start_year"], max(DEFAULT_YEARS) + 1)) if a.get("start_year") else DEFAULT_YEARS
+
+
+STATE_NAME, AOIS, AOI_TEMPLATES = load_aois()
+ALL_AOIS = [k for k, a in AOIS.items() if a.get("in_all", True)]   # what --aoi all runs
 AOI = "sringeri"
 TALUK_NAME = DISTRICT_NAME = ""
 TALUK_ALIASES = DISTRICT_ALIASES = ()
 HAS_POINTS = True
+BOUNDARY_FILE = None
 IMAGERY = TABLES = FIGURES = MAPS = MODELS = LABELLING = OUT
 S1_OUT = S3_OUT = EXP_OUT = CMP_OUT = COMBINED_OUT = OUTPUTS
 BOUNDARIES_GPKG = BOUNDARY_DIR / "admin_boundaries.gpkg"
@@ -36,9 +58,11 @@ BOUNDARIES_GPKG = BOUNDARY_DIR / "admin_boundaries.gpkg"
 
 def set_aoi(name: str) -> None:
     """Bind the per-AOI names and output folders (data/imagery/<aoi>, ../outputs/sentinel2/<aoi>/...)."""
-    global AOI, TALUK_NAME, TALUK_ALIASES, DISTRICT_NAME, DISTRICT_ALIASES, HAS_POINTS
+    global AOI, TALUK_NAME, TALUK_ALIASES, DISTRICT_NAME, DISTRICT_ALIASES, HAS_POINTS, BOUNDARY_FILE, YEARS
     global IMAGERY, TABLES, FIGURES, MAPS, MODELS, LABELLING, BOUNDARIES_GPKG
     global S1_OUT, S3_OUT, EXP_OUT, CMP_OUT, COMBINED_OUT
+    if name in AOI_TEMPLATES:
+        raise ValueError(f"AOI {name!r} is a disabled template in {AOIS_FILE.name}; set enabled: true to run it")
     if name not in AOIS:
         raise ValueError(f"Unknown AOI {name!r}; choose from {sorted(AOIS)}")
     a = AOIS[name]
@@ -46,6 +70,8 @@ def set_aoi(name: str) -> None:
     TALUK_NAME, TALUK_ALIASES = a["taluk"], a["taluk_aliases"]
     DISTRICT_NAME, DISTRICT_ALIASES = a["district"], a["district_aliases"]
     HAS_POINTS = a["has_points"]
+    YEARS = years_for(a)
+    BOUNDARY_FILE = ROOT / a["boundary_file"] if a.get("boundary_file") else None
     IMAGERY = DATA / "imagery" / name
     tag = globals()["run_tag"]() if "run_tag" in globals() else ""   # defined below; "" at import time
     root = "temporal" if "_labels_" in tag else "evaluation"     # label-year runs vs CV-blocking runs
@@ -95,7 +121,7 @@ S2_RESOLUTION = 10
 SCL_MASK_CLASSES = (0, 1, 3, 8, 9, 10)  # no-data, saturated, shadow, cloud med/high, cirrus
 BOA_OFFSET = 1000  # processing baseline >= 04.00 (from 2022-01-25)
 QUANTIFICATION = 10000.0
-YEARS = (2023, 2024, 2025)
+# YEARS (dry-season composite years) is bound per AOI by set_aoi(): DEFAULT_YEARS unless aois.yaml sets start_year
 DRY_MONTHS = (1, 2, 3, 4)  # Jan-Apr, clear-sky season used for composites
 POST_MONSOON_MONTHS = (10, 11, 12)  # Oct-Dec, second clear-ish season (plantation phenology)
 PLANTATION_YEAR = 2025  # dry season of this year + post-monsoon of the year before
@@ -258,6 +284,7 @@ CHIP_HALF_M = 300
 # --- Field-check priority bands for YLD risk (percentile ranks within taluk) --
 PRIORITY_BANDS = [(0.90, 1.01, "Top 10%"), (0.75, 0.90, "Next 15%"), (0.0, 0.75, "Remaining 75%")]
 # Field-label tooling (Improvements B): 9 strata (priority band x uncertainty tercile)
+USE_MANIFEST = False                # --use-manifest: replay the recorded STAC items (manifest.py)
 FIELDPLAN_PER_STRATUM = 10          # -> 90 visits
 FIELDPLAN_MIN_SPACING_M = 300.0
 FIELD_SEVERITY_THRESHOLD = 2        # yld_severity >= this -> at risk

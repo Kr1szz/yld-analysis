@@ -21,6 +21,7 @@ pystac-client>=0.9
 planetary-computer>=1.0
 odc-stac>=0.5.3
 requests>=2.34
+pyyaml>=6.0          # aois.yaml
 pytest>=9.2
 
 # Sentinel-3 NetCDF streaming (multi-sensor extension)

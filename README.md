@@ -379,7 +379,23 @@ All suites run offline. They cover:
 - the monthly decline proxy, persistence, ERA5 gap filling and GIF writing
 - the plugin: commands, layer discovery, the process-tree cancel, palettes and stage names against the pipeline, and packaging; inside QGIS, every layer's styling, the layer tree, temporal properties and the labelling layer
 
-[GitHub Actions](.github/workflows/tests.yml) runs every suite on each push and pull request, including the plugin inside `qgis/qgis:latest` and `qgis/qgis:ltr`.
+[GitHub Actions](.github/workflows/tests.yml) runs every suite on each push and pull request:
+- on Python 3.12 and 3.14;
+- with `YLD_BLOCK_NETWORK=1`, so the root `conftest.py` fails any test that opens a non-local connection;
+- including the plugin inside `qgis/qgis:latest` and `qgis/qgis:ltr`.
+
+### Reproducible environment and scenes
+
+- **Exact versions.** `sentinel2/requirements.lock` and `pipeline/requirements.lock` pin what the results were produced with; the `requirements.txt` files keep the minimums.
+- **Other setups.** `sentinel2/environment.yml` is the conda-forge alternative. The `Dockerfile` builds both stacks on `python:3.14-slim`; the rasterio, pyogrio and pyproj wheels bundle GDAL and PROJ.
+- **Scene manifests.** Every STAC search (Sentinel-2, Sentinel-1, Sentinel-3, DEM, WorldCover) records the items it returned in `sentinel2/data/manifests/<taluk>/manifest_<product>.csv`: id, date, platform, processing baseline and the unsigned item URL. SoilGrids requests are recorded too. `--use-manifest` fetches exactly those items instead of searching again, so later catalogue changes cannot change which scenes go in.
+- **Linting.** `.pre-commit-config.yaml` is optional: `ruff check` on the files a commit touches, with no reformatting.
+
+```bash
+docker build -t yld-analysis . && docker run --rm -v "$PWD:/work" yld-analysis               # offline tests
+docker run --rm -v "$PWD:/work" -w /work/sentinel2 yld-analysis \
+    python scripts/run_all.py --aoi sringeri --step imagery --use-manifest                        # replay scenes
+```
 
 ## Limitations
 

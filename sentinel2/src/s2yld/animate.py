@@ -23,7 +23,7 @@ import pandas as pd
 
 from . import config as C
 
-START, END = "2023-01-01", "2025-12-01"
+START, END = "2023-01-01", "2025-12-01"     # published taluks; an AOI with start_year begins in its January
 BASELINE_YEAR = 2023
 MIN_ARECA_PIXELS = 1000          # fewer valid arecanut pixels => the month has no decline map
 PERSIST_MIN_MONTHS = 3
@@ -35,7 +35,8 @@ CLOUD = "#d4d3ce"
 INDEX_STYLE = {"NDVI": ("Greens", (0.2, 0.9)), "NDRE": ("Greens", (0.15, 0.65))}  # as maps.index_maps
 
 
-def months(start: str = START, end: str = END) -> list[pd.Timestamp]:
+def months(start: str | None = None, end: str = END) -> list[pd.Timestamp]:
+    start = start or (START if min(C.YEARS) >= 2023 else f"{min(C.YEARS)}-01-01")
     return list(pd.date_range(start, end, freq="MS"))
 
 

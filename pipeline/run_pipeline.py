@@ -57,7 +57,9 @@ OUTPUTS = ROOT / "outputs"              # one folder for every stage: rainfall/,
 INTEGRATION_CSV = OUTPUTS / "rainfall" / "analysis" / "rainfall_monthly_integration.csv"
 COMBINED_OUTPUT = OUTPUTS / "combined" / "sringeri"
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "features", "temporal", "monsoon", "sensors_monthly", "rain_yld"]  # multi-sensor and feature steps: never part of "all", so the default run is unchanged
+# multi-sensor and feature steps: never part of "all", so the default run is unchanged
+SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "features", "temporal", "monsoon", "sensors_monthly",
+                         "rain_yld", "yld_spread", "fieldplan", "ordinal", "gardens", "next-visits", "qfield"]
 MANIFEST = OUTPUTS / "run_manifest.json"
 # Inputs whose SHA-256 is recorded for each stage (globs relative to the repository root).
 STAGE_INPUTS = {
@@ -209,6 +211,13 @@ def parse_steps(text: str) -> list[str]:
     return sorted(steps, key=known.index)
 
 
+def enabled_aois() -> list[str]:
+    """Enabled taluks of sentinel2/aois.yaml (the file the Sentinel-2 pipeline reads)."""
+    import yaml
+    doc = yaml.safe_load((SENTINEL_DIR / "aois.yaml").read_text())
+    return [k for k, a in doc["aois"].items() if a.get("enabled", True)]
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", choices=["all", "rainfall", "sentinel", "combined", "animate", "comparison",
@@ -218,7 +227,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--rain-source", choices=["auto", "chirps"], default="auto",
                     help="with --stage rain_yld: rainfall for the association designs (auto = CHIRPS; gauge and "
                          "ERA5 are compared in the source-agreement table; IMD needs a manual download)")
-    ap.add_argument("--aoi", choices=["sringeri", "sulya", "all"], default="all")
+    ap.add_argument("--aoi", choices=enabled_aois() + ["all"], default="all",
+                    help="a taluk of sentinel2/aois.yaml; 'all' = the taluks with in_all (Sringeri, Sulya)")
     ap.add_argument("--sentinel-step", type=parse_steps, default=parse_steps("train,maps,report"),
                     help="comma-separated Sentinel-2 steps or 'all' (default: train,maps,report; "
                          "imagery is cached under sentinel2/data/imagery)")

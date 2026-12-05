@@ -27,7 +27,8 @@ def open_layer(spec: core.LayerSpec):
         uri = str(spec.path) + (f"|layername={spec.sublayer}" if spec.sublayer else "")
         layer = QgsVectorLayer(uri, spec.name, "ogr")
     elif spec.kind == "points_csv":
-        layer = QgsVectorLayer(core.csv_points_uri(spec.path), spec.name, "delimitedtext")
+        x, y, crs = spec.xy
+        layer = QgsVectorLayer(core.csv_points_uri(spec.path, x, y, crs), spec.name, "delimitedtext")
     elif spec.kind == "table_csv":
         layer = QgsVectorLayer(core.csv_table_uri(spec.path), spec.name, "delimitedtext")
     else:
@@ -53,7 +54,8 @@ def apply_style(layer, spec: core.LayerSpec) -> None:
 def apply_temporal(layer, start_iso: str, end_iso: str) -> None:
     """Show the layer only for [start, end) in the Temporal Controller (monthly rasters)."""
     props = layer.temporalProperties()
-    props.setMode(compat.FIXED_TEMPORAL_RANGE)
+    props.setMode(compat.VECTOR_FIXED_TEMPORAL_RANGE if isinstance(layer, QgsVectorLayer)
+                  else compat.FIXED_TEMPORAL_RANGE)
     props.setFixedTemporalRange(QgsDateTimeRange(_qdt(start_iso), _qdt(end_iso), True, False))
     props.setIsActive(True)
 
@@ -216,6 +218,44 @@ def _combined_points(layer, spec):
     layer.setRenderer(renderer)
 
 
+def _categorized(field, classes, shape="circle", size="2.4", outline="#333333"):
+    """classes: (value, colour, label). A field the layer lacks leaves QGIS's default renderer."""
+    def style(layer, spec):
+        if layer.fields().indexOf(field) < 0:
+            return
+        cats = [QgsRendererCategory(v, QgsMarkerSymbol.createSimple(
+            {"name": shape, "color": c, "outline_color": outline, "size": size}), label) for v, c, label in classes]
+        layer.setRenderer(QgsCategorizedSymbolRenderer(field, cats))
+    return style
+
+
+def _gardens(layer, spec):
+    if layer.fields().indexOf("priority_band") < 0:      # Sulya: shape only, no risk model
+        _outline("#606060", 0.15)(layer, spec)
+        return
+    cats = [QgsRendererCategory(b, QgsFillSymbol.createSimple({"color": c, "outline_color": "#606060",
+                                                               "outline_width": "0.1"}), b)
+            for b, c in core.PRIORITY_BAND_CLASSES]
+    layer.setRenderer(QgsCategorizedSymbolRenderer("priority_band", cats))
+
+
+def _marker(shape, color, size, outline="#000000"):
+    def style(layer, spec):
+        _single(layer, QgsMarkerSymbol.createSimple({"name": shape, "color": color, "outline_color": outline,
+                                                     "size": str(size), "outline_width": "0.4"}))
+    return style
+
+
+def _monitor(layer, spec):
+    field = "pct_persistent"
+    if layer.fields().indexOf(field) < 0:
+        return
+    ranges = [QgsRendererRange(lo, hi, QgsMarkerSymbol.createSimple(
+        {"name": "square", "color": c, "outline_color": "#555555", "size": "1.6", "outline_width": "0.1"}),
+        f"{lo:g} - {min(hi, 100):g} %") for lo, hi, c in core.MONITOR_BINS]
+    layer.setRenderer(QgsGraduatedSymbolRenderer(field, ranges))
+
+
 _STYLES = {
     "landcover": _paletted(core.LANDCOVER_CLASSES),
     "confidence": _paletted(core.CONFIDENCE_CLASSES),
@@ -243,4 +283,18 @@ _STYLES = {
     "rvi": _pseudocolor(core.GREENS),
     "otci": _pseudocolor(core.GREENS),
     "lst": _pseudocolor(core.ORANGES),
+    # Improvements round
+    "uncertainty": _pseudocolor(core.BLUES),
+    "hotspots": _categorized("hotspot", core.HOTSPOT_CLASSES, "square", "1.4", "0,0,0,0"),
+    "gardens": _gardens,
+    "field_plan": _marker("circle", "#ffffff", 3.0),
+    "next_visits": _marker("diamond", "#ffd700", 3.4),
+    "field_labels": _categorized("yld_severity", [(v, c, lab) for v, lab, c in core.SEVERITY_CLASSES], "circle",
+                                 "3.0", "#000000"),
+    "monitor": _monitor,
+    "monitor_top": _marker("star", "#7a1d1d", 4.0, "#ffffff"),
+    "twi": _pseudocolor(core.BLUES),
+    "hand": _pseudocolor(["#08306b", "#4a98c9", "#d0e1f2", "#fff5eb", "#fdbe85", "#d94701"]),
+    "dist_stream": _pseudocolor(list(reversed(core.BLUES))),
+    "soil_clay": _pseudocolor(core.ORANGES),
 }

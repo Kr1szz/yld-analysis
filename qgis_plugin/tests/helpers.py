@@ -24,7 +24,8 @@ def tiff_header(path: Path, bands: int) -> None:
 
 
 def make_repo(root: Path, *, aoi: str = "sringeri", dry_years=(2022, 2024), post_years=(2024,),
-              s1_years=(2025,), monthly=((2024, 12), (2025, 1)), combined: bool = True) -> Path:
+              s1_years=(2025,), monthly=((2024, 12), (2025, 1)), combined: bool = True,
+              monitor_months=("2025-11", "2025-12")) -> Path:
     """Empty files at every path discover_layers looks for (years deliberately not the hard-coded 2023-2025)."""
     def touch(rel: str, text: str = "") -> None:
         p = root / rel
@@ -61,6 +62,17 @@ def make_repo(root: Path, *, aoi: str = "sringeri", dry_years=(2022, 2024), post
     for y, m in monthly:
         for kind in ("NDVI", "NDRE", "decline", "fcc"):
             touch(f"{img}/monthly/s2_{y}_{m:02d}_{kind}.tif")
+    for name in ("risk_sd_models", "anc_hydro", "anc_soil"):        # Improvements round layers
+        touch(f"{img}/{name}.tif")
+    touch(f"outputs/features/{aoi}/tables/hotspots_grid_100m.csv", "row,col,x,y,hotspot\n")
+    touch(f"outputs/features/{aoi}/tables/hotspots_points.csv", "point_id,lon,lat,hotspot\n")
+    touch(f"outputs/fieldwork/{aoi}/field_plan.csv", "point_id,lon,lat,yld_severity\n")
+    touch(f"outputs/fieldwork/{aoi}/next_visits.csv", "point_id,lon,lat,yld_severity\n")
+    touch(f"outputs/gardens/{aoi}/gardens.gpkg")
+    for month in monitor_months:
+        touch(f"outputs/monitoring/{aoi}/{month}/tables/unit_status.csv", "unit_id,lon,lat,pct_persistent\n")
+        touch(f"outputs/monitoring/{aoi}/{month}/tables/top_gardens.csv", "rank,unit_id,lon,lat\n")
+    touch(f"outputs/monitoring/{aoi}/notes/tables/unit_status.csv")   # not a month folder: ignored
     out = f"outputs/sentinel2/{aoi}"
     touch(f"{out}/tables/labels.csv", "point_id,lon,lat,class\n")
     touch(f"{out}/labelling/reference_points.csv", "id,lon,lat,label,notes\n")

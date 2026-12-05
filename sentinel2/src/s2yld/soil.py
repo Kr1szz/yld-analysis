@@ -46,6 +46,8 @@ def fetch(prop: str, depth: str, bbox_lonlat, cache_dir: Path, retries: int = 3)
             if r.status_code == 200 and r.content[:4] in (b"II*\x00", b"MM\x00*"):
                 cache_dir.mkdir(parents=True, exist_ok=True)
                 out.write_bytes(r.content)
+                from .manifest import record_request
+                record_request("soilgrids", f"{prop}_{depth}_mean", coverage_url(prop, depth, bbox_lonlat))
                 return out
             print(f"  SoilGrids {prop} {depth}: HTTP {r.status_code}", flush=True)
         except requests.RequestException as exc:

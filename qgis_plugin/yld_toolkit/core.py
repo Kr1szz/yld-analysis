@@ -26,10 +26,13 @@ RUNNER = "pipeline/run_pipeline.py"
 COMBINED_RUNNER = "pipeline/run_combined.py"
 
 # Must match run_pipeline.py --stage choices (tested). "combined" and "animate" are opt-in stages.
-STAGES = ["all", "rainfall", "sentinel", "combined", "animate", "comparison"]
-AOIS = ["sringeri", "sulya"]
+STAGES = ["all", "rainfall", "sentinel", "combined", "animate", "comparison", "rain_yld"]
+AOIS = ["sringeri", "sulya", "koppa", "thirthahalli"]   # enabled taluks of sentinel2/aois.yaml
+PUBLISHED_AOIS = ["sringeri", "sulya"]                   # what "all" / "both" means (in_all in aois.yaml)
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison"]  # multi-sensor steps; never part of "all" (must match run_pipeline.py)
+# opt-in steps; never part of "all" (must match run_pipeline.py)
+SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "features", "temporal", "monsoon", "sensors_monthly",
+                         "rain_yld", "yld_spread", "fieldplan", "ordinal", "gardens", "next-visits", "qfield"]
 DEFAULT_STEPS = "train,maps,report"
 
 # Palettes mirror sentinel2/src/s2yld (config.py, maps.py, animate.py), so QGIS matches the PNG maps (tested).
@@ -54,6 +57,15 @@ REFERENCE_LABELS = ["Arecanut", "Forest & other tree crops", "Other vegetation",
 # multi-sensor layers (ramps match outputs/sentinel1|sentinel3 maps; tested against matplotlib)
 ORANGES = ["#fff5eb", "#fdd9b4", "#fda762", "#f3701b", "#c54102", "#7f2704"]   # LST
 YLGN = ["#ffffe5", "#e5f5ac", "#a2d88a", "#4cb063", "#15793e", "#004529"]      # GIFAPAR
+# Improvements round layers (colours match the PNG maps: map_18 hotspots, map_23 garden priority, map_25 monitor)
+HOTSPOT_CLASSES = [("hot", "#b2182b", "Hot spot (decline cluster)"), ("cold", "#2166ac", "Cold spot"),
+                   ("not significant", "#d9d9d9", "Not significant")]
+PRIORITY_BAND_CLASSES = [("Top 10%", "#b2182b"), ("Next 15%", "#ef8a62"), ("Remaining 75%", "#d9d9d9")]
+SEVERITY_CLASSES = [(0, "0 none", "#1a9850"), (1, "1 slight", "#a6d96a"), (2, "2 moderate", "#fee08b"),
+                    (3, "3 severe", "#f46d43"), (4, "4 crown reduction / dead", "#a50026")]
+MONITOR_BINS = [(0, 5, "#fbe3d9"), (5, 10, "#f3a98a"), (10, 25, "#eb6834"), (25, 50, "#b5302f"),
+                (50, 100.0001, "#7a1d1d")]
+UTM_EPSG = "EPSG:32643"       # both taluks (sentinel2/src/s2yld/config.py UTM)
 S1_RGB = (1, 2, 3)            # anc_s1_<year>_<season>.tif: VV dB, VH dB, VH-VV dB (+ RVI as band 4)
 S3_SYN_FCC = (7, 3, 2)        # s3_syn_<year>_<season>.tif band order Oa04, Oa06, Oa08, Oa11, Oa12, Oa16, Oa17, S5, S6
 VARIANTS = ["s2_only", "s1", "s3opt", "lst", "s1_lst", "all", "s1_only", "s3opt_only"]
@@ -61,8 +73,9 @@ VARIANTS = ["s2_only", "s1", "s3opt", "lst", "s1_lst", "all", "s1_only", "s3opt_
 S2_BAND_INDEX = {b: i + 1 for i, b in enumerate(["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"])}
 
 GROUPS = ["Boundaries & context", "Field points", "Combined model (rainfall + satellite)", "YLD risk",
-          "Monthly YLD decline", "Plantation map", "Vegetation indices", "Monthly NDRE", "Monthly NDVI",
-          "Sentinel-2 imagery", "Sentinel-1", "Sentinel-3", "Variants", "Ancillary", "Rainfall (WRD-SMS)"]
+          "Spread & uncertainty", "Gardens & field visits", "Monitoring", "Monthly YLD decline", "Plantation map",
+          "Vegetation indices", "Monthly NDRE", "Monthly NDVI", "Sentinel-2 imagery", "Sentinel-1", "Sentinel-3",
+          "Variants", "Drainage & soil", "Ancillary", "Rainfall (WRD-SMS)"]
 MONTHLY_GROUPS = ("Monthly YLD decline", "Monthly NDRE", "Monthly NDVI")
 
 
@@ -81,6 +94,7 @@ class LayerSpec:
     temporal: tuple[str, str] | None = None       # ISO start/end for the Temporal Controller
     editable: bool = False
     rgb: tuple[int, int, int] | None = None       # band triple for multi-band composites
+    xy: tuple[str, str, str] = ("lon", "lat", "EPSG:4326")   # x field, y field, CRS of a points CSV
 
 
 def validate_repo(root: str | os.PathLike) -> Path:
@@ -289,6 +303,15 @@ def monthly_layers(img: Path) -> list[tuple[str, int, int, Path]]:
     return out
 
 
+def monitor_months(root: Path, aoi: str) -> list[tuple[str, Path]]:
+    """(YYYY-MM, run folder) of the monthly monitor runs with a unit table, newest first."""
+    d = Path(root) / "outputs" / "monitoring" / aoi
+    rx = re.compile(r"^\d{4}-\d{2}$")
+    runs = [(f.name, f) for f in d.iterdir() if rx.match(f.name) and (f / "tables" / "unit_status.csv").exists()] \
+        if d.exists() else []
+    return sorted(runs, reverse=True)
+
+
 def month_range(year: int, month: int) -> tuple[str, str]:
     """ISO start (inclusive) and end (exclusive) of a calendar month, for the Temporal Controller."""
     ny, nm = (year + 1, 1) if month == 12 else (year, month + 1)
@@ -339,6 +362,35 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
     g = "YLD risk"
     for i, model in enumerate(("RandomForest", "SVM", "AdaBoost")):
         add(f"P(At-risk), {model}", img / f"risk_probability_{model}.tif", "raster", g, "risk", visible=i == 0)
+
+    g = "Spread & uncertainty"
+    feat = root / "outputs" / "features" / aoi / "tables"
+    add("SD of P(At-risk) across models", img / "risk_sd_models.tif", "raster", g, "uncertainty", visible=False)
+    add("dNDRE hot / cold spots (Gi*, 100 m cells, FDR)", feat / "hotspots_grid_100m.csv", "points_csv", g,
+        "hotspots", visible=False, subset="\"hotspot\" <> 'not significant'", xy=("x", "y", UTM_EPSG))
+    if include_extras:
+        add("dNDRE hot / cold spots (Gi*, GEE points)", feat / "hotspots_points.csv", "points_csv", g, "hotspots",
+            visible=False)
+
+    g = "Gardens & field visits"
+    field = root / "outputs" / "fieldwork" / aoi
+    add("Field labels (visited)", field / "field_labels.csv", "points_csv", g, "field_labels")
+    add("Next visits (active learning)", field / "next_visits.csv", "points_csv", g, "next_visits", visible=False)
+    add("Field plan (stratified)", field / "field_plan.csv", "points_csv", g, "field_plan", visible=False)
+    add("Gardens by priority band", root / "outputs" / "gardens" / aoi / "gardens.gpkg", "vector", g, "gardens",
+        sublayer="gardens", visible=False)
+
+    g = "Monitoring"
+    for i, (month, run) in enumerate(monitor_months(root, aoi)):
+        if i and not include_monthly:
+            break                                    # older months only with the monthly layers
+        y, m = (int(v) for v in month.split("-"))
+        temporal = month_range(y, m) if include_monthly else None
+        add(f"Monitor {month}: % persistent decline per garden", run / "tables" / "unit_status.csv", "points_csv",
+            g, "monitor", visible=False, temporal=temporal)
+        if i == 0:
+            add(f"Monitor {month}: top gardens", run / "tables" / "top_gardens.csv", "points_csv", g, "monitor_top",
+                visible=False)
 
     monthly = monthly_layers(img) if include_monthly else []
 
@@ -402,6 +454,12 @@ def discover_layers(root: str | os.PathLike, aoi: str, include_extras: bool = Tr
         add(f"Land cover, sensor set {v}", img / f"landcover_final_{v}.tif", "raster", g, "landcover", visible=False)
         add(f"P(At-risk) RF, sensor set {v}", img / f"risk_probability_RandomForest_{v}.tif", "raster", g, "risk",
             visible=False)
+
+    g = "Drainage & soil"
+    add("Topographic wetness index (30 m DEM)", img / "anc_hydro.tif", "raster", g, "twi", visible=False, band=1)
+    add("Height above nearest drainage (m)", img / "anc_hydro.tif", "raster", g, "hand", visible=False, band=3)
+    add("Distance to OSM stream (m)", img / "anc_hydro.tif", "raster", g, "dist_stream", visible=False, band=6)
+    add("Clay 0-30 cm (%, SoilGrids 250 m)", img / "anc_soil.tif", "raster", g, "soil_clay", visible=False, band=1)
 
     if include_extras:
         g = "Ancillary"

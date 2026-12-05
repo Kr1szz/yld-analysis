@@ -32,7 +32,7 @@ STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train",
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
 OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "animate", "features", "temporal", "monsoon", "sensors_monthly", "rain_yld",
-                 "yld_spread", "fieldplan", "ordinal"]
+                 "yld_spread", "fieldplan", "ordinal", "gardens", "next-visits", "qfield"]
 
 
 def log(msg: str) -> None:
@@ -52,7 +52,7 @@ def step_extract():
 
 def step_boundaries(args):
     from s2yld.boundaries import load_boundaries, points_inside_taluk
-    L = load_boundaries(taluk_file=args.boundaries_file)
+    L = load_boundaries(taluk_file=args.boundaries_file or C.BOUNDARY_FILE)
     inside = None
     pts = points_or_none()
     if pts is not None:
@@ -67,7 +67,7 @@ def step_boundaries(args):
 
 def step_imagery(L):
     from s2yld.imagery import run_imagery
-    r = run_imagery(L, points_or_none())
+    r = run_imagery(L, points_or_none(), years=C.YEARS)
     if len(r["calibration"]):
         log("imagery calibration (raster vs GEE):\n" + r["calibration"].round(4).to_string(index=False))
     else:
@@ -225,6 +225,9 @@ def step_maps(L, inside):
         figs += P.run_plantation_plots(pstate)
     stacks = {y: C.IMAGERY / f"s2_{y}_dry.tif" for y in C.YEARS}
     have = {y: p for y, p in stacks.items() if p.exists()}
+    if len(have) > 3:   # a start_year taluk: first, middle and last year keep the 3-panel layout
+        ys = sorted(have)
+        have = {y: have[y] for y in (ys[0], ys[len(ys) // 2], ys[-1])}
     idx = {y: {n: p.with_name(p.stem + f"_{n}.tif") for n in ("NDVI", "NDRE", "NDMI")} for y, p in have.items()}
     if have:
         maps += M.composite_maps(Lu, have, extent, points)
@@ -488,6 +491,29 @@ def step_ordinal(L):
         log(f"ordinal -> {res['report'].relative_to(ROOT.parent)}")
 
 
+def step_gardens(L, args):
+    """Improvements H: garden objects (segmented arecanut patches or --gardens-file), per-garden features, pixel- vs
+    garden-level models on the same labels and folds, garden priority -> outputs/gardens/<taluk>/."""
+    from s2yld import gardens
+    Lu, extent = map_context(L)
+    res = gardens.run(Lu, extent, gardens_file=args.gardens_file, log=log)
+    log(f"gardens -> {res['report'].relative_to(ROOT.parent)}")
+
+
+def step_next_visits(args):
+    """Improvements J, active learning: unvisited gardens ranked by P(at-risk) x uncertainty with minimum spacing ->
+    outputs/fieldwork/<taluk>/next_visits.csv (Phase B form). Gardens holding a visit in --yld-labels-file are skipped."""
+    from s2yld import fieldplan
+    fieldplan.next_visits(args.next_visits_n, args.fieldplan_spacing_m, args.yld_labels_file, log=log)
+
+
+def step_qfield(args):
+    """Improvements J: QField GeoPackage + project (outputs/fieldwork/<taluk>/qfield/); --qfield-import merges an
+    edited GeoPackage back into outputs/fieldwork/<taluk>/field_labels.csv."""
+    from s2yld import qfield
+    qfield.run(log=log, import_file=args.qfield_import)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
@@ -522,15 +548,23 @@ def main(argv=None):
                     help=f"fieldplan step: minimum distance between visits (default {C.FIELDPLAN_MIN_SPACING_M:.0f} m)")
     ap.add_argument("--fieldplan-max-road-m", type=float, default=None,
                     help="fieldplan step: only visit gardens within this distance of an OSM road (default: no limit)")
+    ap.add_argument("--use-manifest", action="store_true",
+                    help="replay the STAC items recorded in data/manifests/<taluk>/ instead of searching again")
+    ap.add_argument("--next-visits-n", type=int, default=30, help="next-visits step: gardens to list (default 30)")
+    ap.add_argument("--qfield-import", type=Path, default=None,
+                    help="qfield step: merge this edited QField GeoPackage into outputs/fieldwork/<taluk>/field_labels.csv")
+    ap.add_argument("--gardens-file", type=Path, default=None,
+                    help="gardens step: digitised garden polygons (any vector format) instead of the segmentation")
     ap.add_argument("--severity-threshold", type=int, default=None,
                     help=f"field labels: yld_severity >= this counts as at risk (default {C.FIELD_SEVERITY_THRESHOLD})")
     args = ap.parse_args(argv)
+    C.USE_MANIFEST = args.use_manifest
     if args.severity_threshold is not None:
         C.FIELD_SEVERITY_THRESHOLD = args.severity_threshold
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
     steps = STEPS if args.step == "all" else [args.step]
-    aois = list(C.AOIS) if args.aoi == "all" else [args.aoi]
+    aois = list(C.ALL_AOIS) if args.aoi == "all" else [args.aoi]
     if args.label_years:
         base, final = (int(v) for v in args.label_years.split(","))
         C.set_label_years(base, final)
@@ -581,6 +615,12 @@ def main(argv=None):
             step_fieldplan(L, args)
         if "ordinal" in steps:
             step_ordinal(L)
+        if "gardens" in steps:
+            step_gardens(L, args)
+        if "next-visits" in steps:
+            step_next_visits(args)
+        if "qfield" in steps:
+            step_qfield(args)
         if ("temporal" in steps or args.temporal_validation == "on") and C.HAS_POINTS:
             step_temporal(L)
     if "report" in steps:

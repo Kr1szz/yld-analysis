@@ -323,9 +323,14 @@ def swath_to_points(lon, lat, values, valid, points_xy: np.ndarray, radius_m: fl
 # --- searching and seasonal composites -----------------------------------------------------------------
 def search(product: Product, bbox, start: str, end: str, max_items: int = 300):
     import pystac_client
-    cat = pystac_client.Client.open(C.STAC_URL)
-    return list(cat.search(collections=[product.collection], bbox=bbox, datetime=f"{start}/{end}",
-                           max_items=max_items).items())
+
+    from .manifest import tracked_search
+
+    def run():
+        cat = pystac_client.Client.open(C.STAC_URL)
+        return cat.search(collections=[product.collection], bbox=bbox, datetime=f"{start}/{end}",
+                          max_items=max_items).items()
+    return tracked_search(product.collection, run, bbox=list(bbox), datetime=f"{start}/{end}", max_items=max_items)
 
 
 def choose(items, cap: int = C.S3_MAX_SCENES_PER_SEASON, overpass: str | None = None):

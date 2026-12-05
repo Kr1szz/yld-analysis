@@ -1,0 +1,64 @@
+# Study areas (AOIs). config.set_aoi() reads this file; --aoi accepts every enabled key.
+#
+# Fields
+#   taluk, taluk_aliases        name as in geoBoundaries ADM3 and spellings that match it (lower case)
+#   district, district_aliases  the same for the district
+#   has_points                  labelled GEE sample points exist (point-based steps skip the AOI otherwise)
+#   boundary_file               optional taluk polygon (any vector format, path relative to sentinel2/);
+#                               --boundaries-file on the command line takes precedence
+#   enabled                     false = template: not run by --aoi all and refused by --aoi <name>
+#   in_all                      optional, default true; false = run only when named (--aoi <name>), so --aoi all
+#                               keeps meaning the published taluks
+#   start_year                  optional first dry season (default 2023): composites and monthly frames from Jan
+#                               of that year to 2025. 2018 is the first usable Sentinel-2 L2A year here.
+#
+# The templates below are neighbouring arecanut taluks. Their taluk names were checked against the cached
+# geoBoundaries ADM3 layer (data/boundaries/admin_boundaries_*.gpkg): "Koppa" and "Narasimharajapura"
+# (district "Chikmagalur") and "Tirthahalli" (district "Shimoga"). Koppa and Tirthahalli are enabled from 2018
+# (no labelled points: plantation map, decline proxy, rain-YLD, gardens and monitoring, as for Sulya).
+state: Karnataka
+aois:
+  sringeri:
+    taluk: Sringeri
+    taluk_aliases: [sringeri, shringeri]
+    district: Chikkamagaluru
+    district_aliases: [chikmagalur, chikkamagaluru, chikkamagalur, chickmagalur]
+    has_points: true
+    boundary_file: null
+    enabled: true
+  sulya:
+    taluk: Sulya
+    taluk_aliases: [sulya, sullia, sulia]
+    district: Dakshina Kannada
+    district_aliases: [dakshinakannada, dakshin kannad]
+    has_points: false
+    boundary_file: null
+    enabled: true
+  koppa:
+    taluk: Koppa
+    taluk_aliases: [koppa]
+    district: Chikkamagaluru
+    district_aliases: [chikmagalur, chikkamagaluru, chikkamagalur, chickmagalur]
+    has_points: false
+    boundary_file: null
+    enabled: true
+    in_all: false
+    start_year: 2018
+  narasimharajapura:
+    taluk: Narasimharajapura
+    taluk_aliases: [narasimharajapura, n.r. pura, nr pura, narasimharajpura]
+    district: Chikkamagaluru
+    district_aliases: [chikmagalur, chikkamagaluru, chikkamagalur, chickmagalur]
+    has_points: false
+    boundary_file: null
+    enabled: false
+  thirthahalli:
+    taluk: Tirthahalli
+    taluk_aliases: [tirthahalli, thirthahalli, thirthahali]
+    district: Shivamogga
+    district_aliases: [shimoga, shivamogga, shimogga]
+    has_points: false
+    boundary_file: null
+    enabled: true
+    in_all: false
+    start_year: 2018

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from qgis.core import (Qgis, QgsColorRampShader, QgsProcessingAlgorithm, QgsProcessingParameterFile,
                        QgsProcessingParameterNumber,
-                       QgsRasterBandStats, QgsRasterLayerTemporalProperties)
+                       QgsRasterBandStats, QgsRasterLayerTemporalProperties, QgsVectorLayerTemporalProperties)
 
 try:  # Qt6 moved QAction to QtGui
     from qgis.PyQt.QtGui import QAction  # noqa: F401
@@ -31,3 +31,5 @@ STATS_MIN = _pick("RasterBandStatistic", "Min", QgsRasterBandStats, "Min")
 STATS_MAX = _pick("RasterBandStatistic", "Max", QgsRasterBandStats, "Max")
 FIXED_TEMPORAL_RANGE = _pick("RasterTemporalMode", "FixedTemporalRange", QgsRasterLayerTemporalProperties,
                              "ModeFixedTemporalRange")
+VECTOR_FIXED_TEMPORAL_RANGE = _pick("VectorTemporalMode", "FixedTemporalRange", QgsVectorLayerTemporalProperties,
+                                    "ModeFixedTemporalRange")
