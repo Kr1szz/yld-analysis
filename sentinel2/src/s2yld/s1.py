@@ -87,6 +87,8 @@ def filter_items(items, orbit_state: str | None = C.S1_ORBIT_STATE, mode: str = 
             continue
         if orbit_state and str(props.get("sat:orbit_state", "")).lower() != orbit_state:
             continue
+        if not {"vv", "vh"} <= set(getattr(it, "assets", {"vv": 0, "vh": 0})):
+            continue                   # VV-only acquisition: no VH, no ratio or RVI
         keep.append(it)
     return keep
 
