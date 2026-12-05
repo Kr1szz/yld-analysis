@@ -1,0 +1,7 @@
+{
+ "components": 10926,
+ "split": 231,
+ "gardens": 7508,
+ "still_over_max": 194,
+ "source": "segmented: arecanut confidence >= moderate, NDVI-texture watershed"
+}

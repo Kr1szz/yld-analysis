@@ -1,0 +1,194 @@
+{
+ "month": "2025-12",
+ "top_n": 20,
+ "inputs": {
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_01_NDRE.tif": [
+   2062881,
+   1796229815
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_01_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_02_NDRE.tif": [
+   2075647,
+   1796229796
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_02_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_03_NDRE.tif": [
+   2087783,
+   1796230142
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_03_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_04_NDRE.tif": [
+   2093744,
+   1796230109
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_04_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_05_NDRE.tif": [
+   2089716,
+   1796230522
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_05_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_06_NDRE.tif": [
+   1208175,
+   1796230520
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_06_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_07_empty.json": [
+   100,
+   1796230611
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_08_NDRE.tif": [
+   1005765,
+   1796230712
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_08_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_09_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_09_empty.json": [
+   98,
+   1796230689
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_10_NDRE.tif": [
+   2049309,
+   1796230844
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_10_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_11_NDRE.tif": [
+   2056173,
+   1796230878
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_11_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_12_NDRE.tif": [
+   2054501,
+   1796231031
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2023_12_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_01_NDRE.tif": [
+   2070725,
+   1796232013
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_01_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_02_NDRE.tif": [
+   2078039,
+   1796232023
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_02_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_03_NDRE.tif": [
+   2085669,
+   1796229556
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_03_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_04_NDRE.tif": [
+   2082879,
+   1796232469
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_04_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_05_NDRE.tif": [
+   1978083,
+   1796232524
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_05_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_06_NDRE.tif": [
+   296475,
+   1796232525
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_06_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_07_empty.json": [
+   99,
+   1796232527
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_08_NDRE.tif": [
+   237986,
+   1796232566
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_08_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_09_NDRE.tif": [
+   748848,
+   1796232612
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_09_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_10_NDRE.tif": [
+   1849057,
+   1796232830
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_10_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_11_NDRE.tif": [
+   2041577,
+   1796232833
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_11_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_12_NDRE.tif": [
+   2053755,
+   1796232965
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2024_12_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_01_NDRE.tif": [
+   2062948,
+   1796232990
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_01_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_02_NDRE.tif": [
+   2079772,
+   1796233401
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_02_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_03_NDRE.tif": [
+   2082520,
+   1796233488
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_03_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_04_NDRE.tif": [
+   2082636,
+   1796233609
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_04_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_05_NDRE.tif": [
+   2078192,
+   1796233665
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_05_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_06_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_06_empty.json": [
+   82,
+   1796270840
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_07_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_07_empty.json": [
+   82,
+   1796270858
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_08_NDRE.tif": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_08_empty.json": [
+   98,
+   1796233767
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_09_NDRE.tif": [
+   379176,
+   1796233826
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_09_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_10_NDRE.tif": [
+   2061807,
+   1796233895
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_10_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_11_NDRE.tif": [
+   2049459,
+   1796233931
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_11_empty.json": null,
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_12_NDRE.tif": [
+   2062289,
+   1796234002
+  ],
+  "sentinel2/data/imagery/sringeri/monthly/s2_2025_12_empty.json": null,
+  "outputs/sentinel2/sringeri/models/clf_RandomForest.joblib": [
+   750396,
+   1796235001
+  ],
+  "outputs/gardens/sringeri/gardens.gpkg": [
+   13402112,
+   1796445672
+  ]
+ }
+}

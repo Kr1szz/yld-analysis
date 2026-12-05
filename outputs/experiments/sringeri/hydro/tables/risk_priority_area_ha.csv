@@ -1,0 +1,13 @@
+model,priority_band,area_ha,mean_p_atrisk
+RandomForest,Top 10%,1477.1,0.844
+RandomForest,Next 15%,2215.6,0.713
+RandomForest,Remaining 75%,11078.2,0.408
+RandomForest,Masked (not arecanut / outside taluk),29625.6,
+SVM,Top 10%,1477.1,0.673
+SVM,Next 15%,2215.6,0.597
+SVM,Remaining 75%,11078.2,0.338
+SVM,Masked (not arecanut / outside taluk),29625.6,
+AdaBoost,Top 10%,1476.4,0.696
+AdaBoost,Next 15%,2214.8,0.618
+AdaBoost,Remaining 75%,11079.7,0.437
+AdaBoost,Masked (not arecanut / outside taluk),29625.6,
