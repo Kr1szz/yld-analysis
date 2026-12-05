@@ -17,10 +17,10 @@ from s2yld import config as C  # noqa: E402
 def test_months_run_from_the_2018_reference_year():
     m = A.months()
     assert len(m) == 96 and m[0] == pd.Timestamp("2018-01-01") and m[-1] == pd.Timestamp("2025-12-01")
-    assert A.BASELINE_YEAR == 2018 and A.PERSIST_FROM == pd.Timestamp("2019-01-01")
+    assert A.BASELINE_YEAR == 2018 and A.PERSIST_WINDOW_MONTHS == 24
 
 
-def test_decline_uses_the_reference_month_and_persistence_starts_in_2019(monkeypatch):
+def test_decline_uses_the_reference_month_and_a_rolling_persistence_window(monkeypatch):
     shape = (40, 40)
     areca = np.ones(shape, bool)
     ref = np.full(shape, 0.5, "float32")
@@ -33,17 +33,17 @@ def test_decline_uses_the_reference_month_and_persistence_starts_in_2019(monkeyp
         return ((ref if d.year == 2018 else low) + np.random.default_rng(d.year * 12 + d.month).normal(0, 0.01, shape), None)
     monkeypatch.setattr(A, "read_month", read_month)
     monkeypatch.setattr(A, "MIN_ARECA_PIXELS", 10)
-    monkeypatch.setattr(A, "PERSIST_FROM", pd.Timestamp("2024-01-01"))   # the window rule, on short data
-    assert A.PERSIST_FROM.year == 2024
+    monkeypatch.setattr(A, "PERSIST_WINDOW_MONTHS", 6)          # a short window, so 2023 drops out by 2024-03
     dates = [pd.Timestamp(2018, 1, 1), pd.Timestamp(2023, 1, 1), pd.Timestamp(2023, 2, 1), pd.Timestamp(2023, 3, 1),
              pd.Timestamp(2024, 1, 1), pd.Timestamp(2024, 2, 1), pd.Timestamp(2024, 3, 1)]
     out = {d: (cls, pers) for d, cls, pers, _ in A.decline_frames(dates, areca)}
     assert pd.Timestamp(2018, 1, 1) not in out                   # the reference year has no frame
     assert pd.Timestamp(2018, 2, 1) in seen                      # Feb 2023 is compared with Feb 2018
-    assert (out[pd.Timestamp(2023, 3, 1)][0][:4, :4] == 3).all()  # Suspected ...
-    assert not out[pd.Timestamp(2023, 3, 1)][1].any()             # ... but not persistent before 2024
-    assert not out[pd.Timestamp(2024, 2, 1)][1].any()             # two months since Jan 2024: not yet
-    assert out[pd.Timestamp(2024, 3, 1)][1][:4, :4].all()         # three: persistent
+    assert (out[pd.Timestamp(2023, 3, 1)][0][:4, :4] >= 3).all()  # Suspected (4 = persistent) ...
+    assert out[pd.Timestamp(2023, 3, 1)][1][:4, :4].all()         # ... three in a row: persistent
+    assert not out[pd.Timestamp(2024, 1, 1)][1].any()             # 2023 left the 6-month window: one month
+    assert not out[pd.Timestamp(2024, 2, 1)][1].any()             # two
+    assert out[pd.Timestamp(2024, 3, 1)][1][:4, :4].all()         # three: persistent again
 
 
 def test_robust_z_and_classes_use_the_label_thresholds():
@@ -73,7 +73,7 @@ def test_persistence_needs_repeated_suspected_months():
     p = A.Persistence((1, 3))
     seq = [np.array([[3, 3, 1]], "uint8"), None, np.array([[3, 1, 3]], "uint8"),
            np.array([[3, 0, 3]], "uint8"), np.array([[1, 3, 3]], "uint8")]
-    out = [p.update(s) for s in seq]
+    out = [p.update(pd.Timestamp(2024, i + 1, 1), s) for i, s in enumerate(seq)]
     assert not out[2].any()                    # only two Suspected months so far
     assert out[3].tolist() == [[True, False, False]]
     # pixel 0: 3 of 4 clear months; pixel 1: 2 of 3; pixel 2: 3 of 4
@@ -167,3 +167,15 @@ def test_full_run_refuses_to_draw_a_failed_month_as_cloud(monkeypatch):
     monkeypatch.setattr(A, "pending_months", lambda dates: frozenset({pd.Timestamp(2019, 7, 1)}))
     with pytest.raises(RuntimeError, match="2019-07"):
         A.run({"taluk": None}, log=lambda m: None, dates=[pd.Timestamp(2019, 7, 1)])
+
+
+
+def test_persistence_forgets_months_older_than_the_window():
+    p = A.Persistence((1, 1), window=24)
+    sus = np.array([[3]], "uint8")
+    for m in (1, 2, 3):                                            # Suspected Jan-Mar 2022
+        out = p.update(pd.Timestamp(2022, m, 1), sus)
+    assert out.all()
+    healthy = np.array([[1]], "uint8")
+    assert p.update(pd.Timestamp(2023, 12, 1), healthy).all()        # Jan 2022 still inside (24 months)
+    assert not p.update(pd.Timestamp(2024, 1, 1), healthy).any()     # Jan 2022 left: 2 Suspected, not enough
