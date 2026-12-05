@@ -1,10 +1,12 @@
 # Spotting Yellow Leaf Disease from Space
 
-**Rainfall analytics, Sentinel-2 mapping and rainfall–satellite fusion for arecanut Yellow Leaf Disease (YLD) risk in Sringeri and Sulya taluks, Karnataka**
+**Rainfall analytics, Sentinel-2 mapping, a Sentinel-1/Sentinel-3 multi-sensor comparison and rainfall–satellite fusion for arecanut Yellow Leaf Disease (YLD) risk in Sringeri and Sulya taluks, Karnataka**
 
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-RF%20%7C%20SVM%20%7C%20AdaBoost-F7931E?logo=scikitlearn&logoColor=white)
 ![Sentinel-2](https://img.shields.io/badge/Sentinel--2-L2A%2C%2010%20m-1c5cab)
+![Sentinel-1](https://img.shields.io/badge/Sentinel--1-RTC%20VV%2FVH%2C%2020%20m-5a5a5a)
+![Sentinel-3](https://img.shields.io/badge/Sentinel--3-SYN%20%7C%20OTCI%20%7C%20LST-b5541c)
 ![QGIS](https://img.shields.io/badge/QGIS-plugin-589632?logo=qgis&logoColor=white)
 [![tests](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml)
 
@@ -45,7 +47,8 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 | **Plantation map** | Random Forest, SVM and AdaBoost trained on rule-based weak labels, following the NRSC *Coffee Plantation Atlas* method; confidence-graded, with a stratified labelling kit for design-based accuracy assessment. |
 | **YLD risk** | NDRE decline adjusted for weather and season, classifiers evaluated with spatially blocked cross-validation, and field-check priority maps restricted to arecanut. |
 | **Rainfall–satellite fusion** | Month-by-month rainfall forecasts, each fitted only on earlier observations, enter the YLD classifiers as index–rainfall covariance features and are compared with a satellite-only baseline on identical spatial folds, with significance tests and a shuffled-rainfall control. |
-| **QGIS plugin** | Runs the pipeline and loads every output as styled layers. |
+| **Multi-sensor extension** | Sentinel-1 radar (VV/VH, VH/VV, RVI) and Sentinel-3 SYN reflectance, OTCI/GIFAPAR and LST, added as opt-in feature sets. Every variant is compared with the Sentinel-2 baseline on the same points, folds and grids, and a separate stage scores each sensor on availability, spatial fitness, cross-sensor consistency, separability and map agreement. |
+| **QGIS plugin** | Runs the pipeline and loads every output as styled layers, including Sentinel-1, Sentinel-3 and variant groups. |
 
 ## What is new
 
@@ -70,6 +73,13 @@ flowchart LR
         X --> Y[YLD labels & risk models]
         X --> N[next-month NDRE forecast]
     end
+    subgraph MS["Multi-sensor  (opt-in)"]
+        S1[Sentinel-1 RTC<br/>seasonal 20 m + point series] --> E[sensor ablations<br/>same folds as baseline]
+        S3[Sentinel-3 SYN · OTCI · LST<br/>300 m / 1 km covariates] --> E
+        E --> CMP[sensor comparison M1–M7]
+    end
+    X --> E
+    S1 -- "monsoon VH × rain" --> RC
     subgraph U["3 · Fusion  (pipeline/)"]
         FC[monthly rainfall forecasts] --> RC[rain_cov features] --> CV[paired spatial CV<br/>baseline vs fused]
     end
@@ -80,6 +90,7 @@ flowchart LR
     PL --> O[[outputs/ · maps · tables · reports]]
     Y --> O
     CV --> O
+    CMP --> O
     O --> Q[[QGIS plugin]]
 ```
 
@@ -221,6 +232,17 @@ python3 pipeline/run_pipeline.py --stage combined --experiments   # + bootstrap,
 python3 pipeline/run_pipeline.py --stage animate --aoi all        # monthly composites (network, ~1 h) + GIFs
 ```
 
+The multi-sensor extension is opt-in. With none of these options the published results are reproduced byte for byte (`pipeline/tests/test_reproducibility.py`).
+
+```bash
+python3 pipeline/run_pipeline.py --stage sentinel --aoi all --sentinel-step s1,s3   # downloads (network, several hours)
+python3 pipeline/run_pipeline.py --stage sentinel --aoi all --sentinel-step experiments --variants s1,s1_only
+python3 pipeline/run_pipeline.py --stage comparison --aoi all                       # sensor comparison M1–M7
+python3 pipeline/run_pipeline.py --stage combined --combined-window dry+monsoon     # Sentinel-1 × monsoon rain
+python3 pipeline/run_pipeline.py --stage combined --fusion-rain-source era5         # ERA5 instead of gauge forecasts
+python3 pipeline/run_pipeline.py --stage combined --sensors lst                     # + LST × rain features
+```
+
 Every completed stage is recorded in `outputs/run_manifest.json`, together with the git commit, interpreter, package versions and SHA-256 hashes of its inputs.
 
 The fusion stage refuses to overwrite an evaluated run. Pass `--combined-output outputs/combined/<name>` for a new experiment. To score new Sringeri locations with the saved two-stage model:
@@ -243,6 +265,8 @@ The fusion stage refuses to overwrite an evaluated run. Pass `--combined-output 
 | `--yld-labels-file f.csv` | Field-verified YLD labels instead of the proxy labels |
 | `--boundaries-file kgis.shp` | Official KGIS taluk polygons instead of geoBoundaries |
 | `--rainfall-features on\|off` | Gauge-rainfall features in the NDRE regression |
+| `--sentinel-step s1,s3,experiments,comparison` | Opt-in multi-sensor steps (not part of `all`) |
+| `--variants baseline,s1,s3opt,lst,s1_lst,all,s2_only,s1_only,s3opt_only` | Sensor sets for the `experiments` step (default: all) |
 
 </details>
 
@@ -266,6 +290,11 @@ Every stage writes to its own subfolder of `outputs/`:
 | `outputs/combined/sringeri/figures/`, `tables/`, `models/` | Comparison, ROC, forecast and feature plots; forecasts, features, metrics, out-of-fold predictions; the two-stage model bundle |
 | `outputs/combined/sringeri/experiments/` | Robustness of the fusion result: per-repeat deltas, bootstrap CIs, McNemar, ERA5-filled and oracle variants, shuffled-rainfall control |
 | `outputs/sentinel2/<taluk>/animations/` | Month-by-month GIFs (and MP4s) of NDVI, NDRE, false colour, YLD-like decline and rainfall, plus static contact sheets |
+| `outputs/sentinel1/<taluk>/` | Sentinel-1 seasonal composites (maps), scene counts and point-series figures, tables and report |
+| `outputs/sentinel3/<taluk>/` | Sentinel-3 SYN, OTCI/GIFAPAR and LST maps at their native 300 m / 1 km cells; scenes used, band mapping and index availability |
+| `outputs/experiments/<taluk>/` | Sensor ablations: one folder per variant (`maps/`, `figures/`, `tables/`, `models/`), the paired comparison tables and `report.md` opening with P1/P2 |
+| `outputs/comparison/<taluk>/` | Sensor comparison M1–M7 and `sensor_comparison_summary.csv`, with the label-bias disclosure |
+| `outputs/combined/sringeri/variants/` | Fusion variants (`dry_era5`, `dry_monsoon_forecast`, …); the published flat folder is never overwritten |
 | `outputs/run_manifest.json` | Provenance of the latest run of each stage |
 
 GeoTIFF rasters (composites, indices, land cover, confidence, risk, and the monthly composites under `monthly/`) stay in `sentinel2/data/imagery/<taluk>/`. They are not tracked in git, and neither are the print-ready map PDFs or intermediate state files. Rerunning the pipeline regenerates them.
@@ -286,11 +315,12 @@ yld-analysis/
 │   ├── docs/                 #   mathematical implementation (LaTeX), IMD acquisition notes
 │   └── tests/
 ├── sentinel2/                # Sentinel-2 arecanut and YLD mapping
-│   ├── src/s2yld/            #   extract, imagery, indices, plantation, labels, models, fusion, maps, animate, report
+│   ├── src/s2yld/            #   extract, imagery, indices, plantation, labels, models, fusion, maps, animate, report,
+│   │                         #   s1, s3, s3indices, sensor_features, experiments, comparison, msmaps, msfigures, msreport
 │   ├── scripts/run_all.py    #   Sentinel-2 CLI
 │   ├── data/                 #   boundaries, raw points and ERA5, cached imagery (not tracked)
 │   └── tests/
-├── outputs/                  # all generated results: rainfall/, sentinel2/<taluk>/, combined/sringeri/
+├── outputs/                  # rainfall/, sentinel2/, sentinel1/, sentinel3/, experiments/, comparison/, combined/
 ├── docs/
 │   ├── report/               #   consolidated LaTeX report, PDF and figures
 │   ├── figures/              #   project overview figure and its generator
@@ -360,10 +390,13 @@ All suites run offline. They cover:
 - **Monsoon cloud** removes most June–September optical observations.
 - **The gauge record** has a nine-month gap (April–December 2023), and the WRD-SMS data are provisional.
 - **geoBoundaries outlines date from 2018** (Sulya predates the Kadaba split); use KGIS polygons where available.
+- **Sentinel-3 is a covariate, not a garden map.** SYN and OTCI cells are 300 m and LST cells 1 km, far larger than a garden; each Sentinel-3 feature carries the arecanut share of its cell.
+- **Sentinel-1 comes from one platform and one track** (S1A, descending, relative orbit 63) after the loss of S1B, with no scenes over the taluks between 16 November 2023 and 27 January 2024.
+- **Sentinel-3 on Planetary Computer is sparse after mid-2023**, so 2024–2025 seasonal composites use fewer scenes. SYN has no Oa13–Oa15 bands (B6 maps to Oa12) and LFR has no OGVI.
 
 ## Data sources
 
-Karnataka WRD-SMS rainfall (via [Karnataka WRIS](https://kwris.aciwrm.org/RainfallAnalytics.aspx)) · Copernicus Sentinel-2 L2A and Sentinel-1 RTC, Copernicus DEM, ESA WorldCover (via [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/)) · ERA5 reanalysis (via [Open-Meteo](https://open-meteo.com/)) · [geoBoundaries](https://www.geoboundaries.org/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · method and map layout after the NRSC/ISRO *Coffee Plantation Atlas of India*.
+Karnataka WRD-SMS rainfall (via [Karnataka WRIS](https://kwris.aciwrm.org/RainfallAnalytics.aspx)) · Copernicus Sentinel-2 L2A, Sentinel-1 RTC and Sentinel-3 SYN/LFR/LST, Copernicus DEM, ESA WorldCover (via [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/)) · ERA5 reanalysis (via [Open-Meteo](https://open-meteo.com/)) · [geoBoundaries](https://www.geoboundaries.org/) · © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · method and map layout after the NRSC/ISRO *Coffee Plantation Atlas of India*.
 
 ---
 

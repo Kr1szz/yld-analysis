@@ -31,7 +31,8 @@ from s2yld import config as C  # noqa: E402
 STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
 # Opt-in steps, never part of "all" (each downloads data on first use; with none of them the published
 # Sentinel-2 results are reproduced exactly): monthly animations and the multi-sensor extension.
-OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "animate"]
+OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "animate", "features", "temporal", "monsoon", "sensors_monthly", "rain_yld",
+                 "yld_spread"]
 
 
 def log(msg: str) -> None:
@@ -108,7 +109,12 @@ def step_train(args, inside):
     from s2yld.labels import derive_labels
     from s2yld.models import run_classification, run_regression, save_bundle
 
-    df = clean(load_points())
+    if C.POINT_SOURCE == "pc":  # Phase A: the Planetary Computer table (never mixed with the GEE export)
+        from s2yld.temporal import pc_points
+        df = clean(pc_points())
+        df = df[df.year <= C.FINAL_YEAR]
+    else:
+        df = clean(load_points())
     labels, info = derive_labels(df)
     X = classification_features(df)
     info["label_source"] = "proxy (weather-adjusted NDRE decline)"
@@ -129,7 +135,12 @@ def step_train(args, inside):
     labels.to_csv(C.TABLES / "labels.csv", index=False)
     log(f"labels ({info['label_source']}): {info['class_counts']}")
     X.to_csv(C.TABLES / "classification_features.csv")
-    clf = run_classification(X, labels, repeats=args.repeats)
+    blocks = None
+    if C.CV_BLOCKS == "range":   # Phase F: grid blocks the size of the variogram range (evaluation step first)
+        from s2yld import evaluation as Ev
+        blocks = Ev.range_blocks(labels)
+        log(f"CV blocks: {blocks.nunique()} grid blocks of the variogram range")
+    clf = run_classification(X, labels, repeats=args.repeats, blocks=blocks)
     clf["summary"].to_csv(C.TABLES / "classification_metrics.csv", index=False)
     clf["folds"].to_csv(C.TABLES / "classification_folds.csv", index=False)
     clf["oof"].to_csv(C.TABLES / "classification_oof_predictions.csv", index=False)
@@ -337,7 +348,7 @@ def step_experiments(L, args):
     res = E.run(L, variants=variants, repeats=args.repeats, log=log)
     from s2yld import msfigures, msmaps, msreport
     Lu, extent = map_context(L)
-    for v in C.SENSOR_SETS:
+    for v in C.VARIANT_SETS:
         if C.variant_dir(v).exists():
             msmaps.experiment_maps(Lu, extent, v)
             msfigures.experiment_figures(v)
@@ -378,6 +389,77 @@ def step_animate(L, workers: int):
     log(f"monthly summary -> {res['summary'].relative_to(ROOT.parent)}")
 
 
+def step_features(L):
+    """Improvements C-E: drainage and soil rasters (DEM, OSM waterways, SoilGrids), time-series features from the
+    cached monthly composites, then maps, figures, hotspot tables and outputs/features/<taluk>/report.md."""
+    from s2yld import featreport, hydro, soil, timeseries, waterways
+    from s2yld.ancillary import reference_grid
+    from s2yld.imagery import _utm_to_lonlat_bbox
+    stack = C.IMAGERY / f"s2_{C.PLANTATION_YEAR}_dry.tif"
+    if not (stack.exists() and (C.IMAGERY / "anc_dem.tif").exists()):
+        log("features skipped: run the imagery and ancillary steps first")
+        return
+    grid = reference_grid(stack)
+    bbox = _utm_to_lonlat_bbox(grid["bounds"])
+    streams = waterways.load(bbox)
+    if streams is None:
+        log("  OSM waterways unreachable: dist_stream_m skipped (dist_drainage_m still built)")
+    log(f"hydro -> {hydro.build_hydro(streams=streams, log=log).name}")
+    soil.build_soil(grid, bbox, log=log)
+    try:
+        timeseries.build_raster(log=log)
+    except FileNotFoundError as exc:
+        log(f"  time-series features skipped: {exc}")
+    Lu, extent = map_context(L)
+    featreport.run(Lu, extent, log)
+
+
+def step_temporal(L):
+    """Phase A: PC vs GEE consistency, train on labels 2023->2025, test on 2024->2026 (outputs/temporal/)."""
+    from s2yld import temporal
+    Lu, extent = map_context(L)
+    res = temporal.run(Lu, extent, log=log)
+    log(f"temporal validation -> {res['report'].relative_to(ROOT.parent)}")
+
+
+def step_monsoon(L):
+    """Monsoon cloud gaps: rebuild Jun-Sep composites with every scene plus an SCL buffer (data/imagery/<aoi>/
+    monthly_recovered/), then radar/harmonic estimates for the remaining point-month gaps (outputs/gapfill/)."""
+    from s2yld import monsoon
+    Lu, extent = map_context(L)
+    monsoon.recover_monthly(Lu, log=log)
+    res = monsoon.run(Lu, extent, log=log)
+    log(f"monsoon gaps -> {res['report'].relative_to(ROOT.parent)}")
+
+
+def step_sensors_monthly(L):
+    """Monthly Sentinel-1 and Sentinel-3 composites (monsoon included) and the S2 | S1 | S3 monthly animation."""
+    from s2yld import sensors_monthly as SM
+    Lu, _ = map_context(L)
+    res = SM.run(Lu, log=log)
+    log(f"monthly sensors -> {res['paths']['gif'].relative_to(ROOT.parent)}")
+
+
+def step_rain_yld(L, args):
+    """Rainfall-YLD association: CHIRPS (cached fetch), the rain feature raster, then every design the data allow."""
+    from s2yld import chirps, rain_features, rain_yld
+    chirps.fetch_monthly(log=log)
+    chirps.fetch_daily_monsoon(log=log)
+    rain_features.build_raster(log=log)
+    Lu, _ = map_context(L)
+    res = rain_yld.run(Lu, labels_file=args.yld_labels_file, log=log)
+    log(f"rain-YLD -> {res['report'].relative_to(ROOT.parent)}")
+
+
+def step_yld_spread(L):
+    """YLD-like decline spreading (outputs/yld_spread/<aoi>/): on its own and beside CHIRPS rainfall. Needs the
+    monthly composites of the animate step; the rainfall part also needs the CHIRPS monthly cache."""
+    from s2yld import maps as M
+    from s2yld import yldspread
+    res = yldspread.run(M.project_layers(L), log=log)
+    log(f"YLD spread -> {res['paths']['report'].relative_to(ROOT.parent)}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", choices=list(C.AOIS) + ["all"], default="all")
@@ -392,13 +474,33 @@ def main(argv=None):
     ap.add_argument("--yld-labels-file", type=Path, default=None,
                     help="field YLD labels (lon,lat,label CSV or the notebook's YLD_Hotspot_Flag feature table)")
     ap.add_argument("--workers", type=int, default=3, help="months downloaded in parallel by the animate step")
+    ap.add_argument("--label-years", default=None, metavar="BASE,FINAL",
+                    help="proxy-label years (default 2023,2025 = the published run); predictors are the two years "
+                         "before FINAL. Non-default years or --point-source pc write to outputs/temporal/<taluk>/")
+    ap.add_argument("--point-source", choices=["gee", "pc"], default="gee",
+                    help="point-month table: the GEE export (published) or the Planetary Computer rebuild (Phase A)")
+    ap.add_argument("--temporal-validation", choices=["on", "off"], default="off",
+                    help="train on labels 2023->2025, test on 2024->2026 (Planetary Computer table, Sringeri)")
+    ap.add_argument("--rain-source", choices=["auto", "chirps"], default="auto",
+                    help="rain_yld step: rainfall for the association designs (auto = CHIRPS v3, 5 km)")
+    ap.add_argument("--cv-blocks", choices=["kmeans", "range"], default="kmeans",
+                    help="spatial-CV blocks: KMeans on coordinates (published) or grid cells the size of the "
+                         "variogram range from the evaluation step (train only; outputs/evaluation/<taluk>/cv_range/)")
     ap.add_argument("--variants", default="all",
-                    help="experiments step: comma list of SENSOR_SETS variants (default all)")
+                    help="experiments step: comma list of variants from SENSOR_SETS or FEATURE_SETS (default all sensor sets)")
     args = ap.parse_args(argv)
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
     steps = STEPS if args.step == "all" else [args.step]
     aois = list(C.AOIS) if args.aoi == "all" else [args.aoi]
+    if args.label_years:
+        base, final = (int(v) for v in args.label_years.split(","))
+        C.set_label_years(base, final)
+    C.POINT_SOURCE = args.point_source
+    C.CV_BLOCKS = args.cv_blocks
+    if C.run_tag() and set(steps) - {"train"}:
+        ap.error("--label-years other than 2023,2025, --point-source pc and --cv-blocks range run the train step "
+                 "only (--step train); the other steps belong to the published setting")
     for aoi in aois:
         C.set_aoi(aoi)
         C.ensure_dirs()
@@ -427,6 +529,18 @@ def main(argv=None):
             step_comparison(L)
         if "animate" in steps:
             step_animate(L, args.workers)
+        if "features" in steps:
+            step_features(L)
+        if "monsoon" in steps:
+            step_monsoon(L)
+        if "sensors_monthly" in steps:
+            step_sensors_monthly(L)
+        if "rain_yld" in steps:
+            step_rain_yld(L, args)
+        if "yld_spread" in steps:
+            step_yld_spread(L)
+        if ("temporal" in steps or args.temporal_validation == "on") and C.HAS_POINTS:
+            step_temporal(L)
     if "report" in steps:
         from s2yld.report import write_index
         write_index()

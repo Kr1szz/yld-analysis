@@ -99,7 +99,11 @@ def search(bbox_lonlat, start: str, end: str, orbit_state: str | None = C.S1_ORB
 
 
 def season_range(year: int, season: str) -> tuple[str, str]:
-    months = SEASONS[season]
+    """Date range of a season ("dry", "monsoon", "post") or of one calendar month ("m01".."m12")."""
+    if season not in SEASONS and len(season) == 3 and season[0] == "m" and season[1:].isdigit():
+        months = (int(season[1:]),)
+    else:
+        months = SEASONS[season]
     start = f"{year}-{min(months):02d}-01"
     end = (pd.Timestamp(f"{year}-{max(months):02d}-01") + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
     return start, end

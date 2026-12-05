@@ -57,7 +57,7 @@ OUTPUTS = ROOT / "outputs"              # one folder for every stage: rainfall/,
 INTEGRATION_CSV = OUTPUTS / "rainfall" / "analysis" / "rainfall_monthly_integration.csv"
 COMBINED_OUTPUT = OUTPUTS / "combined" / "sringeri"
 SENTINEL_STEPS = ["extract", "boundaries", "imagery", "ancillary", "plantation", "train", "maps", "report"]
-SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison"]  # multi-sensor steps: never part of "all", so the default run is unchanged
+SENTINEL_OPT_IN_STEPS = ["s1", "s3", "experiments", "comparison", "features", "temporal", "monsoon", "sensors_monthly", "rain_yld"]  # multi-sensor and feature steps: never part of "all", so the default run is unchanged
 MANIFEST = OUTPUTS / "run_manifest.json"
 # Inputs whose SHA-256 is recorded for each stage (globs relative to the repository root).
 STAGE_INPUTS = {
@@ -68,6 +68,8 @@ STAGE_INPUTS = {
                 "outputs/rainfall/data/cleaned_rainfall.csv", "outputs/sentinel2/*/tables/monthly_rainfall_complete.csv"],
     "comparison": ["sentinel2/data/imagery/*/landcover_final.tif", "sentinel2/data/imagery/*/s1_points_monthly.csv",
                    "outputs/experiments/*/tables/*.csv"],
+    "rain_yld": ["sentinel2/data/raw/chirps_monthly_*.csv", "sentinel2/data/raw/chirps_daily_monsoon_*.csv.gz",
+                 "outputs/rainfall/data/cleaned_rainfall.csv", "outputs/sentinel2/*/tables/labels.csv"],
     "combined": ["rainfall/data/raw/*.xlsx", "sentinel2/data/raw/sringeri_points.csv",
                  "sentinel2/data/raw/era5_monthly_sringeri.csv", "sentinel2/data/boundaries/admin_boundaries_sringeri.gpkg"],
 }
@@ -190,6 +192,12 @@ def stage_animate(aoi: str, workers: int) -> None:
         SENTINEL_DIR)
 
 
+def stage_rain_yld(aoi: str, rain_source: str) -> None:
+    """Rainfall-YLD association (CHIRPS download is cached; the analysis is offline once it is on disk)."""
+    run([python_for(SENTINEL_DIR), "scripts/run_all.py", "--aoi", aoi, "--step", "rain_yld",
+         "--rain-source", rain_source], SENTINEL_DIR)
+
+
 def parse_steps(text: str) -> list[str]:
     if text == "all":
         return list(SENTINEL_STEPS)
@@ -203,9 +211,13 @@ def parse_steps(text: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage", choices=["all", "rainfall", "sentinel", "combined", "animate", "comparison"],
-                    default="all", help="'all' runs rainfall then sentinel; 'combined', 'animate' and "
-                                        "'comparison' are opt-in")
+    ap.add_argument("--stage", choices=["all", "rainfall", "sentinel", "combined", "animate", "comparison",
+                                        "rain_yld"],
+                    default="all", help="'all' runs rainfall then sentinel; 'combined', 'animate', "
+                                        "'comparison' and 'rain_yld' are opt-in")
+    ap.add_argument("--rain-source", choices=["auto", "chirps"], default="auto",
+                    help="with --stage rain_yld: rainfall for the association designs (auto = CHIRPS; gauge and "
+                         "ERA5 are compared in the source-agreement table; IMD needs a manual download)")
     ap.add_argument("--aoi", choices=["sringeri", "sulya", "all"], default="all")
     ap.add_argument("--sentinel-step", type=parse_steps, default=parse_steps("train,maps,report"),
                     help="comma-separated Sentinel-2 steps or 'all' (default: train,maps,report; "
@@ -249,6 +261,10 @@ def main(argv: list[str] | None = None) -> None:
         s = time.time()
         stage_comparison(args.aoi)
         record_stage("comparison", python_for(SENTINEL_DIR), settings, s, time.time())
+    if args.stage == "rain_yld":
+        s = time.time()
+        stage_rain_yld(args.aoi, args.rain_source)
+        record_stage("rain_yld", python_for(SENTINEL_DIR), settings, s, time.time())
     if args.stage == "animate":
         s = time.time()
         stage_animate(args.aoi, args.animate_workers)

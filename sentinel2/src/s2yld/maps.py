@@ -411,7 +411,10 @@ def raster_feature_frame(stacks: dict, weather_by_year: dict, points_utm: np.nda
                         "shape": ds[list(RASTER_BAND_MAP)[0]].shape, "crs": meta["crs"]}
             xs, ys = np.meshgrid(ds.x.values, ds.y.values)
             xy = np.c_[xs.ravel(), ys.ravel()]
-    inside = ~geometry_mask(L["taluk"].geometry, out_shape=meta_out["shape"], transform=meta_out["transform"])
+    taluk = L["taluk"]
+    if taluk.crs is not None and meta_out.get("crs") is not None and taluk.crs != meta_out["crs"]:
+        taluk = taluk.to_crs(meta_out["crs"])      # boundaries passed in lon/lat: rasterise on the UTM grid
+    inside = ~geometry_mask(taluk.geometry, out_shape=meta_out["shape"], transform=meta_out["transform"])
     first = min(frames)
     if mask10 is not None:  # arecanut map (paper Step 5: YLD diagnosis on arecanut gardens only)
         canopy = coarsen_mask(mask10, factor, meta_out["shape"]).ravel()

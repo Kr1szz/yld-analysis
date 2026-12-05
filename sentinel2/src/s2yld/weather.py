@@ -64,6 +64,47 @@ def fetch_era5_monthly(points: pd.DataFrame, start: str, end: str, out: Path | N
     return df
 
 
+ERA5_DAILY = {"temperature_2m_mean": "Temp_Mean_C", "dew_point_2m_mean": "Dewpoint_Mean_C",
+              "relative_humidity_2m_mean": "Relative_Humidity_Pct", "precipitation_sum": "Precip_Total_mm"}
+
+
+def fetch_era5_weather(points: pd.DataFrame, start: str, end: str, out: Path | None = None,
+                       batch: int = 50) -> pd.DataFrame:
+    """Monthly ERA5 weather per point in the GEE table's columns (``C.WEATHER_COLS``); cached as CSV.
+
+    Temperature, dewpoint and humidity are means of daily means; precipitation is the monthly sum (months with
+    fewer than 25 days of precipitation data stay missing). Used with the Planetary Computer point table (Phase A), which has no
+    weather of its own."""
+    out = out or (C.RAW / f"era5_weather_monthly_{C.AOI}.csv")
+    if out.exists():
+        return pd.read_csv(out, parse_dates=["date"])
+    pts = points.drop_duplicates("point_id")[["point_id", "lon", "lat"]].reset_index(drop=True)
+    frames = []
+    for i in range(0, len(pts), batch):
+        sub = pts.iloc[i:i + batch]
+        params = {"latitude": ",".join(f"{v:.5f}" for v in sub.lat),
+                  "longitude": ",".join(f"{v:.5f}" for v in sub.lon),
+                  "start_date": start, "end_date": end, "daily": ",".join(ERA5_DAILY), "models": "era5",
+                  "timezone": "Asia/Kolkata"}
+        for attempt in range(4):
+            r = requests.get(ARCHIVE_URL, params=params, headers=HEADERS, timeout=180)
+            if r.status_code == 200:
+                break
+            time.sleep(20 * (attempt + 1))
+        r.raise_for_status()
+        js = r.json()
+        js = js if isinstance(js, list) else [js]
+        for pid, loc in zip(sub.point_id, js):
+            d = pd.DataFrame({k: loc["daily"][k] for k in ERA5_DAILY}, index=pd.to_datetime(loc["daily"]["time"]))
+            m = d.drop(columns="precipitation_sum").resample("MS").mean()
+            m["precipitation_sum"] = d["precipitation_sum"].resample("MS").sum(min_count=25)
+            frames.append(m.rename(columns=ERA5_DAILY).rename_axis("date").reset_index().assign(point_id=pid))
+    df = pd.concat(frames, ignore_index=True)[["point_id", "date", *C.WEATHER_COLS]]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False, float_format="%.4f")
+    return df
+
+
 def require_rainfall_outputs(*paths: Path) -> None:
     """Fail with a clear message when the rainfall stage has not been run (it is the single rainfall source)."""
     missing = [p for p in (paths or (GAUGE_CSV, GAUGE_FEATURES_CSV)) if not Path(p).exists()]

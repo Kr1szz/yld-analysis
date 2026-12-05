@@ -140,3 +140,46 @@ def test_reports_and_maps_write_only_their_own_folders(outputs, tmp_path, monkey
     assert "Bias disclosure" in (outputs / "comparison" / "report.md").read_text()
     published = [p for p in (outputs / "sentinel2").rglob("*") if p.is_file()]
     assert published == []                                    # nothing written into the published folders
+
+
+def test_feature_maps_render_into_their_own_folder(outputs, tmp_path, monkeypatch):
+    """Improvements C-E: maps 15, 16, 18 and 19 render from synthetic rasters into outputs/features/<taluk>/."""
+    from s2yld import featreport as F
+    from s2yld import maps as M
+    from s2yld import style
+    from s2yld.plantation import CLASS_IDS
+    style.apply()
+    C.set_aoi("sulya")
+    img = tmp_path / "imagery"
+    img.mkdir()
+    monkeypatch.setattr(C, "IMAGERY", img)
+    monkeypatch.setattr(C, "BOUNDARY_DIR", tmp_path / "boundaries")
+    rng = np.random.default_rng(1)
+    shape = (700, 1000)                                   # 50 m cells over the synthetic extent
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    twi = 6 + 3 * np.exp(-((xx - 500) / 60.0) ** 2) + rng.normal(0, 0.3, shape)
+    line = (np.abs(xx - 500) < 2).astype(float)
+    _raster(img / "anc_hydro.tif", {"twi": twi, "flow_acc_log": twi / 2, "hand": np.abs(xx - 500) * 0.5,
+                                    "drainage_line": line, "dist_drainage_m": np.abs(xx - 500) * 50.0,
+                                    "dist_stream_m": np.abs(xx - 300) * 50.0}, 50)
+    lc = np.where(yy < 400, CLASS_IDS["Arecanut"], 0).astype(float)
+    _raster(img / "landcover_final.tif", {"class": lc}, 50)
+    nd0 = 0.4 + rng.normal(0, 0.01, shape)
+    nd1 = nd0.copy()
+    nd1[100:200, 200:400] -= 0.1                            # a declining cluster
+    _raster(img / f"s2_{C.BASELINE_YEAR}_dry_NDRE.tif", {"NDRE": nd0}, 50)
+    _raster(img / f"s2_{C.FINAL_YEAR}_dry_NDRE.tif", {"NDRE": nd1}, 50)
+    _raster(img / "ts_features.tif", {"ts_ndre_theilsen": rng.normal(0, 0.02, (175, 250))}, 200)
+    L = _synthetic_L()
+    extent = (505000, 1460000, 555000, 1495000)
+    M.set_extent_aspect(extent)
+    paths = F.hydro_maps(L, extent)
+    hs = F.hotspots(None)
+    paths += [F.hotspot_map(L, extent, hs), F.trend_map(L, extent)]
+    names = {p.name for p in paths if p is not None}
+    assert {"map_15_twi.png", "map_16_dist_stream.png", "map_18_dndre_hotspots.png",
+            "map_19_ndre_trend_arecanut.png"} <= names
+    assert all(p.parent == outputs / "features" / "sulya" / "maps" for p in paths)
+    s = hs["summary"].set_index("level")
+    assert s.loc["arecanut grid 100 m", "n_decline_cluster"] > 0
+    assert not any((outputs / "sentinel2" / "sulya").rglob("*.png"))

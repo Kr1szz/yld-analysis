@@ -127,7 +127,8 @@ def spatial_blocks(lonlat: np.ndarray, n_blocks: int) -> np.ndarray:
 
 
 def spatial_folds(lonlat: np.ndarray, repeats: int, k: int = C.N_SPATIAL_GROUPS,
-                  blocks_per_fold: int = C.BLOCKS_PER_FOLD) -> tuple[list[np.ndarray], np.ndarray]:
+                  blocks_per_fold: int = C.BLOCKS_PER_FOLD,
+                  blocks: np.ndarray | None = None) -> tuple[list[np.ndarray], np.ndarray]:
     """Fold ids for each repeat of blocked spatial CV, plus the block id of every point.
 
     Points are clustered once into ``k * blocks_per_fold`` spatial blocks. Each repeat shuffles the blocks
@@ -135,8 +136,16 @@ def spatial_folds(lonlat: np.ndarray, repeats: int, k: int = C.N_SPATIAL_GROUPS,
     folds stay spatially separated and balanced. Re-seeding KMeans itself is not enough: on a small sample
     it converges to the same few partitions, which silently duplicates repeats. Every repeat here is
     checked to give a partition not seen before.
+
+    ``blocks`` (one id per point, e.g. variogram-range grid cells from ``evaluation.grid_blocks``) replaces the
+    KMeans blocks; the fold assignment is the same. None (the default) keeps the KMeans blocks.
     """
-    blocks = spatial_blocks(lonlat, k * blocks_per_fold)
+    if blocks is None:
+        blocks = spatial_blocks(lonlat, k * blocks_per_fold)
+    else:
+        blocks = np.asarray(blocks)
+        if len(blocks) != len(lonlat):
+            raise ValueError("blocks needs one id per point")
     ids, sizes = np.unique(blocks, return_counts=True)
     folds, seen, attempt = [], set(), 0
     while len(folds) < repeats:
@@ -175,15 +184,34 @@ def classification_metrics(y, pred, prob) -> dict[str, float]:
 
 
 def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.CV_REPEATS,
-                       *, model_names=None, n_jobs: int = -1, fit_final: bool = True) -> dict[str, Any]:
+                       *, model_names=None, n_jobs: int = -1, fit_final: bool = True,
+                       fold_features=None, extra_models: dict | None = None, blocks: pd.Series | None = None,
+                       calibrate: str | None = None) -> dict[str, Any]:
     """Repeated spatial CV (out-of-fold metrics) and, with ``fit_final``, final models on all points.
 
     ``fit_final=False`` skips the final fits and permutation importances; evaluation-only experiments
     (e.g. the fusion permutation control) need just the out-of-fold predictions.
+
+    ``fold_features(coords_lonlat, y, train_idx, test_idx) -> (train_df, test_df)`` adds label-derived
+    columns per outer fold from the fold's training labels only (e.g. spread.fold_features); the final models
+    get them from all labels with ``test_idx = train_idx``. None (the default) changes nothing.
+
+    Evaluation options (Improvements, Phase F; every default leaves the published run unchanged):
+    ``extra_models`` adds ``{name: (pipeline, grid)}`` candidates (e.g. the logistic baseline);
+    ``blocks`` (a Series of block ids indexed by point_id) replaces the KMeans CV blocks;
+    ``calibrate="isotonic"|"sigmoid"`` wraps each tuned fold model in ``CalibratedClassifierCV`` fitted on
+    group splits of that fold's training points only, so the test fold never informs the calibration.
     """
+    if calibrate not in (None, "isotonic", "sigmoid"):
+        raise ValueError("calibrate must be None, 'isotonic' or 'sigmoid'")
     if repeats < 1:
         raise ValueError("repeats must be positive")
     candidates = classifier_pipelines()
+    if extra_models:
+        clash = set(extra_models) & set(candidates)
+        if clash:
+            raise ValueError(f"extra_models names clash with built-in models: {sorted(clash)}")
+        candidates = {**candidates, **extra_models}
     if model_names is not None:
         unknown = set(model_names) - set(candidates)
         if unknown or not model_names:
@@ -197,8 +225,19 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
     Xv = data[feats]
     coords = data[["lon", "lat"]].values
 
+    def fold_frames(tr, te):
+        if fold_features is None:
+            return Xv.iloc[tr], Xv.iloc[te]
+        ftr, fte = fold_features(coords, y, tr, te)
+        xtr = pd.concat([Xv.iloc[tr].reset_index(drop=True), ftr.reset_index(drop=True)], axis=1)
+        xte = pd.concat([Xv.iloc[te].reset_index(drop=True), fte.reset_index(drop=True)], axis=1)
+        return xtr, xte
+
     oof_rows, fold_rows, cms = [], [], {}
-    fold_sets, blocks = spatial_folds(coords, repeats)  # identical folds for every model and feature variant
+    given = None if blocks is None else blocks.reindex(data.index).to_numpy()
+    if given is not None and pd.isna(given).any():
+        raise ValueError("blocks is missing ids for some labelled points")
+    fold_sets, blocks = spatial_folds(coords, repeats, blocks=given)  # identical folds for every model/variant
     for name, (pipe, grid) in candidates.items():
         cm_total = np.zeros((2, 2), int)
         for rep in range(repeats):
@@ -209,9 +248,16 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
                 tr, te = np.flatnonzero(folds != fold), np.flatnonzero(folds == fold)
                 inner = GroupKFold(n_splits=3)
                 gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=inner, n_jobs=n_jobs, error_score="raise")
-                gs.fit(Xv.iloc[tr], y[tr], groups=blocks[tr], **_fit_params(name, y[tr]))
-                prob[te] = gs.predict_proba(Xv.iloc[te])[:, 1]
-                pred[te] = gs.predict(Xv.iloc[te])
+                xtr, xte = fold_frames(tr, te)
+                gs.fit(xtr, y[tr], groups=blocks[tr], **_fit_params(name, y[tr]))
+                est = gs
+                if calibrate is not None:
+                    from sklearn.calibration import CalibratedClassifierCV
+                    splits = list(GroupKFold(n_splits=3).split(xtr, y[tr], blocks[tr]))
+                    est = CalibratedClassifierCV(clone(gs.best_estimator_), method=calibrate, cv=splits)
+                    est.fit(xtr, y[tr], **_fit_params(name, y[tr]))
+                prob[te] = est.predict_proba(xte)[:, 1]
+                pred[te] = est.predict(xte)
                 fm = (classification_metrics(y[te], pred[te], prob[te]) if len(np.unique(y[te])) > 1
                       else {"OA": float(accuracy_score(y[te], pred[te]))})
                 fold_rows.append({"model": name, "repeat": rep, "fold": fold, "n_test": len(te),
@@ -241,6 +287,11 @@ def run_classification(X: pd.DataFrame, labels: pd.DataFrame, repeats: int = C.C
     # Final models on all labelled points (tuned with spatial GroupKFold) for mapping/deployment.
     final, importances = {}, {}
     groups = spatial_groups(coords)
+    if fold_features is not None:  # final fits: label context from all labels (each point excludes itself)
+        everyone = np.arange(len(y))
+        Xv, _ = fold_frames(everyone, everyone)
+        Xv.index = data.index
+        feats = list(Xv.columns)
     for name, (pipe, grid) in candidates.items():
         gs = GridSearchCV(clone(pipe), grid, scoring="f1_macro", cv=GroupKFold(n_splits=C.N_SPATIAL_GROUPS),
                           n_jobs=n_jobs)

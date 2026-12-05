@@ -39,13 +39,13 @@ def derive_labels(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         NDMI=("NDMI", "median")).unstack("year")
     b, f = C.BASELINE_YEAR, C.FINAL_YEAR
     lab = pd.DataFrame(index=per.index)
-    lab["NDVI_2023"] = per[("NDVI", b)]
-    lab["NDRE_2023"] = per[("NDRE", b)]
-    lab["NDRE_2025"] = per[("NDRE", f)]
+    lab[f"NDVI_{b}"] = per[("NDVI", b)]
+    lab[f"NDRE_{b}"] = per[("NDRE", b)]
+    lab[f"NDRE_{f}"] = per[("NDRE", f)]
     lab["dNDRE_raw"] = per[("NDRE", f)] - per[("NDRE", b)]
     lab["dNDRE_adj"] = per[("resid", f)] - per[("resid", b)]
     lab["dNDMI"] = per[("NDMI", f)] - per[("NDMI", b)]
-    lab["canopy"] = lab["NDVI_2023"] >= C.CANOPY_NDVI_MIN
+    lab["canopy"] = lab[f"NDVI_{b}"] >= C.CANOPY_NDVI_MIN
 
     can = lab["canopy"] & lab["dNDRE_adj"].notna()
     mu, sd = lab.loc[can, "dNDRE_adj"].mean(), lab.loc[can, "dNDRE_adj"].std(ddof=1)

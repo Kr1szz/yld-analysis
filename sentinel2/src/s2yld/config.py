@@ -47,7 +47,9 @@ def set_aoi(name: str) -> None:
     DISTRICT_NAME, DISTRICT_ALIASES = a["district"], a["district_aliases"]
     HAS_POINTS = a["has_points"]
     IMAGERY = DATA / "imagery" / name
-    base = OUT / name
+    tag = globals()["run_tag"]() if "run_tag" in globals() else ""   # defined below; "" at import time
+    root = "temporal" if "_labels_" in tag else "evaluation"     # label-year runs vs CV-blocking runs
+    base = OUTPUTS / root / name / tag if tag else OUT / name
     TABLES, FIGURES, MAPS, MODELS, LABELLING = (base / "tables", base / "figures", base / "maps",
                                                 base / "models", base / "labelling")
     BOUNDARIES_GPKG = BOUNDARY_DIR / f"admin_boundaries_{name}.gpkg"
@@ -59,8 +61,8 @@ def set_aoi(name: str) -> None:
 
 def variant_dir(variant: str, kind: str | None = None) -> Path:
     """outputs/experiments/<aoi>/<variant>[/<kind>] (kind: maps, figures, tables, models). Not created here."""
-    if variant not in SENSOR_SETS:
-        raise ValueError(f"Unknown variant {variant!r}; choose from {sorted(SENSOR_SETS)}")
+    if variant not in VARIANT_SETS:
+        raise ValueError(f"Unknown variant {variant!r}; choose from {sorted(VARIANT_SETS)}")
     base = EXP_OUT / variant
     return base / kind if kind else base
 
@@ -125,6 +127,26 @@ SENSOR_SETS = {
     "s1_only": (("s1",), "Sentinel-1 alone (comparison only)"),
     "s3opt_only": (("s3opt",), "Sentinel-3 optical alone (comparison only)"),
 }
+# Improvements round (Phases C-E): feature groups compared with the same baseline, folds and grids.
+# "spread" is computed inside each CV fold from training labels only (spread.fold_features).
+FEATURE_SETS = {
+    "hydro": (("s2", "hydro"), "Sentinel-2 + drainage and waterlogging covariates (DEM 30 m, OSM, SoilGrids 250 m)"),
+    "spread": (("s2", "spread"), "Sentinel-2 + neighbourhood at-risk context (inside each CV fold)"),
+    "hydro_spread": (("s2", "hydro", "spread"), "Sentinel-2 + drainage covariates + neighbourhood context"),
+    "timeseries": (("s2", "timeseries"), "Sentinel-2 + monthly time-series features (harmonics, trends, breaks)"),
+    "rain": (("s2", "rain"), "Sentinel-2 + CHIRPS monsoon-2023 rainfall features (5 km, before the predictor cutoff)"),
+    "hydro_rain": (("s2", "hydro", "rain"), "Sentinel-2 + drainage covariates + CHIRPS rainfall features"),
+}
+FOLD_FEATURE_GROUPS = ("spread",)
+VARIANT_SETS = {**SENSOR_SETS, **FEATURE_SETS}
+
+
+def register_variant(name: str, sensors: tuple, description: str) -> None:
+    """Add a run-time variant (e.g. hydro + the best sensor set) to the improvements registry."""
+    FEATURE_SETS[name] = (tuple(sensors), description)
+    VARIANT_SETS[name] = FEATURE_SETS[name]
+
+
 PRIMARY_COMPARISONS = {
     "P1": "YLD classifier: baseline (s2) vs s1; Random Forest kappa and At-risk recall",
     "P2": "Fusion: dry vs dry+monsoon window; fused Random Forest kappa and At-risk recall, each vs its own baseline",
@@ -145,6 +167,34 @@ COORD_DECIMALS = 6
 # Dry (non-monsoon) months used for label baselines: Jan-May + Oct-Dec.
 LABEL_SEASON_MONTHS = (1, 2, 3, 4, 5, 10, 11, 12)
 BASELINE_YEAR, MID_YEAR, FINAL_YEAR = 2023, 2024, 2025
+DEFAULT_LABEL_YEARS = (BASELINE_YEAR, FINAL_YEAR)
+
+
+def set_label_years(base: int, final: int) -> None:
+    """Proxy-label years (Improvements, Phase A): label = change from ``base`` to ``final``; predictors are the two
+    years before ``final``, so ``base`` must be ``final - 2``. Read at call time by labels.derive_labels and
+    features.classification_features; the default (2023, 2025) is the published setting."""
+    global BASELINE_YEAR, MID_YEAR, FINAL_YEAR
+    if final - base != 2:
+        raise ValueError(f"label years must be two years apart (predictors = the two years before {final})")
+    BASELINE_YEAR, MID_YEAR, FINAL_YEAR = base, final - 1, final
+
+
+POINT_SOURCE = "gee"  # "pc": the Planetary Computer point table (Phase A), never mixed with the GEE export
+
+
+CV_BLOCKS = "kmeans"  # "range": grid blocks of the variogram range (Phase F, outputs/evaluation/<taluk>/cv_range/)
+
+
+def run_tag() -> str:
+    """'' for the published setting. Otherwise e.g. 'pc_labels_2024_2026' (outputs/temporal/<taluk>/<tag>/) or
+    'cv_range' (outputs/evaluation/<taluk>/<tag>/); both parts are joined when both are set."""
+    parts = []
+    if (BASELINE_YEAR, FINAL_YEAR) != DEFAULT_LABEL_YEARS or POINT_SOURCE != "gee":
+        parts.append(f"{POINT_SOURCE}_labels_{BASELINE_YEAR}_{FINAL_YEAR}")
+    if CV_BLOCKS != "kmeans":
+        parts.append(f"cv_{CV_BLOCKS}")
+    return "_".join(parts)
 
 # --- Labels -------------------------------------------------------------------
 CANOPY_NDVI_MIN = 0.45  # from the Colab notebook's arecanut canopy mask
