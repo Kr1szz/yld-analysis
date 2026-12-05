@@ -163,33 +163,29 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
         return None
     platforms = sorted({str(it.properties.get("platform", "unknown")).upper() for it in items})
     dates = sorted(it.datetime.date() for it in items)
-    items = s1_data_roles(_sign_items(items, C.S1_COLLECTION))
-    from odc.stac import load as odc_load
-    b = grid["bounds"]
     res = abs(grid["transform"].a)
     extended = bool(orbit_state or with_rvi or tag)
-    dropped = []
-    if extended:
-        # some archived scenes are persistently unreadable (truncated tiles): load tolerantly, then drop every
-        # scene that came back empty and record it, instead of letting it pass silently as no-data
-        ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]),
-                      y=(b[1], b[3]), groupby="solar_day", chunks={"x": 2048, "y": 2048}, fail_on_error=False)
-        share = (ds["vh"] > 0).mean(dim=("x", "y")).compute().values
-        keep = share >= 0.5
-        dropped = [str(t)[:10] for t, k in zip(ds.time.values, keep) if not k]
-        if not keep.any():
-            raise RuntimeError(f"every Sentinel-1 scene for {out.name} failed to read")
-        ds = ds.isel(time=np.flatnonzero(keep))
-    else:
-        ds = odc_load(items, bands=["vv", "vh"], crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]),
-                      y=(b[1], b[3]), groupby="solar_day", chunks={"x": 2048, "y": 2048})
+    # one acquisition day at a time, cached on disk: a failed read repeats only that day, a restart reuses the
+    # finished ones. A day still unreadable after the network retries is dropped and recorded (never no-data).
+    cache = out.parent / "_daycache" / out.stem
+    paths, dropped = [], []
+    for day in sorted(set(dates)):
+        day_items = [it for it in items if it.datetime.date() == day]
+        p = _s1_cached_day(day, day_items, grid, res, cache)
+        if p is None:
+            dropped.append(str(day))
+        elif extended and _s1_share(p) < 0.5:      # mostly empty (truncated tiles read as zeros): drop, record
+            dropped.append(str(day))
+        else:
+            paths.append(p)
+    if not paths:
+        raise RuntimeError(f"every Sentinel-1 scene for {out.name} failed to read")
+    lin_vv, lin_vh, t_lin = _s1_median(paths)
     layers, linear = {}, {}
-    for band in ("vv", "vh"):
-        lin = ds[band].where(ds[band] > 0).median("time").compute()
-        linear[band] = _to_grid(lin.values.astype("float32"), _transform_of(lin), grid["crs"], grid,
-                                Resampling.bilinear) if with_rvi else None
-        layers[f"s1_{band}_db"] = _to_grid(10 * np.log10(lin.values), _transform_of(lin), grid["crs"], grid,
-                                           Resampling.bilinear)
+    for band, lin in (("vv", lin_vv), ("vh", lin_vh)):
+        linear[band] = _to_grid(lin, t_lin, grid["crs"], grid, Resampling.bilinear) if with_rvi else None
+        with np.errstate(divide="ignore", invalid="ignore"):
+            layers[f"s1_{band}_db"] = _to_grid(10 * np.log10(lin), t_lin, grid["crs"], grid, Resampling.bilinear)
     layers["s1_vh_vv_db"] = layers["s1_vh_db"] - layers["s1_vv_db"]
     if extended and np.isfinite(layers["s1_vh_db"]).mean() < 0.5:
         raise RuntimeError(f"Sentinel-1 composite {out.name} is mostly empty (failed reads); not written")
@@ -198,14 +194,80 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
         vv, vh = linear["vv"], linear["vh"]
         with np.errstate(divide="ignore", invalid="ignore"):
             layers["s1_rvi"] = np.where((vv > 0) & (vh > 0), 4 * vh / (vv + vh), np.nan).astype("float32")
+    if dropped:
+        tags["dropped_unreadable_dates"] = ",".join(dropped)
     if extended:
-        tags["n_scenes"] = int(ds.sizes["time"])
+        tags["n_scenes"] = len(paths)
         tags.update(dropped_unreadable_dates=",".join(dropped) or "none",
                     skipped_single_pol=",".join(single_pol) or "none")
         tags.update(platforms=",".join(platforms), orbit_state=orbit_state or "any", season_tag=tag or "",
                     date_range=f"{dates[0]}..{dates[-1]}", resolution_m=res,
                     averaging="median of linear power, then 10*log10; RVI from linear medians")
-    return write_layers(layers, grid, out, tags)
+    written = write_layers(layers, grid, out, tags)
+    for f in paths:                    # the layer is complete: its day files are no longer needed
+        f.unlink(missing_ok=True)
+    return written
+
+
+def _s1_cached_day(day, raw_items, grid: dict, res: float, cache: Path) -> Path | None:
+    """Linear VV / VH of one acquisition day on the grid's bounds (float32, NaN = no data), cached; None when the
+    day stays unreadable after the network retries."""
+    from odc.stac import load as odc_load
+
+    from .s1 import _with_retries
+    path = cache / f"{day:%Y%m%d}.tif"
+    if path.exists():
+        return path
+    b = grid["bounds"]
+
+    def load():
+        ds = odc_load(s1_data_roles(_sign_items(raw_items, C.S1_COLLECTION)), bands=["vv", "vh"],
+                      crs=str(grid["crs"]), resolution=res, x=(b[0], b[2]), y=(b[1], b[3]), groupby="solar_day",
+                      chunks={"x": 2048, "y": 2048}).isel(time=0).compute()
+        if not np.any(ds["vh"].values > 0):
+            raise RuntimeError(f"Sentinel-1 read for {day} came back empty")
+        return ds
+    try:
+        ds = _with_retries(load)
+    except Exception as exc:  # noqa: BLE001 - persistently unreadable: recorded by the caller
+        print(f"  Sentinel-1 {day}: unreadable after retries, dropped ({exc!s:.80})", flush=True)
+        return None
+    data = np.stack([np.where(ds[k].values > 0, ds[k].values, np.nan) for k in ("vv", "vh")]).astype("float32")
+    profile = dict(driver="GTiff", height=data.shape[1], width=data.shape[2], count=2, dtype="float32",
+                   crs=str(grid["crs"]), transform=_transform_of(ds["vv"]), nodata=np.nan, compress="deflate",
+                   tiled=True, blockxsize=512, blockysize=512)
+    cache.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part.tif")
+    with rasterio.open(tmp, "w", **profile) as dst:
+        dst.write(data)
+    tmp.replace(path)
+    return path
+
+
+def _s1_share(path: Path) -> float:
+    with rasterio.open(path) as src:
+        return float(np.isfinite(src.read(2)).mean())
+
+
+def _s1_median(paths: list[Path], block_rows: int = 512):
+    """Per-pixel median of the cached days (linear power), read in row blocks; returns (vv, vh, transform)."""
+    import warnings
+
+    from rasterio.windows import Window
+    srcs = [rasterio.open(p) for p in paths]
+    try:
+        h, w, t = srcs[0].height, srcs[0].width, srcs[0].transform
+        out = np.empty((2, h, w), "float32")
+        for r0 in range(0, h, block_rows):
+            win = Window(0, r0, w, min(block_rows, h - r0))
+            stack = np.stack([s.read(window=win) for s in srcs])          # day, band, row, col
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                out[:, r0:r0 + win.height] = np.nanmedian(stack, axis=0)
+        return out[0], out[1], t
+    finally:
+        for s in srcs:
+            s.close()
 
 
 def s1_data_roles(items, bands=("vv", "vh")) -> list:
