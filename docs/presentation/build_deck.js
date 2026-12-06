@@ -22,7 +22,13 @@ const FIG = process.env.FIG_DIR || path.join(HERE, "../report/figures");
 const DESIGN = path.join(HERE, "../paper/figures");
 const ASSETS = path.join(HERE, "assets");
 const OUT = process.env.OUT_FILE || path.join(HERE, "YLD_Presentation_RVCE.pptx");
-const LOGO = path.join(HERE, "rvce_logo.png");
+// RVCE header logo and "Go, change the world" wordmark (black on transparent, as in the RVCE report template);
+// ensureAssets() makes white copies for the dark slides and a green wordmark for the light ones.
+const LOGO_HEADER = path.join(HERE, "assets", "rvce_header.png");
+const LOGO_HEADER_W = path.join(HERE, "assets", "rvce_header_white.png");
+const GO_CHANGE_W = path.join(HERE, "assets", "go_change_white.png");
+const GO_CHANGE_G = path.join(HERE, "assets", "go_change_green.png");
+const HEADER_AR = 577 / 184, GO_AR = 420 / 55; // width / height of the two logo images
 const OUTPUTS_URL = "https://github.com/Kr1szz/yld-analysis/tree/main/outputs";
 
 const THEME = {
@@ -64,6 +70,10 @@ function ensureAssets() {
     if (!fs.existsSync(png)) execFileSync("pdftoppm", ["-q", "-r", "300", "-singlefile", "-png",
       path.join(DESIGN, f + ".pdf"), path.join(ASSETS, f)]);
   }
+  for (const [src, out, col] of [[LOGO_HEADER, LOGO_HEADER_W, "#FFFFFF"], [path.join(ASSETS, "go_change.png"), GO_CHANGE_W, "#FFFFFF"],
+                                  [path.join(ASSETS, "go_change.png"), GO_CHANGE_G, "#" + HEX.dk2]]) {
+    if (!fs.existsSync(out)) execFileSync("magick", [src, "-fill", col, "-colorize", "100", out]);
+  }
   const qr = path.join(ASSETS, "qr_outputs.png");
   if (!fs.existsSync(qr)) execFileSync("qrencode", ["-t", "PNG", "-s", "20", "-m", "2", "-l", "M",
     "--foreground=" + HEX.dk2, "-o", qr, OUTPUTS_URL]);
@@ -80,20 +90,20 @@ const W = 13.333, H = 7.5, MX = 0.6, CW = W - 2 * MX;
 const TOP = 2.05, BOTTOM = 6.8; // content band on content slides
 
 // ------------------------------------------------------------------ layouts
-const tagline = (color) => ({ text: { text: "Go, change the world", options: { x: (W - 4) / 2, y: H - 0.5, w: 4, h: 0.3,
-  align: "center", italic: true, fontSize: 12, color, margin: 0 } } });
+const GO_H = 0.3;
+const tagline = (file) => ({ image: { x: (W - GO_H * GO_AR) / 2, y: H - 0.58, w: GO_H * GO_AR, h: GO_H, path: file,
+  altText: "Go, change the world" } });
 const darkHeader = [
-  { rect: { x: MX, y: 0.45, w: 0.9, h: 0.9, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" }, rectRadius: 0.1 } },
-  { image: { x: MX + 0.07, y: 0.52, w: 0.76, h: 0.76, path: LOGO, altText: "RV College of Engineering logo" } },
-  { text: { text: "RV College of Engineering", options: { x: 1.7, y: 0.5, w: 7, h: 0.4, fontSize: 18, bold: true, color: C.background1, margin: 0 } } },
-  { text: { text: "Department of Master of Computer Applications, Bengaluru", options: { x: 1.7, y: 0.9, w: 8, h: 0.3, fontSize: 12, color: C.background2, margin: 0 } } },
+  { image: { x: MX, y: 0.42, w: 0.95 * HEADER_AR, h: 0.95, path: LOGO_HEADER_W, altText: "RV College of Engineering logo" } },
+  { text: { text: "Department of Master of Computer Applications", options: { x: W - MX - 6, y: 0.72, w: 6, h: 0.35, fontSize: 14,
+    color: C.background2, align: "right", margin: 0 } } },
 ];
 
 pres.defineSlideMaster({
   title: "RVCE_TITLE",
   background: { color: HEX.dk2 },
   objects: [
-    ...darkHeader, tagline(C.accent2),
+    ...darkHeader, tagline(GO_CHANGE_W),
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.75, w: 8.9, h: 1.45, fontSize: 40, bold: true,
       color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.32, w: 8.9, h: 0.85, fontSize: 18,
@@ -105,11 +115,10 @@ pres.defineSlideMaster({
   title: "RVCE_CONTENT",
   background: { color: "FFFFFF" },
   objects: [
-    { image: { x: MX, y: 0.3, w: 0.58, h: 0.58, path: LOGO, altText: "RV College of Engineering logo" } },
-    { text: { text: "RV College of Engineering", options: { x: 1.32, y: 0.31, w: 6, h: 0.3, fontSize: 14, bold: true, color: C.accent3, margin: 0 } } },
-    { text: { text: "Department of Master of Computer Applications", options: { x: 1.32, y: 0.6, w: 6, h: 0.25, fontSize: 11, color: C.accent6, margin: 0 } } },
-    { text: { text: "Spotting Yellow Leaf Disease from Space", options: { x: W - MX - 5, y: 0.45, w: 5, h: 0.3, fontSize: 11, italic: true, color: C.accent6, align: "right", margin: 0 } } },
-    tagline(C.accent3),
+    { image: { x: MX, y: 0.25, w: 0.68 * HEADER_AR, h: 0.68, path: LOGO_HEADER, altText: "RV College of Engineering logo" } },
+    { text: { text: "Spotting Yellow Leaf Disease from Space", options: { x: W - MX - 5, y: 0.33, w: 5, h: 0.28, fontSize: 11, italic: true, color: C.accent6, align: "right", margin: 0 } } },
+    { text: { text: "Department of Master of Computer Applications", options: { x: W - MX - 5, y: 0.62, w: 5, h: 0.25, fontSize: 11, color: C.accent6, align: "right", margin: 0 } } },
+    tagline(GO_CHANGE_G),
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.28, w: CW, h: 0.62, fontSize: 30, bold: true,
       color: C.text2, align: "left", valign: "middle", margin: 0 }, text: "" } },
   ],
@@ -120,7 +129,7 @@ pres.defineSlideMaster({
   title: "RVCE_CLOSING",
   background: { color: HEX.dk2 },
   objects: [
-    ...darkHeader, tagline(C.accent2),
+    ...darkHeader, tagline(GO_CHANGE_W),
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 2.1, w: 7.6, h: 1.2, fontSize: 48, bold: true,
       color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.4, w: 7.6, h: 0.6, fontSize: 22,
@@ -286,7 +295,7 @@ function table(s, rows, o) {
    [I.pin, C.accent3, "Rank gardens", "Monthly monitor with georeferenced visit lists for field staff"],
    [I.rain, C.accent4, "Test rainfall", "Forecasts, a fusion experiment and 170 association tests"],
    [I.dish, C.text2, "Compare sensors", "Sentinel-1 radar and Sentinel-3 against Sentinel-2 alone"],
-   [I.check, C.accent1, "Validate honestly", "Spatial cross-validation, bootstrap intervals, 305 tests"]]
+   [I.check, C.accent1, "Validate honestly", "Tested on held-out areas; 305 automated tests"]]
     .forEach(([ic, col, head, txt], i) => {
       const x = MX + (i % 3) * 4.1, y = TOP + 0.1 + Math.floor(i / 3) * 2.3;
       card(s, x, y, 3.83, 2.05, "Objective card " + (i + 1));
@@ -425,17 +434,17 @@ function table(s, rows, o) {
     box(0, 0, 0, "Sentinel-2 L2A 2018–2026, S1, S3, DEM", "input", null, "Input imagery");
     box(0, 1, 1, "100 GEE sample points, ERA5 weather", "input", null, "Input points");
     box(0, 2, 2, "WRD-SMS gauges, CHIRPS v3 1991–2026", "input", null, "Input rainfall");
-    box(1, 0, 1, [{ text: "Pre-processing: ", options: { bold: true } }, { text: "cloud mask, offset (DN − 1000)/10⁴, dry-season and monthly medians, 15 indices" }], "process", C.text2, "Pre-processing");
+    box(1, 0, 1, [{ text: "Pre-processing: ", options: { bold: true } }, { text: "cloud mask, offset correction, dry-season and monthly medians, 15 indices" }], "process", C.text2, "Pre-processing");
     box(1, 2, 2, [{ text: "Gauge cleaning, ", options: { bold: true } }, { text: "no imputation" }], "process", track[2], "Gauge cleaning");
     box(2, 0, 0, [{ text: "Weak labels ", options: { bold: true } }, { text: "→ RF, SVM, AdaBoost" }], "process", track[0], "Weak labels");
     box(2, 1, 1, [{ text: "Weather-adjusted NDRE ", options: { bold: true } }, { text: "→ proxy labels" }], "process", track[1], "Proxy labels");
     box(2, 2, 2, [{ text: "Rolling forecasts ", options: { bold: true } }, { text: "(RF, RBF-SVR)" }], "process", track[2], "Rolling forecasts");
     box(3, 0, 0, "Spatial CV over 1 km blocks", "check", track[0], "Spatial validation");
     box(3, 1, 1, "Risk models: 15 blocks × 5 repeats", "check", track[1], "Risk classifiers");
-    box(3, 2, 2, "Paired fusion test, bootstrap, McNemar", "check", track[2], "Paired comparison");
+    box(3, 2, 2, "With vs without rainfall, same points", "check", track[2], "Paired comparison");
     box(4, 0, 0, [{ text: "Arecanut map, ", options: { bold: true } }, { text: "confidence, acreage" }], "product", track[0], "Arecanut map");
-    box(4, 1, 1, [{ text: "Monthly decline layer, ", options: { bold: true } }, { text: "robust z" }], "process", track[1], "Decline layer");
-    box(4, 2, 2, "170 rain–decline tests, FDR", "check", track[2], "Association tests");
+    box(4, 1, 1, [{ text: "Monthly decline layer, ", options: { bold: true } }, { text: "vs typical gardens" }], "process", track[1], "Decline layer");
+    box(4, 2, 2, "Rainfall vs decline tests", "check", track[2], "Association tests");
     box(5, 0, 0, [{ text: "Risk-priority map", options: { bold: true } }], "product", track[0], "Risk-priority map");
     box(5, 1, 1, [{ text: "Monthly monitor, ", options: { bold: true } }, { text: "visit lists" }], "product", track[1], "Monthly monitor");
     box(5, 2, 2, "Field verification → retrain", "check", C.text2, "Field verification");
@@ -457,20 +466,20 @@ function table(s, rows, o) {
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Methodology" });
   kicker(s, "04 · Methodology");
   s.addText("Composites match the Earth Engine values", { placeholder: "title" });
-  s.addChart(pres.charts.BAR, [{ name: "Pearson r (2025)", labels: ["B2", "B3", "B4", "B5", "B8", "B11"], values: [0.953, 0.951, 0.942, 0.973, 0.927, 0.975] }],
+  s.addChart(pres.charts.BAR, [{ name: "Correlation (2025)", labels: ["B2", "B3", "B4", "B5", "B8", "B11"], values: [0.953, 0.951, 0.942, 0.973, 0.927, 0.975] }],
     { x: MX, y: TOP, w: 6.6, h: BOTTOM - TOP, barDir: "col", chartColors: [HEX.accent1], showValue: true, dataLabelPosition: "outEnd",
       dataLabelFormatCode: "0.000", valAxisMinVal: 0.8, valAxisMaxVal: 1.0, valAxisLabelFormatCode: "0.00", showLegend: false,
-      showTitle: true, title: "Dry-season composite vs GEE values at 100 points (r, 2025)", barGapWidthPct: 80,
+      showTitle: true, title: "Our composites vs Earth Engine at 100 points (correlation, 2025)", barGapWidthPct: 80,
       objectName: "Calibration chart", ...chartStyle() });
   card(s, 7.55, TOP, 5.18, BOTTOM - TOP, "Pre-processing card");
   s.addText(bullets([
     "Scene Classification Layer masks cloud, shadow and cirrus",
-    "Offset fix: ρ = (DN − 1000) / 10⁴; without it NDVI 0.75 reads as 0.46",
+    "Offset fix: newer products add 1000 to every value; unfixed, NDVI 0.75 reads as 0.46",
     "Dry-season (January–April) and monthly medians; 107 monthly composites",
-    "Agreement with GEE: r = 0.90–0.97 per band and year; bias −0.010 to −0.002",
+    "Matches Earth Engine composites closely (correlation 0.90–0.97)",
     "15 indices: NDVI, NDRE, CIre, MTCI, IRECI, PSRI, NDMI, MSI and more",
   ]), T({ x: 7.85, y: TOP + 0.3, w: 4.6, h: BOTTOM - TOP - 0.5, fontSize: 15, objectName: "Pre-processing notes" }));
-  s.addNotes("Before any modelling we checked the data. The key fix is the reflectance offset: products since 2022 add 1000 to every value, and ignoring it shrinks NDVI from 0.75 to 0.46. After the fix our composites agree with the Earth Engine values with r between 0.90 and 0.97.");
+  s.addNotes("Before any modelling we checked the data. The key fix is the reflectance offset: products since 2022 add 1000 to every value, and ignoring it shrinks NDVI from 0.75 to 0.46. After the fix our composites agree with the Earth Engine values with correlations between 0.90 and 0.97.");
 
   // ================================================================ 13. Arecanut
   pres.addSection({ title: "Results" });
@@ -484,7 +493,7 @@ function table(s, rows, o) {
     { x: 6.45, y: TOP, w: 6.28, h: 2.55, barDir: "bar", chartColors: [HEX.accent1], showValue: true, dataLabelPosition: "outEnd",
       dataLabelFormatCode: "#,##0", valAxisLabelFormatCode: "#,##0", valAxisMaxVal: 70000, showLegend: false, showTitle: true,
       title: "Arecanut area by taluk (ha)", barGapWidthPct: 60, catAxisOrientation: "maxMin", objectName: "Acreage chart", ...chartStyle() });
-  s.addText("Agreement with weak labels (κ)", T({ x: 6.45, y: 4.75, w: 6.28, h: 0.3, fontSize: 14, bold: true, color: C.text2, objectName: "Kappa table title" }));
+  s.addText("Agreement with rule-based labels (kappa, 1 = perfect)", T({ x: 6.45, y: 4.75, w: 6.28, h: 0.3, fontSize: 14, bold: true, color: C.text2, objectName: "Kappa table title" }));
   table(s, [["Taluk", "Random Forest", "SVM", "AdaBoost"], ["Sringeri", "0.861", "0.858", "0.879"], ["Sulya", "0.855", "0.859", "0.874"],
     ["Koppa", "0.886", "0.902", "0.907"], ["Tirthahalli", "0.911", "0.899", "0.929"]],
     { x: 6.45, y: 5.1, w: 6.28, colW: [1.9, 1.6, 1.2, 1.58], rowH: 0.31, objectName: "Kappa table" });
@@ -493,16 +502,16 @@ function table(s, rows, o) {
   // ================================================================ 14. YLD risk
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
   kicker(s, "05 · Results");
-  s.addText("YLD risk from proxy labels is modest: κ = 0.22", { placeholder: "title" });
+  s.addText("YLD risk from proxy labels is modest: agreement 0.22", { placeholder: "title" });
   await framed(s, F("sringeri_map_08_risk_priority_rf.jpg"), { x: MX, y: TOP, w: 6.3, h: BOTTOM - TOP }, "Field-check priority map, Sringeri",
     "Field-check priority on arecanut, Sringeri");
-  [["0.22", "κ (± 0.09)", C.accent3], ["0.59", "At-risk recall", C.accent5], ["0.65", "ROC-AUC", C.accent4]]
+  [["0.22", "Agreement (kappa)", C.accent3], ["59%", "At-risk points caught", C.accent5], ["0.65", "Ranking score (0.5 = chance)", C.accent4]]
     .forEach(([big, lab, col], i) => stat(s, 7.15 + i * 1.9, TOP, 1.72, 1.75, big, lab, col, "Risk stat " + (i + 1), 30));
   s.addText(bullets([
-    "Labels: weather-adjusted NDRE change, 2023 → 2025; 64 Healthy, 29 Stressed, 2 Suspected",
+    "Labels: weather-adjusted canopy change, 2023 to 2025; 64 Healthy, 29 Stressed, 2 Suspected",
     "Features from 2023–2024 only, so the task is early warning without leakage",
-    "15 spatial blocks; five repeats with distinct partitions",
-    "Target κ ≥ 0.80 is out of reach until field-verified labels exist",
+    "Tested on held-out map blocks, repeated five times",
+    "The 0.80 target needs field-verified labels",
   ]), T({ x: 7.15, y: 4.05, w: 5.58, h: 2.75, fontSize: 15, objectName: "Risk notes" }));
   s.addNotes("The YLD labels are proxies built from the same spectral signal, so kappa is 0.22 against a target of 0.80. We report it honestly. Applied to the arecanut map, the model still gives a useful field-check priority map.");
 
@@ -522,7 +531,7 @@ function table(s, rows, o) {
   s.addText("2,816 ha (Nov 2021) → 4,698 ha (Nov 2026); up in every taluk", T({ x: 9.1, y: TOP + 1.15, w: 3.4, h: 0.95, fontSize: 14, objectName: "Decline headline label" }));
   stat(s, 8.85, 4.45, 1.86, 2.35, "12,233", "ha persistent at some time since Dec 2020", C.accent5, "Ever persistent", 24);
   stat(s, 10.87, 4.45, 1.86, 2.35, "7,536", "ha of those have recovered", C.accent1, "Recovered", 24);
-  s.addNotes("Every month, each 40 m arecanut cell's NDRE change from the same month of 2018 becomes a robust within-taluk z-score, which cancels taluk-wide weather. A cell is in persistent decline when it is Suspected in at least half of its clear months in a rolling 24-month window. The area rose 67 percent, in wet and dry years alike. Many cells recover, so this marks recurring decline, not irreversible spread.");
+  s.addNotes("Every month, each 40 m arecanut cell's NDRE change from the same month of 2018 is compared with typical arecanut in the same taluk, which cancels taluk-wide weather. A cell is in persistent decline when it is Suspected in at least half of its clear months in a rolling 24-month window. The area rose 67 percent, in wet and dry years alike. Many cells recover, so this marks recurring decline, not irreversible spread.");
 
   // ================================================================ 16. Monitor
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -566,18 +575,18 @@ function table(s, rows, o) {
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
   kicker(s, "05 · Results");
   s.addText("Rainfall neither explains nor predicts the decline", { placeholder: "title" });
-  [["0 of 170", "rainfall–decline tests significant at 5% FDR", C.accent3], ["p = 0.35", "real forecasts vs shuffled rainfall", C.accent4],
-   ["0.0281", "next-month NDRE MAE without rain (0.0287 with; persistence 0.0323)", C.accent1]]
+  [["0 of 170", "rainfall–decline tests show a real link", C.accent3], ["Same skill", "real rain forecasts vs randomly shuffled rainfall", C.accent4],
+   ["No gain", "rain does not improve next-month canopy forecasts", C.accent1]]
     .forEach(([big, lab, col], i) => stat(s, MX, TOP + i * 1.6, 4.4, 1.45, big, lab, col, "Rain stat " + (i + 1), 28));
-  s.addChart(pres.charts.BAR, [{ name: "Δκ vs satellite-only", labels: ["RF, forecasts", "AdaBoost, forecasts", "SVM, forecasts", "RF, ERA5-filled", "RF, observed rain"],
+  s.addChart(pres.charts.BAR, [{ name: "Change in agreement", labels: ["RF, forecasts", "AdaBoost, forecasts", "SVM, forecasts", "RF, ERA5-filled", "RF, observed rain"],
     values: [0.009, -0.049, -0.065, -0.004, 0.078] }],
     { x: 5.3, y: TOP, w: 7.43, h: 3.9, barDir: "bar", chartColors: [HEX.accent4], showValue: true, dataLabelPosition: "outEnd",
       dataLabelFormatCode: "+0.000;−0.000", valAxisMinVal: -0.1, valAxisMaxVal: 0.1, valAxisLabelFormatCode: "0.00", showLegend: false,
-      showTitle: true, title: "Change in YLD-risk κ when rainfall is added", barGapWidthPct: 60, catAxisOrientation: "maxMin", catAxisLabelPos: "low",
+      showTitle: true, title: "Change in YLD-risk agreement when rainfall is added", barGapWidthPct: 60, catAxisOrientation: "maxMin", catAxisLabelPos: "low",
       objectName: "Fusion chart", ...chartStyle() });
-  s.addText("Every 95% bootstrap interval includes zero: RF with forecasts −0.108 to 0.112. Even observed rainfall, not available at forecast time, adds only +0.078 (−0.040 to 0.193).",
+  s.addText("Every change is within chance. Even observed rainfall, which a forecast cannot have, gives no reliable gain.",
     T({ x: 5.3, y: 6.05, w: 7.43, h: 0.75, fontSize: 14, objectName: "Fusion note" }));
-  s.addNotes("This is the central negative result. Satellite-only and fused models were compared on identical points and folds. No variant helps, real forecasts do no better than shuffled ones, and none of the 170 association tests between monsoon rainfall and yearly decline survives the false-discovery-rate correction.");
+  s.addNotes("This is the central negative result. Satellite-only and fused models were compared on identical points and folds. No variant helps, real forecasts do no better than shuffled ones, and none of the 170 association tests between monsoon rainfall and yearly decline holds up once chance findings are allowed for.");
 
   // ================================================================ 19. Sensors
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -585,15 +594,15 @@ function table(s, rows, o) {
   s.addText("Radar and Sentinel-3 add no skill on proxy labels", { placeholder: "title" });
   await framed(s, F("four_s1_monsoon_fcc_sringeri.jpg"), { x: MX, y: TOP, w: 7.1, h: 2.33 }, "Sentinel-1 monsoon composite, Sringeri");
   await framed(s, F("four_s3_fcc_sringeri.jpg"), { x: MX, y: 4.47, w: 7.1, h: 2.33 }, "Sentinel-3 false colour, Sringeri");
-  s.addChart(pres.charts.BAR, [{ name: "Δκ", labels: ["Sentinel-1", "Sentinel-3 optical", "Sentinel-3 LST", "All three"], values: [-0.04, -0.03, -0.05, -0.13] }],
+  s.addChart(pres.charts.BAR, [{ name: "Change in agreement", labels: ["Sentinel-1", "Sentinel-3 optical", "Sentinel-3 LST", "All three"], values: [-0.04, -0.03, -0.05, -0.13] }],
     { x: 7.95, y: TOP, w: 4.78, h: 2.95, barDir: "bar", chartColors: [HEX.accent6], showValue: true, dataLabelPosition: "outEnd",
       dataLabelFormatCode: "+0.00;−0.00", valAxisMinVal: -0.15, valAxisMaxVal: 0, valAxisLabelFormatCode: "0.00", showLegend: false,
-      showTitle: true, title: "YLD-risk κ change, Random Forest", barGapWidthPct: 60, catAxisOrientation: "maxMin", catAxisLabelPos: "low",
+      showTitle: true, title: "Change in YLD-risk agreement, Random Forest", barGapWidthPct: 60, catAxisOrientation: "maxMin", catAxisLabelPos: "low",
       objectName: "Sensor chart", ...chartStyle() });
   s.addText(bullets([
     "Top: Sentinel-1 monsoon composite. Bottom: Sentinel-3 false colour",
-    "Plantation mapping: extra sensors change κ by at most 0.02",
-    "Alone, at 20 m to 1 km, they cannot map gardens (κ 0.33–0.51)",
+    "Plantation mapping: extra sensors barely change agreement (at most 0.02)",
+    "Alone, at 20 m to 1 km, they cannot map gardens (agreement 0.33–0.51)",
   ]), T({ x: 7.95, y: 5.15, w: 4.78, h: 1.65, fontSize: 14, objectName: "Sensor notes" }));
   s.addNotes("Radar sees through monsoon cloud and Sentinel-3 gives daily coarse data, but on the current proxy labels neither improves the risk model, and together they make it worse. They stay available for when field labels arrive.");
 
@@ -601,14 +610,14 @@ function table(s, rows, o) {
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
   kicker(s, "05 · Testing and validation");
   s.addText("Tested for correctness and reproducibility", { placeholder: "title" });
-  [["305", "automated tests: unit, integration, QGIS plugin", C.accent1], ["0.90–0.97", "composite vs Earth Engine r, all bands and years", C.accent4],
-   ["5 × 5", "spatial CV: 5 folds, 5 distinct repeats", C.accent5], ["Identical", "outputs reproduce byte for byte (hash fixture)", C.accent3]]
+  [["305", "automated tests: unit, integration, QGIS plugin", C.accent1], ["0.90–0.97", "correlation with Earth Engine, all bands and years", C.accent4],
+   ["5 × 5", "held-out areas: 5 splits, repeated 5 times", C.accent5], ["Identical", "outputs reproduce byte for byte (hash fixture)", C.accent3]]
     .forEach(([big, lab, col], i) => stat(s, MX + i * 3.08, TOP, 2.85, 2.35, big, lab, col, "Test stat " + (i + 1), 30));
   card(s, MX, 4.65, CW, 2.15, "Validation card");
   dot(s, MX + 0.3, 5.3, 0.8, C.accent1, I.check, "Validation icon");
   s.addText(bullets([
-    "Checking that repeats are distinct partitions overturned an earlier single-split gain (κ 0.08 → 0.23)",
-    "Every comparison is paired: same points and folds, bootstrap intervals, exact McNemar, shuffled-rain control",
+    "Repeating on fresh splits removed an earlier gain that came from one lucky split",
+    "Every comparison uses the same points and splits, with a shuffled-rainfall control",
     "Continuous integration runs the plugin in real QGIS; downloads are resumable and retried",
   ]), T({ x: MX + 1.4, y: 4.9, w: CW - 1.7, h: 1.75, fontSize: 15, valign: "middle", objectName: "Validation notes" }));
   s.addNotes("Testing covers unit, integration and system levels with 305 automated tests, and an output-hash fixture proves that published defaults reproduce exactly. The cross-validation fix matters: when repeats could duplicate partitions, a single lucky split suggested rainfall helped; with distinct repeats the gain disappeared.");
