@@ -19,6 +19,7 @@
 \usepackage{graphicx}
 \usepackage{booktabs,tabularx,longtable,array,multirow}
 \usepackage{float}
+\usepackage[section]{placeins}  % floats stay inside their section
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage[table]{xcolor}
@@ -257,7 +258,7 @@ The current practice of detecting YLD is ground scouting, which checks only a fe
 
 This project implements the six-step framework of the project specification --- Collect, Clean, Measure, Find, Diagnose and Track --- as a reproducible Python pipeline for Sringeri and Sulya taluks, later extended to Koppa and Tirthahalli and to the period 2018--2026 (Chapter~\ref{ch:four}), and extends it with two further stages (Figure~\ref{fig:overview}). A rainfall stage analyses and forecasts the official rain-gauge record, and a fusion stage tests whether rainfall forecasts add information to the satellite YLD models. Together the stages map where arecanut is grown, flag gardens whose red-edge signal has declined more than can be explained by weather, forecast rainfall and next-month canopy condition, and produce maps with district and taluk borders for planners and extension officers.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.95\linewidth]{project_overview.png}
 \caption{Project overview: study area, data sources, headline results and the three-stage pipeline (rainfall, Sentinel-2, fusion). The numbers are read from the pipeline outputs by \texttt{docs/figures/make\_overview.py}.}
@@ -324,7 +325,7 @@ Random Forest \cite{breiman2001} averages decorrelated decision trees and is the
 \section{Rainfall Forecasting and Time-Series Validation}
 Monthly rainfall in the Western Ghats is dominated by the south-west monsoon, so a forecast must beat simple seasonal references before it is useful. Hyndman and Athanasopoulos \cite{hyndman2021} recommend comparing forecasts with seasonal-naive and naive (persistence) benchmarks on a hold-out period that follows the training period. Bergmeir and Ben\'itez \cite{bergmeir2012} show that cross-validation of time-series predictors must respect temporal order, for example with blocked or expanding windows, otherwise future information leaks into training. Support vector regression \cite{smola2004} and Random Forest regression \cite{breiman2001} are standard non-linear learners for such short and noisy series. In crop-stress studies rainfall usually enters as a covariate that explains vegetation change; among the sources reviewed, none combines a rainfall \emph{forecast} with satellite vegetation histories under a guarantee that no future observation is used.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Summary of the literature reviewed.}
 \label{tab:lit}
@@ -393,7 +394,7 @@ The proposed system is a repository of three cooperating Python components run b
 \section{Three-Stage Architecture}\label{sec:stages}
 Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a separate component with its own tests and virtual environment, and the stages exchange data only through files in the shared \texttt{outputs/} folder, which makes every hand-over explicit and auditable. Table~\ref{tab:layout} lists the repository organisation.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=4mm and 4mm,
   box/.append style={font=\footnotesize,text width=25.5mm,minimum height=11mm},
@@ -430,7 +431,7 @@ Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a sepa
 \label{fig:stages}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Repository organisation.}
 \label{tab:layout}
@@ -449,7 +450,7 @@ Figure~\ref{fig:stages} shows how the three stages connect. Each stage is a sepa
 \section{Sentinel-2 Stage Architecture}
 Figure~\ref{fig:arch} shows the layered architecture of the Sentinel-2 stage. External data services feed an acquisition layer; processing modules transform data into features; the modelling layer trains and applies classifiers; the presentation layer renders maps, figures and reports.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=5mm and 4mm]
 \node[ext,text width=23mm] (gee) {GEE point export (PDF)};
@@ -494,7 +495,7 @@ Figure~\ref{fig:arch} shows the layered architecture of the Sentinel-2 stage. Ex
 \section{Data Flow Diagram}
 \paragraph{Level 0 (context diagram).} The system exchanges data with five external entities (Figure~\ref{fig:dfd0}).
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}
 \node[proc,minimum size=30mm,font=\small] (sys) at (0,0) {Arecanut YLD\\ Mapping System};
@@ -516,7 +517,7 @@ Figure~\ref{fig:arch} shows the layered architecture of the Sentinel-2 stage. Ex
 
 \paragraph{Level 1.} Figure~\ref{fig:dfd1} decomposes the system into its main processes and data stores.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=7mm and 9mm]
 \node[proc] (p1) {1.0\\ Extract \&\\ validate};
@@ -544,7 +545,7 @@ Figure~\ref{fig:arch} shows the layered architecture of the Sentinel-2 stage. Ex
 \section{Use Case Diagram}
 Figure~\ref{fig:usecase} shows the three actors and their interactions with the system.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}
 \draw[thick,rounded corners] (-3.2,-3.6) rectangle (3.2,3.6);
@@ -569,7 +570,7 @@ Figure~\ref{fig:usecase} shows the three actors and their interactions with the 
 \section{UML Diagrams}
 \paragraph{Module (class) diagram.} The package is organised as modules with clear responsibilities (Figure~\ref{fig:uml}); the arrows show dependencies.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=6mm and 6mm]
 \node[umlclass] (cfg) {\textbf{config}\nodepart{second}AOIS, set\_aoi(), RULES,\\ thresholds, paths};
@@ -592,7 +593,7 @@ Figure~\ref{fig:usecase} shows the three actors and their interactions with the 
 
 \paragraph{Activity diagram.} Figure~\ref{fig:activity} shows the control flow of one pipeline run.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[node distance=4mm]
 \node[circle,fill=black,minimum size=3mm] (s) {};
@@ -619,7 +620,7 @@ Figure~\ref{fig:usecase} shows the three actors and their interactions with the 
 \section{Database / Dataset Design}
 The system stores data as files: tabular data in CSV, vector data in GeoPackage, rasters in tiled, compressed GeoTIFF, and models as joblib bundles. Table~\ref{tab:points_schema} defines the main point table and Table~\ref{tab:stores} the other data stores.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Schema of \texttt{data/raw/sringeri\_points.csv} (2{,}624 rows).}
 \label{tab:points_schema}
@@ -639,7 +640,7 @@ system\_index, month\_index & string, int & Original Earth Engine row index (not
 \end{tabularx}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Data stores of the system. Paths under \texttt{outputs/} are tracked in git; the imagery cache is regenerated by the pipeline.}
 \label{tab:stores}
@@ -675,7 +676,7 @@ system\_index, month\_index & string, int & Original Earth Engine row index (not
 \section{Study Area}
 Sringeri taluk (Chikkamagaluru district) lies in the Western Ghats on the upper Tunga river at about 640--750~m elevation in its garden zone, with forested ridges rising above 1{,}200~m in the south-west (Kudremukh range). Sulya taluk (Dakshina Kannada district) lies on the western slopes at 100--200~m in its garden zone, with forest along the eastern Ghats boundary. Both receive heavy south-west monsoon rainfall from June to September. The taluk polygons cover 44{,}397~ha (Sringeri) and 72{,}510~ha (Sulya). Figure~\ref{fig:study} shows both study areas with district and taluk borders.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_01_study_area.jpg}\caption{Sringeri, with the 100 GEE sample points.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sulya_map_01_study_area.jpg}\caption{Sulya.}\end{subfigure}
@@ -688,7 +689,7 @@ Only 77 of the 100 sample points fall inside the Sringeri taluk polygon; the oth
 \section{Dataset Description}
 The primary dataset is a Google Earth Engine export (\texttt{Sringeri\_3Y\_Dataset.pdf}) of 2{,}624 point-month rows at 100 points from January 2023 to December 2025. Monsoon cloud removes many observations: no point has a cloud-free observation in July 2024 or June--September 2025, and some months are very thin (June 2024: 6 rows; July 2023: 14 rows). Figure~\ref{fig:avail} shows the availability of observations.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.92\linewidth]{sringeri_eda_availability_heatmap.png}
 \caption{Observation availability by point and month: monsoon cloud gaps.}
@@ -697,7 +698,7 @@ The primary dataset is a Google Earth Engine export (\texttt{Sringeri\_3Y\_Datas
 
 Additional datasets are listed in Table~\ref{tab:datasets}.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Datasets used.}
 \label{tab:datasets}
@@ -722,7 +723,7 @@ The rainfall stage uses two Karnataka WRD-SMS workbooks, one for Sringeri and on
 
 Let $y_{\ell,t}$ be the rainfall of location $\ell$ in month $t$. A blank cell is a missing value, not zero; a recorded zero is kept; negative values stop the run, and repeated location-months are collapsed only if they agree. Each location is re-indexed to its full monthly calendar so that a $k$-month lag always means $k$ calendar months. No target value is ever interpolated or imputed. The complete-year totals are 5{,}144, 4{,}616, 1{,}185 and 5{,}311~mm for Sringeri (2021, 2022, 2024, 2025) and 3{,}839, 3{,}959, 3{,}239 and 4{,}663~mm for Sulya; the low Sringeri 2024 total coincides with the suspect zero months noted in Section~\ref{sec:limits}.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{rainfall_eda_missingness_heatmap.png}
 \caption{Observed and missing months of the WRD-SMS record. The April--December 2023 gap is common to both stations.}
@@ -756,7 +757,7 @@ Lags use $k\ge 1$ and the rolling windows use $j=1,\dots,w$, so no term contains
 \section{Sentinel-2 Satellite Data}
 Sentinel-2 Level-2A products are searched through the STAC API of Microsoft Planetary Computer. For each year a dry-season composite (January--April) is built from the 12 least-cloudy acquisition dates, and a post-monsoon composite (October--December 2024) supports phenological features. Table~\ref{tab:bands} lists the bands used.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Sentinel-2 bands used.}
 \label{tab:bands}
@@ -788,7 +789,7 @@ SCL & --- & 20~m & Cloud, shadow and cirrus mask\\
   \item \textbf{Rainfall completion.} Earth Engine attaches weather only to cloud-free rows, so the wettest months had no rainfall. ERA5 daily precipitation is retrieved at every point and summed per month; it agrees with the exported values with $r = 0.997$ (mean absolute difference 11~mm) on the 31 overlapping months.
 \end{enumerate}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Calibration of Planetary Computer composites against Earth Engine point values (2025 dry season; 100 points).}
 \label{tab:calib}
@@ -808,7 +809,7 @@ B11 & 0.975 & $-0.0054$ & 0.0094\\
 \section{Vegetation Index Calculation}
 Table~\ref{tab:indices} lists the 15 indices of the specification. Eleven can be computed from the six bands of the point dataset; CIre, MTCI, IRECI and PSRI require bands 6 and 7 and are computed on rasters only.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{The 15 vegetation indices ($\rho_k$ = reflectance of band $k$).}
 \label{tab:indices}
@@ -836,7 +837,7 @@ BSI & $\dfrac{(\rho_{11}+\rho_4)-(\rho_8+\rho_2)}{(\rho_{11}+\rho_4)+(\rho_8+\rh
 
 The Earth Engine export uses B8 in NDRE and NDMI; the pipeline does the same so that point and raster values are on the same scale. Figure~\ref{fig:ts} shows the monthly behaviour of NDVI, NDRE and NDMI together with calendar-complete rainfall.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{sringeri_eda_index_timeseries_rainfall.png}
 \caption{Monthly NDVI, NDRE and NDMI (median and IQR across points) with ERA5 and rain-gauge rainfall. Grey bands: no cloud-free observation; hollow markers: fewer than 30 points.}
@@ -852,7 +853,7 @@ The Earth Engine export uses B8 in NDRE and NDMI; the pipeline does the same so 
 
 \paragraph{Feature-selection funnel.} Following the specification, features whose pairwise $|r| > 0.90$ are dropped (keeping the first), the remainder are ranked by Random Forest importance and the top eight are kept. The funnel is part of the model pipeline and is refitted inside every cross-validation training fold, so selection never sees the test fold. Figure~\ref{fig:corr} shows the correlation structure.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.62\linewidth]{sringeri_eda_feature_correlation.png}
 \caption{Correlation between bands and indices; dots mark $|r| > 0.90$.}
@@ -864,7 +865,7 @@ The Earth Engine export uses B8 in NDRE and NDMI; the pipeline does the same so 
 \subsection{Arecanut plantation classification (Step 4)}\label{sec:plantation}
 YLD diagnosis applies only to arecanut, so the first task is to find the gardens. No field reference points were available, so a first pass uses \emph{weak labels}: pixels that satisfy strict, mutually exclusive rules (Table~\ref{tab:rules}). Training samples (1{,}500 per class, at most 40 per 1~km block) are drawn from the weak-label pools; the classifiers learn the spectral, phenological, texture and radar signature of each class and generalise beyond the rules.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Weak-label rules (all conditions must hold; pixels matching two classes are discarded).}
 \label{tab:rules}
@@ -881,7 +882,7 @@ Non-vegetation & WorldCover built-up, bare or water, or NDVI $< 0.2$\\
 
 A first experiment that also gave the models the rule variables (elevation, slope, relative elevation, distance to cultivation) produced 46\% arecanut: the models learned ``low terrain means arecanut'' and extrapolated it. Excluding the rule variables from the model is therefore essential. Because arecanut and other tree canopy overlap spectrally (Figure~\ref{fig:signatures}), the Random Forest probability is graded into confidence levels with a terrain refinement (Section~\ref{sec:categories}); the published plantation map contains the High and Moderate levels.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_plant_class_signatures.png}
 \caption{Seasonal index signatures of the weak-label classes (Sringeri). Arecanut and forest overlap; other vegetation shows strong post-monsoon greening.}
@@ -897,7 +898,7 @@ A first experiment that also gave the models the rule variables (elevation, slop
 \end{enumerate}
 The result is 64 Healthy, 29 Stressed, 2 Suspected YLD and 5 Non-canopy points (Figure~\ref{fig:labels}). Two positive points cannot support three-class cross-validation, so the classifiers predict \emph{Healthy} versus \emph{At-risk} (Stressed or Suspected YLD; 31 of 95 canopy points). These are proxy labels derived from the same spectral data, not field diagnoses.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.72\linewidth]{sringeri_labels_dndre_histogram.png}
 \caption{Distribution of the weather-adjusted NDRE change and the derived classes.}
@@ -907,7 +908,7 @@ The result is 64 Healthy, 29 Stressed, 2 Suspected YLD and 5 Non-canopy points (
 \section{Random Forest, SVM/SVR and AdaBoost Models}
 Three model families are used for all tasks, as specified (Table~\ref{tab:models}). Hyperparameters are tuned by grid search in an inner cross-validation.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Models, configurations and validation designs.}
 \label{tab:models}
@@ -945,7 +946,7 @@ In addition, a \emph{relative NDRE change} map removes the taluk-wide weather sh
 \end{equation}
 The mapping is monotone, so the order of reflectance values is preserved (Proposition~\ref{prop:stretch}). Pixels outside the taluk are faded so that the taluk stands out while its context remains visible.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Composite band combinations.}
 \label{tab:fcc}
@@ -959,14 +960,14 @@ SWIR FCC & B11-B8-B4 & Moist vegetation green; dry soil and settlements magenta-
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_map_02_fcc_3yr.jpg}
 \caption{Standard False Colour Composites (B8-B4-B3) of Sringeri, January--April 2023, 2024 and 2025.}
 \label{fig:fcc3}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_02_fcc_2025.jpg}\caption{Sringeri, 2025, with sample points.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sulya_map_02_fcc_2025.jpg}\caption{Sulya, 2025.}\end{subfigure}
@@ -978,7 +979,7 @@ SWIR FCC & B11-B8-B4 & Moist vegetation green; dry soil and settlements magenta-
 
 \paragraph{Cartographic elements.} Every map has the taluk border (bold), the district border, neighbouring taluk borders and names, a latitude/longitude graticule computed by projecting meridians and parallels into UTM, a north arrow, a metric scale bar, a legend or colour bar, a locator inset (Karnataka districts, district highlighted, extent box) and a source credit. The atlas-style taluk sheet (Figure~\ref{fig:sheet}) follows the NRSC Coffee Atlas layout: a Sentinel-2 FCC panel with places and major roads beside a single-class plantation map, a compass rose and an alternating 0--2.5--5--10~km scale bar, with an information panel and automatically generated highlights.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_map_09_sringeri_taluk_sheet.jpg}
 \caption{Atlas-style taluk sheet for Sringeri.}
@@ -1195,7 +1196,7 @@ The map $c \mapsto (c - P_2)/(P_{98}-P_2)$ is strictly increasing because $P_{98
 % =====================================================================
 
 \section{Software and Hardware Requirements}
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Software environment.}
 \label{tab:software}
@@ -1287,7 +1288,7 @@ Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Tab
 \section{Experimental Results}
 \paragraph{Index maps.} Figure~\ref{fig:indexmaps} shows NDVI and NDRE for the three dry seasons; Figure~\ref{fig:change} compares the raw and the relative NDRE change. The raw change is negative almost everywhere (median $-0.033$ on Sringeri arecanut) because the 2025 dry season was drier; the relative map removes this shift and isolates gardens declining more than typical: 918~ha with $z \le -1.5$ and 420~ha with $z \le -2$ in Sringeri (1{,}717~ha and 898~ha in Sulya).
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_map_03_ndvi_3yr.jpg}\\[2mm]
 \includegraphics[width=\linewidth]{sringeri_map_03_ndre_3yr.jpg}
@@ -1295,7 +1296,7 @@ Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Tab
 \label{fig:indexmaps}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_04_dndre_change.jpg}\caption{Raw NDRE change 2023--2025.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_04b_relative_dndre_arecanut.jpg}\caption{Relative change on arecanut (robust $z$).}\end{subfigure}
@@ -1305,7 +1306,7 @@ Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Tab
 
 \paragraph{Plantation maps.} Figures~\ref{fig:lc} and \ref{fig:conf} show the final land-cover maps and the arecanut confidence levels; Table~\ref{tab:acreage} gives the acreage statistics. Arecanut is concentrated in the north-east and north-west of Sringeri (50\% and 20\% of the mapped area), mainly between 641 and 748~m elevation on valley floors a median 22~m above the local valley bottom, and in the north-west and north-east of Sulya (38\% and 23\%), between 102 and 191~m.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_11_landcover_final.jpg}\caption{Sringeri.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sulya_map_11_landcover_final.jpg}\caption{Sulya.}\end{subfigure}
@@ -1313,7 +1314,7 @@ Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Tab
 \label{fig:lc}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_10_arecanut_confidence.jpg}\caption{Sringeri.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sulya_map_10_arecanut_confidence.jpg}\caption{Sulya.}\end{subfigure}
@@ -1321,7 +1322,7 @@ Each stage writes to its own subfolder of a single \texttt{outputs/} folder (Tab
 \label{fig:conf}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Acreage statistics (ha) of the final map and the arecanut confidence range.}
 \label{tab:acreage}
@@ -1340,7 +1341,7 @@ Arecanut, all RF pixels & 20{,}657 & 46.5 & 33{,}936 & 46.8\\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sulya_map_09_sulya_taluk_sheet.jpg}
 \caption{Atlas-style taluk sheet for Sulya.}
@@ -1348,7 +1349,7 @@ Arecanut, all RF pixels & 20{,}657 & 46.5 & 33{,}936 & 46.8\\
 \end{figure}
 
 \section{Model Performance Metrics}
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Plantation models: agreement with weak labels (spatial CV over 1~km blocks).}
 \label{tab:plant_metrics}
@@ -1363,7 +1364,7 @@ AdaBoost & 0.909 & 0.879 & 0.845 & 0.906 & 0.874 & 0.883\\
 \end{tabular}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{YLD At-risk classification (Sringeri; blocked spatial CV, mean of 5 distinct repetitions; 95 points, 31 At-risk). $\kappa$ standard deviations across repetitions: RF 0.09, SVM 0.08, AdaBoost 0.05.}
 \label{tab:clf_metrics}
@@ -1379,7 +1380,7 @@ Target & $\ge 0.85$ & $\ge 0.80$ & & & & \\
 \end{tabular}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Next-month NDRE regression (Sringeri; train 1{,}647 point-months 2023--24, test 594 point-months 2025).}
 \label{tab:reg_metrics}
@@ -1394,14 +1395,14 @@ Persistence (baseline) & 0.0323 & 0.0413 & 0.724\\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.85\linewidth]{sringeri_clf_metric_comparison.png}
 \caption{YLD classification metrics against the project targets.}
 \label{fig:metricbars}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_reg_actual_vs_predicted.png}\\[2mm]
 \includegraphics[width=0.85\linewidth]{sringeri_reg_holdout_timeseries.png}
@@ -1410,21 +1411,21 @@ Persistence (baseline) & 0.0323 & 0.0413 & 0.724\\
 \end{figure}
 
 \section{Confusion Matrix}
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_plant_rule_agreement_confusion.png}
 \caption{Plantation models versus weak labels (row-normalised). Most confusion is between arecanut and other tree canopy.}
 \label{fig:cm_plant}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_clf_confusion_matrices.png}
 \caption{YLD At-risk classification: spatial-CV confusion matrices (row-normalised; mean counts per repetition).}
 \label{fig:cm_yld}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.55\linewidth}\includegraphics[width=\linewidth]{sringeri_clf_roc_pr.png}\caption{ROC and precision--recall.}\end{subfigure}
 \begin{subfigure}{0.43\linewidth}\includegraphics[width=\linewidth]{sringeri_clf_permutation_importance.png}\caption{Permutation importance.}\end{subfigure}
@@ -1433,7 +1434,7 @@ Persistence (baseline) & 0.0323 & 0.0413 & 0.724\\
 \end{figure}
 
 \section{Disease Risk Maps}
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_05_derived_classes.jpg}\caption{Derived YLD classes at the sample points.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_map_08_risk_priority_rf.jpg}\caption{Field-check priority on arecanut (Random Forest).}\end{subfigure}
@@ -1443,7 +1444,7 @@ Persistence (baseline) & 0.0323 & 0.0413 & 0.724\\
 
 On the arecanut map of Sringeri, the Random Forest model places 1{,}477~ha in the Top 10\% band (mean P(At-risk) 0.78), 2{,}216~ha in the Next 15\% (0.68) and 11{,}078~ha in the Remaining 75\% (0.42). Figure~\ref{fig:pts} shows the out-of-fold predictions of the three models at the sample points.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_map_06_model_predictions_points.jpg}
 \caption{Out-of-fold At-risk probability by model at the sample points (marker shape: proxy class).}
@@ -1453,14 +1454,14 @@ On the arecanut map of Sringeri, the Random Forest model places 1{,}477~ha in th
 \section{Month-by-Month Change}\label{sec:monthly}
 The monthly animations (Section~\ref{sec:animate}) cannot be shown in print; Figures~\ref{fig:anim_ndre}--\ref{fig:anim_decline} reproduce January, April, July and October of each year from them (the GIFs are in \texttt{outputs/sentinel2/<taluk>/animations/}). Grey marks pixels without clear-sky data. Canopy indices peak after the monsoon and fall through the dry season; July frames are mostly cloud.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_anim_ndre_sheet.jpg}
 \caption{Monthly NDRE, Sringeri (January, April, July, October of 2023--2025). The strip under each map shows the arecanut median for all 36 months.}
 \label{fig:anim_ndre}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_anim_yld_spread_sheet.jpg}
 \caption{Relative YLD-like decline on arecanut, Sringeri, 2024--2025: NDRE against the same month of 2023, robust z within the taluk; dark red marks pixels Suspected in at least half of their clear months. A proxy for field checks, not a diagnosis.}
@@ -1470,7 +1471,7 @@ The monthly animations (Section~\ref{sec:animate}) cannot be shown in print; Fig
 \section{Rainfall Analysis Results}\label{sec:rain_results}
 Monthly rainfall is strongly seasonal: the twelve-month autocorrelation is 0.65 at Sringeri and 0.79 at Sulya, the six-month autocorrelation is negative ($-0.35$ and $-0.57$), and the one-month value is 0.56 and 0.61. In January--April, the window used for the satellite composites and the fusion features, January to March average less than 30~mm per month and April 53~mm (Sringeri) and 82~mm (Sulya), against several hundred millimetres per month in the monsoon (Figure~\ref{fig:rain_profile}).
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.49\linewidth]{rainfall_eda_seasonal_profile_sringeri.png}
 \includegraphics[width=0.49\linewidth]{rainfall_eda_seasonal_profile_sulya.png}
@@ -1478,7 +1479,7 @@ Monthly rainfall is strongly seasonal: the twelve-month autocorrelation is 0.65 
 \label{fig:rain_profile}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Monthly rainfall forecasting on the 12-month chronological hold-out (November 2025 -- October 2026; 12 months per location; errors in mm).}
 \label{tab:rain_metrics}
@@ -1499,7 +1500,7 @@ Sulya & Random Forest & \textbf{203.2} & 287.5 & 0.441\\
 
 Random Forest has the lowest hold-out error at both stations (Table~\ref{tab:rain_metrics}), but its margin over the seasonal-naive baseline at Sringeri is small (253 versus 258~mm). Cross-validation fold errors vary widely: Sringeri Random Forest scores 377, 246 and 250~mm in its three folds and Sringeri SVR 417, 103 and 396~mm, so three folds are too few to establish a stable expected error. The forest underestimates the single August peak at both stations (1{,}588~mm observed versus 1{,}115~mm predicted at Sringeri; 1{,}182 versus 781~mm at Sulya) and overestimates June, so its errors are peak-specific rather than a uniform bias (Figure~\ref{fig:rain_holdout}). The results describe one short hold-out and are exploratory.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{rainfall_time_series_holdout_sringeri.png}\\[2mm]
 \includegraphics[width=\linewidth]{rainfall_time_series_holdout_sulya.png}
@@ -1508,7 +1509,7 @@ Random Forest has the lowest hold-out error at both stations (Table~\ref{tab:rai
 \end{figure}
 
 \section{Gauge Rainfall in the NDRE Forecast}\label{sec:ablation}
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Next-month NDRE regression with and without the four gauge-rainfall features (Sringeri; same 1{,}647 training and 594 test point-months).}
 \label{tab:ablation}
@@ -1526,7 +1527,7 @@ Persistence & 0.0323 & 0.724 & 0.0323 & 0.724\\
 Adding the gauge record does not improve any regressor (Table~\ref{tab:ablation}). Two reasons are visible in the data. First, the April--December 2023 gap leaves 36--55\% of the training rows without gauge values while every 2025 test row has them; the values imputed for the gap are plausibly unrepresentative of the test months, and the RBF-SVR, which is sensitive to such a shift, degrades most. Second, ERA5 weather already supplies calendar-complete rainfall at every point ($r=0.997$ with the exported values), so the gauge adds little new information for next-month canopy change. This is a useful negative result: for short-term canopy forecasting, collecting gauge data is less valuable than gap-free weather coverage.
 
 \section{Rainfall--Satellite Fusion Results}\label{sec:fusion_results}
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{Paired fusion experiment (Sringeri; 72 points, 23 At-risk; identical spatial folds and grids; mean $\pm$ standard deviation over five distinct spatial repetitions). Predicting Healthy everywhere would give OA 0.681 and At-risk recall 0.}
 \label{tab:fusion}
@@ -1545,7 +1546,7 @@ SVM (RBF) & Satellite only & 0.675\,$\pm$\,.025 & 0.079\,$\pm$\,.084 & 0.503\,$\
 \end{tabular}}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{combined_metric_comparison.png}
 \caption{Satellite-only versus fused classifiers on identical spatial folds.}
@@ -1554,21 +1555,21 @@ SVM (RBF) & Satellite only & 0.675\,$\pm$\,.025 & 0.079\,$\pm$\,.084 & 0.503\,$\
 
 With the rainfall-forecast features, Random Forest changes by $+0.009$ in $\kappa$, $+0.005$ in macro-F1 and 0 in At-risk recall; AdaBoost ($-0.049$) and the SVM ($-0.065$), which predicts almost every point as Healthy in both variants, become slightly worse (Table~\ref{tab:fusion}). These differences are an order of magnitude smaller than the spread between repetitions. All three final classifiers still select three rainfall features ($\mathrm{rain\_cov}$ of NDRE and NDVI in 2023 and of NDVI in 2024), and At-risk points tend to have covariances closer to zero than Healthy points (Figure~\ref{fig:raincov}); but being selected on all points does not make a feature useful out of sample, which is what the paired comparison measures.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{combined_roc_baseline_vs_fused.png}
 \caption{Out-of-fold ROC curves of the satellite-only and fused classifiers.}
 \label{fig:fusion_roc}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{combined_rainfall_forecasts.png}
 \caption{The eight one-month-ahead rainfall forecasts used as fusion inputs, with the observed gauge record; labels give months since the latest observation.}
 \label{fig:fusion_forecasts}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{combined_rain_cov_by_class.png}
 \caption{Distribution of the six $\mathrm{rain\_cov}$ features for Healthy and At-risk points.}
@@ -1585,7 +1586,7 @@ An earlier version of this experiment used a single spatial split and reported a
   \item \textbf{shuffled-rainfall control}: the eight forecast values randomly permuted across months 19 times; if the real forecasts carried information, they should beat most permutations.
 \end{itemize}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small\setlength{\tabcolsep}{4pt}
 \caption{Change against the satellite-only baseline (72 points, five repetitions). CI: 95\% point-bootstrap interval.}
 \label{tab:robust}
@@ -1601,7 +1602,7 @@ Observed (oracle) & Random Forest & $+0.078$ & $[-0.040,\ 0.193]$ & 5/5 & 1.00\\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.55\linewidth}\includegraphics[width=\linewidth]{combined_experiments_delta_kappa_by_variant.png}\caption{$\Delta\kappa$ by variant with bootstrap intervals.}\end{subfigure}\hfill
 \begin{subfigure}{0.43\linewidth}\includegraphics[width=\linewidth]{combined_experiments_permutation_null.png}\caption{Shuffled-rainfall control.}\end{subfigure}
@@ -1626,7 +1627,7 @@ The conclusion is a negative result: \emph{on these data, rainfall forecasts add
 
 \paragraph{Against the NRSC atlas.} The atlas maps coffee at 2.5~m with visual interpretation and field data, and reports acreage after accuracy assessment by Coffee Board officials. This system follows the same workflow at 10~m with automatic classification; it reaches the stage of a first-pass map with stated uncertainty and supplies the stratified sample needed for the accuracy-assessment stage.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sringeri_plant_acreage.png}\caption{Sringeri.}\end{subfigure}
 \begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{sulya_plant_acreage.png}\caption{Sulya.}\end{subfigure}
@@ -1634,7 +1635,7 @@ The conclusion is a negative result: \emph{on these data, rainfall forecasts add
 \label{fig:acreage}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sulya_plant_class_signatures.png}
 \caption{Seasonal index signatures of the weak-label classes, Sulya.}
@@ -1822,7 +1823,7 @@ The WRD-SMS workbooks are the only modelling inputs. Official India Meteorologic
   \item Save the CSV or KML and re-run the plantation step with \texttt{--reference-file}.
 \end{enumerate}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.62\linewidth]{sringeri_chips_001.jpg}
 \caption{Labelling-kit chip sheet: FCC, true colour and NDVI change for each reference point (600~m windows).}
@@ -1830,53 +1831,53 @@ The WRD-SMS workbooks are the only modelling inputs. Official India Meteorologic
 \end{figure}
 
 \chapter{Additional Figures}
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_map_02_swir_fcc_3yr.jpg}
 \caption{SWIR False Colour Composites (B11-B8-B4), Sringeri, 2023--2025.}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{sringeri_eda_monthly_boxplots.png}
 \caption{Index distributions by calendar month with observation counts (hatched: fewer than 30 observations).}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.49\linewidth]{sringeri_eda_rainfall_monthly.png}
 \includegraphics[width=0.49\linewidth]{sulya_eda_rainfall_monthly.png}
 \caption{Calendar-complete monthly rainfall (ERA5 and WRD-SMS gauge), Sringeri (left) and Sulya (right).}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.75\linewidth]{sringeri_reg_metric_comparison.png}
 \caption{Regression error by model.}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.49\linewidth]{rainfall_temporal_autocorrelation_sringeri.png}
 \includegraphics[width=0.49\linewidth]{rainfall_temporal_autocorrelation_sulya.png}
 \caption{Calendar-aligned autocorrelation of monthly rainfall, Sringeri (left) and Sulya (right).}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.49\linewidth]{rainfall_actual_vs_predicted_sringeri_randomforest.png}
 \includegraphics[width=0.49\linewidth]{rainfall_actual_vs_predicted_sulya_randomforest.png}
 \caption{Random Forest rainfall hold-out: observed versus predicted, Sringeri (left) and Sulya (right).}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.49\linewidth]{rainfall_feature_importance_sringeri.png}
 \includegraphics[width=0.49\linewidth]{rainfall_feature_importance_sulya.png}
 \caption{Random Forest feature importance for rainfall forecasting.}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.8\linewidth]{rainfall_model_comparison_mae.png}
 \caption{Rainfall hold-out absolute error by model and location.}

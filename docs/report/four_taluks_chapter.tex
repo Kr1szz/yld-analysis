@@ -17,7 +17,7 @@ The system of the previous chapters was developed on Sringeri and Sulya for 2023
 \section{Arecanut Plantations in Four Taluks}
 The plantation workflow of Section~\ref{sec:mapping} maps 110{,}905~ha of arecanut at high or moderate confidence, 37.1\% of the four taluks, in 63{,}535 garden units (Table~\ref{tab:four_acreage}, Figure~\ref{fig:four_lc}). As in the coffee atlas, the gardens lie on valley floors: in every taluk the median garden is 16--22~m above the local valley bottom.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Arecanut acreage by taluk (high + moderate confidence, 10~m). The range runs from high confidence only to all levels including possible.}
 \label{tab:four_acreage}
@@ -33,7 +33,7 @@ Tirthahalli & 125{,}510 & 56{,}092 & 44.7\% & 37{,}288--72{,}473 & 32{,}085\\ \m
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{four_landcover.jpg}
 \caption{Final land cover of the four taluks: arecanut (brown), forest and other tree crops (blue), other vegetation (orange) and non-vegetation (grey), with district and taluk borders.}
@@ -44,7 +44,7 @@ Tirthahalli's 44.7\% is probably too high. Its weak labels come from the same ru
 
 The three classifiers agree with the weak labels at least as well in the new taluks as in the original two (Table~\ref{tab:four_plantacc}); AdaBoost is the best in every taluk and all twelve combinations clear the targets of OA $\ge 85\%$ and $\kappa \ge 0.80$ \emph{against the weak labels}, under 1~km spatial-block cross-validation. This is agreement with rules, not field accuracy.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Plantation classifiers: overall accuracy (\%) and Cohen's $\kappa$ against the weak labels, 1~km spatial-block cross-validation.}
 \label{tab:four_plantacc}
@@ -70,7 +70,7 @@ which removes the taluk-wide weather shift (Section~\ref{sec:proofs}). Cells are
 
 \paragraph{Result.} Persistent decline rose in every taluk (Table~\ref{tab:four_decline}, Figure~\ref{fig:four_decline}). Across the four taluks it grew from 2{,}816~ha in November 2021 to a peak of 4{,}831~ha in November 2025 and stood at 4{,}698~ha in November 2026 --- 3.9\% of the arecanut and 67\% more than in 2021. Sringeri's area more than doubled (234 to 507~ha). Since December 2020, 12{,}233~ha (9.2--10.9\% of the arecanut in each taluk) have been persistent at some time, and 7{,}536~ha of those have since recovered: the layer marks where decline keeps recurring, not an irreversible spread. The monthly peaks were 4.5\% in Tirthahalli (September 2025), 4.3\% in Koppa and 4.2\% in Sringeri (May 2026), and 3.9\% in Sulya (June 2025).
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Arecanut in persistent decline in November of each year (ha), share of arecanut in November 2026, and area persistent at any time from December 2020 to November 2026.}
 \label{tab:four_decline}
@@ -86,7 +86,7 @@ Tirthahalli & 1{,}726 & 1{,}792 & 2{,}183 & 2{,}631 & 2{,}654 & 2{,}501 & 4.1\% 
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{four_decline_timeseries.png}
 \caption{Persistent YLD-like decline as a share of mapped arecanut, December 2020 -- November 2026, by taluk. Months without a clear composite are carried by the 24-month window.}
@@ -95,7 +95,7 @@ Tirthahalli & 1{,}726 & 1{,}792 & 2{,}183 & 2{,}631 & 2{,}654 & 2{,}501 & 4.1\% 
 
 The per-pixel NDRE trend over 2018--2026 shows where the decline sits within a taluk (Figure~\ref{fig:four_trend}).
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.85\linewidth]{four_ndre_trend_sringeri.jpg}
 \caption{Theil--Sen trend of dry-season NDRE on arecanut, 2018--2026, Sringeri; red cells declined, blue improved.}
@@ -105,7 +105,7 @@ The per-pixel NDRE trend over 2018--2026 shows where the decline sits within a t
 \section{Monthly Monitor and Gardens to Visit}\label{sec:four_monitor}
 One command per taluk (\texttt{scripts/monitor.py --month YYYY-MM --aoi <taluk>}) turns the newest Sentinel-2 month into a status map of every arecanut cell (healthy, stressed, suspected, persistent decline), a change map against the previous month, and a ranked table of garden units with coordinates (Figure~\ref{fig:four_monitor}). In November 2026 about 4\% of the arecanut in each taluk was in persistent decline and 8--10\% was flagged in that month (Table~\ref{tab:four_monitor}). Each report lists the 20 gardens to visit first; the QGIS plugin shows all 63{,}535. Table~\ref{tab:four_gardens} gives the top two of each list.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Monitor, November 2026: share of arecanut in persistent decline, and flagged (Stressed or Suspected) in that month.}
 \label{tab:four_monitor}
@@ -120,7 +120,7 @@ Tirthahalli & 4.1\% & 7.7\%\\
 \end{tabular}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
 \caption{Top two gardens of each November 2026 visit list. Persistent / Flagged: share of the garden's arecanut in persistent decline / flagged this month. Candidates for inspection, not confirmed YLD cases.}
@@ -140,7 +140,7 @@ Tirthahalli & 2 & 99 & 13.88595 & 75.23393 & 0.62 & 100\% & 100\%\\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{four_monitor_sringeri.jpg}
 \caption{Monitor status map, Sringeri, November 2026; the 20 gardens to visit first are circled.}
@@ -150,7 +150,7 @@ Tirthahalli & 2 & 99 & 13.88595 & 75.23393 & 0.62 & 100\% & 100\%\\
 \section{Monsoon Rainfall and the Rainfall--YLD Association}\label{sec:four_rain}
 \paragraph{Monsoon rainfall.} Table~\ref{tab:four_jjas} compares June--September rainfall with the 1991--2017 normal. The monsoon of 2026 was the driest since 2018 in all four taluks (41--57\% of normal) and 2023 was nearly as dry (50--59\%); 2025 was also short (62--84\%). 2020 was the wettest year (115--125\%). Where gauges overlap (Sringeri and Sulya, 2021--2026) they also place 2026 below 2025.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{3.5pt}
 \caption{June--September rainfall (mm), CHIRPS v3 taluk mean of the 5~km cells, and percentage of the 1991--2017 normal (in brackets).}
@@ -175,7 +175,7 @@ Mean (\%) & 100 & 85 & 89 & 119 & 90 & 106 & 56 & 108 & 70 & 48\\
 
 \paragraph{Result.} Of 170 tests (98 in Sringeri, 24 in each other taluk), \textbf{none passes a 5\% false-discovery rate}. The largest associations are the preceding monsoon's heavy-rain days against yearly NDRE in Sringeri ($r = +0.46$, 95\% CI $-0.27$ to $+0.85$) and Tirthahalli ($r = +0.38$, $-0.41$ to $+0.82$), and the longest wet spell against yearly NDVI in Sulya ($r = +0.66$, $-0.08$ to $+0.97$) and against the declining share in Koppa ($r = +0.56$). With nine years the intervals are wide, so a moderate association cannot be ruled out; but the decline grew from 2021 to 2026 through wet years (2022, 2024) and dry ones (2023, 2025, 2026) alike (Figure~\ref{fig:four_rainyear}), so it is not a rainfall artefact. This agrees with the fusion experiment of Section~\ref{sec:fusion_results}.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{four_rain_yearly_sringeri.png}
 \caption{Yearly dry-season YLD-like indices against the preceding monsoon's rainfall, Sringeri, 2018--2026.}
@@ -188,7 +188,7 @@ The YLD-risk labels of Section~\ref{sec:categories} measure the weather-adjusted
 \section{Multi-Sensor Extension: Sentinel-1 and Sentinel-3}\label{sec:four_ms}
 \paragraph{Data.} Sentinel-1 radiometrically terrain-corrected backscatter (VV, VH, 20~m seasonal medians in linear power, with the radar vegetation index RVI $= 4\,VH/(VV+VH)$) sees through monsoon cloud (Figure~\ref{fig:four_s1s3}a). Sentinel-3 SYN surface reflectance and OLCI land products (300~m) and SLSTR land surface temperature (LST, 1~km) are streamed for the taluk window, masked with the product flags and binned to a fixed grid (Figure~\ref{fig:four_s1s3}b). At 300~m and 1~km a Sentinel-3 cell is far larger than a garden, so these products are covariates and comparisons, never garden maps. Each sensor set is compared with the Sentinel-2 baseline on identical points, folds, repeats and parameter grids, with paired bootstrap intervals. Both sets of labels are built from Sentinel-2, which favours Sentinel-2; only field labels would give a fair test.
 
-\begin{figure}[H]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{\linewidth}\centering\includegraphics[width=\linewidth]{four_s1_monsoon_fcc_sringeri.jpg}\caption{Sentinel-1 false colour, monsoon.}\end{subfigure}\\[4pt]
 \begin{subfigure}{\linewidth}\centering\includegraphics[width=\linewidth]{four_s3_fcc_sringeri.jpg}\caption{Sentinel-3 SYN false colour, 300~m.}\end{subfigure}
@@ -198,7 +198,7 @@ The YLD-risk labels of Section~\ref{sec:categories} measure the weather-adjusted
 
 \paragraph{YLD risk (Sringeri, 95 points).} No added sensor improves the Random Forest risk classifier (Table~\ref{tab:four_ms_yld}): every difference in $\kappa$ is negative or near zero, and combining several sensors makes it worse, as expected when weak extra features are added to 95 samples. The only interval that excludes zero in favour of a sensor is AdaBoost with Sentinel-3 optical features ($\Delta\kappa = +0.19$, 95\% CI $+0.03$ to $+0.35$); among more than thirty comparisons one such interval is expected by chance, so it is reported as descriptive. Drainage covariates (\texttt{hydro}: topographic wetness, height above drainage, distance to stream, soil texture) and harmonic time-series features leave $\kappa$ unchanged (+0.01).
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{YLD-risk Random Forest by feature set, Sringeri: mean of five spatial-CV repeats, and the paired difference in $\kappa$ from the Sentinel-2 baseline with its bootstrap 95\% interval.}
 \label{tab:four_ms_yld}
@@ -221,7 +221,7 @@ timeseries & + harmonic series & 0.642 & 0.229 & 0.56 & $+0.01$ [$-0.15$, $0.15$
 
 \paragraph{Plantation mapping.} Adding Sentinel-1 or Sentinel-3 to Sentinel-2 changes agreement with the weak labels by at most 0.02 in $\kappa$ (Table~\ref{tab:four_ms_plant}) and moves the arecanut area by $-982$ to $+2{,}045$~ha; on their own the coarser sensors cannot map gardens ($\kappa$ 0.33--0.51). The very high agreement of the \texttt{hydro} variant ($\kappa$ 0.93--0.97) is circular: the weak labels use the same terrain rules, so it is not evidence of a better map.
 
-\begin{table}[H]
+\begin{table}[!htbp]
 \centering\small
 \caption{Plantation classifier (Random Forest) by sensor set: agreement with the weak labels ($\kappa$), arecanut F1, and change in arecanut area from the published map.}
 \label{tab:four_ms_plant}
