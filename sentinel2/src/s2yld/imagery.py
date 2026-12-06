@@ -160,6 +160,7 @@ def newest_baseline_per_day(items) -> list:
 
 
 COMPOSITE_RETRIES = 4
+MAX_DROPPED_SHARE = 0.25   # a composite may lose at most a quarter of its dates to unreadable scenes
 
 
 def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | None = None,
@@ -179,14 +180,23 @@ def build_composite(year: int, bounds_utm, months=C.DRY_MONTHS, out_dir: Path | 
         items = newest_baseline_per_day(items)      # so one offset is right for every tile of a fused day
     days = sorted({it.datetime.date() for it in items})
     cache = out.parent / "_daycache" / f"{out.stem}_{resolution}m"   # never mix grids
-    paths = [_cached_day(day, [it for it in items if it.datetime.date() == day], bounds_utm, resolution, cache, year)
-             for day in days]
+    got = {day: _cached_day(day, [it for it in items if it.datetime.date() == day], bounds_utm, resolution, cache,
+                            year) for day in days}
+    dropped = [f"{d:%Y-%m-%d}" for d, pth in got.items() if pth is None]
+    if len(dropped) > len(days) * MAX_DROPPED_SHARE:     # more than a stray bad scene: a network outage, retry later
+        raise RuntimeError(f"Sentinel-2 {year}: {len(dropped)} of {len(days)} dates unreadable ({', '.join(dropped)})")
+    if dropped:
+        print(f"  {year}: composite without {', '.join(dropped)} (unreadable after {COMPOSITE_RETRIES} tries)",
+              flush=True)
+    paths = [pth for pth in got.values() if pth is not None]
     comp = _median_of_days(paths)
-    _write_stack(comp, out, meta={"year": year, "months": ",".join(map(str, months)),
-                                  "n_dates": str(len({it.datetime.date() for it in items})),
-                                  "processing_baselines": ",".join(map(str, baselines)),
-                                  "resolution_m": str(resolution), "max_dates": str(max_dates),
-                                  "source": "Sentinel-2 L2A, Microsoft Planetary Computer"})
+    meta = {"year": year, "months": ",".join(map(str, months)), "n_dates": str(len(paths)),
+            "processing_baselines": ",".join(map(str, baselines)),
+            "resolution_m": str(resolution), "max_dates": str(max_dates),
+            "source": "Sentinel-2 L2A, Microsoft Planetary Computer"}
+    if dropped:
+        meta["dropped_unreadable_dates"] = ",".join(dropped)
+    _write_stack(comp, out, meta=meta)
     for f in paths:                    # the composite is complete: its day files are no longer needed
         f.unlink(missing_ok=True)
     return out
@@ -201,10 +211,11 @@ def _load_day(items, bounds_utm, resolution: int) -> xr.Dataset:
                     resampling={"SCL": "nearest", "*": "bilinear"}).isel(time=0).compute()
 
 
-def _cached_day(day, raw_items, bounds_utm, resolution: int, cache: Path, year: int) -> Path:
+def _cached_day(day, raw_items, bounds_utm, resolution: int, cache: Path, year: int) -> Path | None:
     """The SCL-masked DN of one acquisition day, cached on disk (uint16, 0 = no data / masked), with the day's
     processing baseline in its tags. A failed read is retried for that day only; days already cached are never
-    downloaded again, also after a restart."""
+    downloaded again, also after a restart. None when the day is still unreadable after the retries (e.g. a scene
+    whose tiles keep arriving truncated); the caller decides whether the composite can do without it."""
     path = cache / f"{day:%Y%m%d}.tif"
     if path.exists():
         return path
@@ -217,7 +228,8 @@ def _cached_day(day, raw_items, bounds_utm, resolution: int, cache: Path, year: 
             break
         except Exception as exc:       # truncated tile reads, warp failures, expired tokens: retried, never masked
             if attempt == COMPOSITE_RETRIES - 1:
-                raise
+                print(f"  {year}: {day} still unreadable ({type(exc).__name__}: {str(exc)[:70]})", flush=True)
+                return None
             wait = 60 * 2 ** attempt
             print(f"  {year}: {day} read failed ({type(exc).__name__}: {str(exc)[:70]}); retry {attempt + 1} in "
                   f"{wait}s", flush=True)
