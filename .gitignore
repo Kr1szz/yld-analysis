@@ -48,6 +48,8 @@ rainfall/docs/*.out
 # Raw rasters and gridded downloads: Sentinel-2/S1/DEM composites, IMD grids
 sentinel2/data/imagery/
 sentinel2/data/boundaries/source/
+# Per-date download manifests (resumable download state, rewritten while downloads run)
+sentinel2/data/manifests/
 *.tif
 *.tiff
 *.vrt
