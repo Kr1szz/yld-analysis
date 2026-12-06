@@ -1,6 +1,6 @@
 # Spotting Yellow Leaf Disease from Space
 
-**Rainfall analytics, Sentinel-2 mapping, a Sentinel-1/Sentinel-3 multi-sensor comparison and rainfall–satellite fusion for arecanut Yellow Leaf Disease (YLD) risk in Sringeri and Sulya taluks, Karnataka**
+**Rainfall analytics, Sentinel-2 mapping, a Sentinel-1/Sentinel-3 multi-sensor comparison and rainfall–satellite fusion for arecanut Yellow Leaf Disease (YLD) risk in Sringeri, Sulya, Koppa and Tirthahalli taluks, Karnataka (2018 – November 2026)**
 
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-RF%20%7C%20SVM%20%7C%20AdaBoost-F7931E?logo=scikitlearn&logoColor=white)
@@ -29,6 +29,7 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 - [What is new](#what-is-new)
 - [Pipeline](#pipeline)
 - [Results](#results)
+  - [Four taluks, 2018–2026](#four-taluks-20182026)
 - [Quick start](#quick-start)
 - [Outputs](#outputs)
 - [Repository layout](#repository-layout)
@@ -48,6 +49,7 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 | **YLD risk** | NDRE decline adjusted for weather and season, classifiers evaluated with spatially blocked cross-validation, and field-check priority maps restricted to arecanut. |
 | **Rainfall–satellite fusion** | Month-by-month rainfall forecasts, each fitted only on earlier observations, enter the YLD classifiers as index–rainfall covariance features and are compared with a satellite-only baseline on identical spatial folds, with significance tests and a shuffled-rainfall control. |
 | **Multi-sensor extension** | Sentinel-1 radar (VV/VH, VH/VV, RVI) and Sentinel-3 SYN reflectance, OTCI/GIFAPAR and LST, added as opt-in feature sets. Every variant is compared with the Sentinel-2 baseline on the same points, folds and grids, and a separate stage scores each sensor on availability, spatial fitness, cross-sensor consistency, separability and map agreement. |
+| **Four taluks, 2018–2026** | Plantation maps, persistent YLD-like decline, a monthly garden monitor and monsoon-rainfall tests for Sringeri, Sulya, Koppa and Tirthahalli: 110,905 ha of arecanut, with persistent decline rising from 2,816 ha (2021) to 4,698 ha (2026). |
 | **QGIS plugin** | Runs the pipeline and loads every output as styled layers, including Sentinel-1, Sentinel-3 and variant groups. |
 
 ## What is new
@@ -58,6 +60,8 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 - **Two documented negative results.** Gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. An earlier single-split estimate (κ 0.08 → 0.23) did not survive repeated, distinct spatial folds.
 - **Month-by-month animations** of NDVI, NDRE, false colour, YLD-like decline and rainfall for every taluk (January 2018 – November 2026), built from monthly cloud-masked Sentinel-2 composites. Monthly layers can also be played in the QGIS Temporal Controller.
 - **Leakage-free, reproducible evaluation.** Chronological hold-outs for time series, repeated blocked spatial CV with distinct partitions, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, and CI that also tests the QGIS plugin inside QGIS.
+
+- **Four taluks, 2018 – November 2026.** Koppa and Tirthahalli join Sringeri and Sulya. All four get plantation maps (AdaBoost κ 0.87–0.93), a persistent-decline layer referenced to 2018, a monthly monitor with a garden visit list, and monsoon-rainfall tests on CHIRPS and ERA5. Persistent decline grew by two-thirds between 2021 and 2026 while none of 170 rainfall tests passed a 5% false-discovery rate.
 
 ## Pipeline
 
@@ -124,6 +128,11 @@ The Sentinel-2 stage follows six steps:
 |---|---:|---:|---:|
 | Sringeri | 12,910 ha | 29.1% | 0.86–0.88 |
 | Sulya | 24,529 ha | 33.8% | 0.86–0.87 |
+| Koppa | 17,374 ha | 30.6% | 0.89–0.91 |
+| Tirthahalli | 56,092 ha | 44.7% | 0.90–0.93 |
+| **Total** | **110,905 ha** | **37.1%** | |
+
+κ is the range over Random Forest, SVM and AdaBoost against the rule-based labels (AdaBoost is highest in every taluk). The 63,535 garden polygons and the low–high acreage range are in the [report](docs/report/YLD_Consolidated_Report.pdf), Chapter 8.
 
 ### Rainfall forecasting
 
@@ -188,7 +197,47 @@ Monthly cloud-masked Sentinel-2 composites (40 m) animate how the canopy, the re
 
 ![Monthly false colour composite, Sringeri](outputs/sentinel2/sringeri/animations/fcc.gif)
 
-The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2018 (the reference year), standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months within a rolling 24-month window (minimum three), so the layer shows where decline repeats now, not an irreversible spread, and decline from years ago drops out. [Persistence figures for the 2018 reference are being recomputed.] The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
+The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares NDRE with the same month of 2018 (the reference year), standardised within the taluk so that a taluk-wide weather shift cancels. Pixels are classed with the label thresholds (Stressed z ≤ −0.5, Suspected z ≤ −1.5). A pixel is *persistent* while it has been Suspected in at least half of its clear months within a rolling 24-month window (minimum three), so the layer shows where decline repeats now, not an irreversible spread, and decline from years ago drops out. Persistent-decline figures for all four taluks are under [Four taluks, 2018–2026](#four-taluks-20182026). The Sulya animations are in [`outputs/sentinel2/sulya/animations/`](outputs/sentinel2/sulya/animations/), and per-month statistics are in `tables/monthly_raster_summary.csv`.
+
+### Four taluks, 2018–2026
+
+![Final land-cover and arecanut maps for the four taluks](docs/report/figures/four_landcover.jpg)
+
+**Persistent YLD-like decline on arecanut** (hectares in persistent decline each November; Share = November 2026 share of arecanut; Ever = persistent at any time since 2021):
+
+| Taluk | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Share | Ever |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sringeri | 234 | 225 | 333 | 441 | 474 | 507 | 3.8% | 1,233 |
+| Sulya | 423 | 411 | 671 | 965 | 962 | 937 | 3.6% | 2,501 |
+| Koppa | 433 | 414 | 480 | 687 | 741 | 753 | 4.1% | 1,865 |
+| Tirthahalli | 1,726 | 1,792 | 2,183 | 2,631 | 2,654 | 2,501 | 4.1% | 6,634 |
+| **Total** | **2,816** | **2,842** | **3,667** | **4,724** | **4,831** | **4,698** | **3.9%** | **12,233** |
+
+![Persistent decline, % of arecanut, four taluks](docs/report/figures/four_decline_timeseries.png)
+
+**Monsoon (June–September) rainfall, % of the 1991–2017 normal** (CHIRPS v3 taluk mean). 2026 was the driest monsoon since 2018 in every taluk:
+
+| Taluk | Normal (mm) | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sringeri | 4,867 | 83 | 89 | 115 | 88 | 107 | 59 | 109 | 64 | 44 |
+| Sulya | 4,198 | 96 | 91 | 125 | 92 | 106 | 59 | 100 | 84 | 57 |
+| Koppa | 3,692 | 80 | 85 | 119 | 92 | 108 | 57 | 108 | 62 | 41 |
+| Tirthahalli | 3,462 | 79 | 93 | 115 | 89 | 104 | 50 | 113 | 73 | 51 |
+
+**Rainfall does not explain the decline.** Of 170 tests of monsoon rainfall against the yearly YLD-like index (98 in Sringeri, 24 in each other taluk), none passes a 5% Benjamini–Hochberg false-discovery rate. The decline rose through wet years (2022, 2024) and dry ones (2023, 2025, 2026) alike. With nine years the confidence intervals are wide, so a moderate association cannot be ruled out ([tables](outputs/rain_yld/)).
+
+**Monitor, November 2026.** The monthly monitor flags 7.7–9.5% of arecanut in each taluk this month, and ranks gardens for a field visit by the share of their area in persistent decline ([`outputs/monitoring/`](outputs/monitoring/), [`outputs/gardens/`](outputs/gardens/)). These are candidates for inspection, not confirmed YLD cases.
+
+**Longer label window.** Labelling from 2018 to 2025 instead of the published 2023 to 2025 gives 67 Healthy, 25 Stressed, 1 Suspected and 7 non-canopy points, and lower YLD classifier agreement (κ: AdaBoost 0.13, Random Forest 0.12, SVM 0.04). The published three-year labels stay the default.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/report/figures/four_monitor_sringeri.jpg" alt="Monitor status, Sringeri"/><br/><sub>Monitor status, November 2026 (Sringeri)</sub></td>
+<td width="50%"><img src="docs/report/figures/four_ndre_trend_sringeri.jpg" alt="NDRE trend 2018-2026 on arecanut"/><br/><sub>Per-pixel NDRE trend on arecanut, 2018–2026 (red declined, blue improved)</sub></td>
+</tr>
+</table>
+
+Sentinel-1 and Sentinel-3 for 2018–2026 are still downloading (Koppa and Tirthahalli use Sentinel-3 SYN only). The multi-sensor comparison in the [report](docs/report/YLD_Consolidated_Report.pdf) uses 2023–2025.
 
 <details>
 <summary><b>More figures</b></summary>
