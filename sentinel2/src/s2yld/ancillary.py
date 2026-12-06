@@ -225,6 +225,19 @@ def parallel_map(fn, items, workers: int | None = None) -> list:
         return list(ex.map(fn, items))
 
 
+def process_map(fn, items, workers: int | None = None) -> list:
+    """``[fn(x) for x in items]`` in up to ``workers`` separate processes (default ``C.READ_WORKERS``), for reads
+    that hold a global lock (h5py serialises every HDF5 call, so threads do not overlap). ``fn`` must be a
+    module-level function and its arguments and results picklable. Results come back in input order."""
+    from concurrent.futures import ProcessPoolExecutor
+    items = list(items)
+    workers = C.READ_WORKERS if workers is None else workers
+    if workers <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ProcessPoolExecutor(max_workers=min(workers, len(items))) as ex:
+        return list(ex.map(fn, items))
+
+
 def _s1_cached_day(day, raw_items, grid: dict, res: float, cache: Path) -> Path | None:
     """Linear VV / VH of one acquisition day on the grid's bounds (float32, NaN = no data), cached; None when the
     day stays unreadable after the network retries."""
