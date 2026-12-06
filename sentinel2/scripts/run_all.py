@@ -439,7 +439,7 @@ def step_monsoon(L):
 
 
 def step_sensors_monthly(L):
-    """Monthly Sentinel-1 and Sentinel-3 composites (monsoon included) and the S2 | S1 | S3 monthly animation."""
+    """Monthly Sentinel-1 composites (monsoon included; Sentinel-3 too with SM.S3_MONTHLY) and the monthly animation."""
     from s2yld import sensors_monthly as SM
     Lu, _ = map_context(L)
     res = SM.run(Lu, log=log)

@@ -13,7 +13,11 @@ Products (cached, resumable):
   ``data/imagery/<aoi>/s3_syn_<YYYY>_m<MM>.tif``.
 - Sentinel-2: the existing monthly composites (``monthly/``), plus the monsoon-recovered ones when built.
 
-Outputs: ``outputs/comparison/<aoi>/animation/monthly_s2_s1_s3.gif`` (+ mp4 and a contact sheet),
+Sentinel-3 monthly is opt-in (``S3_MONTHLY``): at ~2.5 MB/s each month costs ~40 min per taluk, so by default
+Sentinel-3 stays seasonal (``s3.py``) and the monthly products show Sentinel-2 and Sentinel-1.
+
+Outputs: ``outputs/comparison/<aoi>/animation/monthly_s2_s1.gif`` (``monthly_s2_s1_s3.gif`` with S3_MONTHLY;
++ mp4 and a contact sheet),
 ``tables/monthly_sensor_coverage.csv``, ``figures/monthly_sensor_coverage.png`` and ``report_monthly_sensors.md``.
 """
 from __future__ import annotations
@@ -27,8 +31,14 @@ from . import config as C
 
 S1_MONTHLY_RES = 40          # m; the Sentinel-2 animation grid
 S3_MONTHLY_SCENES = 8        # clearest SYN scenes per month (each read costs ~30 s)
+S3_MONTHLY = False           # monthly Sentinel-3 (opt-in; seasonal S3 composites are built by step s3)
 SENSORS = ("Sentinel-2", "Sentinel-1", "Sentinel-3")
 SENSOR_COLORS = {"Sentinel-2": "#2a78d6", "Sentinel-1": "#eb6834", "Sentinel-3": "#1baf7a"}
+
+
+def monthly_sensors() -> tuple[str, ...]:
+    """The sensors of the monthly products: S2 and S1, plus S3 when ``S3_MONTHLY``."""
+    return SENSORS if S3_MONTHLY else SENSORS[:2]
 
 
 def out_dir(kind: str | None = None) -> Path:
@@ -177,7 +187,9 @@ def coverage_table(dates, inside_fn) -> pd.DataFrame:
     """Share of the taluk with a usable observation, per month and sensor (0 when the month has no product)."""
     rows = []
     for d in dates:
-        for sensor, reader in (("Sentinel-2", read_s2), ("Sentinel-1", read_s1), ("Sentinel-3", read_s3)):
+        readers = {"Sentinel-2": read_s2, "Sentinel-1": read_s1, "Sentinel-3": read_s3}
+        for sensor in monthly_sensors():
+            reader = readers[sensor]
             r = reader(d)
             share, n = 0.0, 0
             if r is not None:
@@ -196,7 +208,8 @@ def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None) -> Path:
 
     from . import style as S
     S.apply()
-    piv = cov.pivot(index="date", columns="sensor", values="clear_share")[list(SENSORS)] * 100
+    sensors = monthly_sensors()
+    piv = cov.pivot(index="date", columns="sensor", values="clear_share")[list(sensors)] * 100
     n = 2 if rain is not None else 1
     fig, axes = plt.subplots(n, 1, figsize=(10, 5.6 if n == 2 else 3.6), sharex=True,
                              gridspec_kw={"height_ratios": [2, 1] if n == 2 else [1]})
@@ -205,7 +218,7 @@ def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None) -> Path:
     for m in piv.index[piv.index.month.isin(C.MONSOON_MONTHS)]:
         for a in axes:
             a.axvspan(m - pd.Timedelta(days=15), m + pd.Timedelta(days=15), color="#efeeea", zorder=0, lw=0)
-    for s in SENSORS:
+    for s in sensors:
         ax.plot(piv.index, piv[s], marker="o", ms=3.5, lw=1.8, color=SENSOR_COLORS[s], label=s)
     ax.set_ylabel("taluk with a usable\nobservation (%)")
     ax.set_ylim(-3, 103)
@@ -214,9 +227,10 @@ def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None) -> Path:
     if rain is not None:
         axes[1].bar(rain.index, rain["rain_mm"], width=20, color="#6da7ec")
         axes[1].set_ylabel("rainfall (mm)")
-    S.note(fig, "Shaded: June-September. Sentinel-2 10 m optical (5-day revisit) and Sentinel-3 300 m optical "
-                "(daily) need clear sky; Sentinel-1 C-band radar images through cloud (12-day revisit, 6-day "
-                "from 2025 with Sentinel-1C).")
+    optical = ("Sentinel-2 10 m optical (5-day revisit) and Sentinel-3 300 m optical (daily) need"
+               if "Sentinel-3" in sensors else "Sentinel-2 10 m optical (5-day revisit) needs")
+    S.note(fig, f"Shaded: June-September. {optical} clear sky; Sentinel-1 C-band radar images through cloud "
+                "(12-day revisit, 6-day from 2025 with Sentinel-1C).")
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     p = out_dir("figures") / "monthly_sensor_coverage.png"
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -236,7 +250,8 @@ def render_frames(dates, L, cov: pd.DataFrame, rain: pd.DataFrame | None, pendin
     S.apply()
     s2 = {d: read_s2(d) for d in dates}
     s1 = {d: read_s1(d) for d in dates}
-    s3 = {d: read_s3(d) for d in dates}
+    sensors = monthly_sensors()
+    s3 = {d: read_s3(d) if "Sentinel-3" in sensors else None for d in dates}
     s2_lim = fixed_limits([r[0] for r in s2.values() if r is not None])
     s1_lim = fixed_limits([s1_bands(r[0]) for r in s1.values() if r is not None])
     s3_lim = fixed_limits([r[0] for r in s3.values() if r is not None])
@@ -245,15 +260,18 @@ def render_frames(dates, L, cov: pd.DataFrame, rain: pd.DataFrame | None, pendin
     frames = []
     for d in dates:
         fig = plt.figure(figsize=(13.5, 7.0), dpi=90)
-        fig.text(0.015, 0.975, f"Three sensors, one month: {C.TALUK_NAME}, {d:%B %Y}", fontsize=15,
-                 weight="bold", color=S.INK, va="top")
-        fig.text(0.015, 0.925, "Grey = no usable observation (cloud). Radar (centre) sees through the monsoon "
-                               "cloud; the optical sensors do not.", fontsize=9.5, color=S.INK_2, va="top")
+        n_s = len(sensors)
+        fig.text(0.015, 0.975, f"{'Three' if n_s == 3 else 'Two'} sensors, one month: {C.TALUK_NAME}, {d:%B %Y}",
+                 fontsize=15, weight="bold", color=S.INK, va="top")
+        fig.text(0.015, 0.925, "Grey = no usable observation (cloud). Radar sees through the monsoon cloud; "
+                               f"the optical sensor{'s do' if n_s == 3 else ' does'} not.",
+                 fontsize=9.5, color=S.INK_2, va="top")
         panels = (("Sentinel-2 (10 m, shown at 40 m)\nfalse colour NIR-red-green", s2[d], "s2"),
                   ("Sentinel-1 radar (40 m)\nVV, VH, VV-VH", s1[d], "s1"),
-                  ("Sentinel-3 OLCI (300 m)\nfalse colour NIR-red-green", s3[d], "s3"))
+                  ("Sentinel-3 OLCI (300 m)\nfalse colour NIR-red-green", s3[d], "s3"))[:n_s]
+        w = 0.99 / n_s
         for i, (title, r, kind) in enumerate(panels):
-            ax = fig.add_axes([0.01 + i * 0.33, 0.27, 0.32, 0.52])
+            ax = fig.add_axes([0.01 + i * w, 0.27, w - 0.01, 0.52])
             ax.set_axis_off()
             sensor = SENSORS[i]
             share = piv.loc[d, sensor] if d in piv.index else 0.0
@@ -279,7 +297,7 @@ def render_frames(dates, L, cov: pd.DataFrame, rain: pd.DataFrame | None, pendin
         tax = fig.add_axes([0.07, 0.06, 0.9, 0.15])
         x = np.arange(len(dates))
         cur = list(dates).index(d)
-        for s in SENSORS:
+        for s in sensors:
             v = 100 * piv.reindex(dates)[s].to_numpy()
             v[[(s, dd) in pending for dd in dates]] = np.nan
             tax.plot(x, v, color=SENSOR_COLORS[s], lw=1.6, marker="o", ms=2.5, label=s)
@@ -294,7 +312,7 @@ def render_frames(dates, L, cov: pd.DataFrame, rain: pd.DataFrame | None, pendin
         tax.set_ylim(-5, 105)
         tax.set_ylabel("usable (%)", fontsize=8.5)
         tax.tick_params(labelsize=8)
-        tax.legend(loc="upper left", bbox_to_anchor=(0, 1.45), ncol=3, frameon=False, fontsize=8.5)
+        tax.legend(loc="upper left", bbox_to_anchor=(0, 1.45), ncol=n_s, frameon=False, fontsize=8.5)
         if rain is not None and d in rain.index and np.isfinite(rain.loc[d, "rain_mm"]):
             fig.text(0.985, 0.235, f"rainfall this month: {rain.loc[d, 'rain_mm']:.0f} mm", ha="right",
                      fontsize=9.5, color=S.INK_2)
@@ -307,19 +325,27 @@ def write_report(cov: pd.DataFrame, paths: dict) -> Path:
     d = cov[~cov.monsoon].groupby("sensor").clear_share.mean()
     months_any = cov[cov.monsoon & cov.clear_share.gt(0.25)].groupby("sensor").size()
     n_monsoon = cov[cov.monsoon].date.nunique()
-    lines = [f"# Monthly imagery from three sensors, {C.TALUK_NAME}", "",
-             "Sentinel-1 and Sentinel-3 were first built as seasonal composites (three a year), Sentinel-2 as "
-             "monthly composites, so there were far fewer S1/S3 images. This stage builds all three monthly, "
-             "monsoon months included.", "",
+    sensors = monthly_sensors()
+    if "Sentinel-3" in sensors:
+        intro = ("Sentinel-1 and Sentinel-3 were first built as seasonal composites (three a year), Sentinel-2 as "
+                 "monthly composites, so there were far fewer S1/S3 images. This stage builds all three monthly, "
+                 "monsoon months included.")
+    else:
+        intro = ("Sentinel-1 was first built as seasonal composites (three a year), Sentinel-2 as monthly "
+                 "composites. This stage builds Sentinel-1 monthly too, monsoon months included. Sentinel-3 "
+                 "stays seasonal (dry, monsoon, post-monsoon; `s3/`): at 300 m a cell mixes many gardens, and a "
+                 "monthly series would cost ~40 min of download per month per taluk.")
+    lines = [f"# Monthly imagery from {'three' if len(sensors) == 3 else 'two'} sensors, {C.TALUK_NAME}", "",
+             intro, "",
              "| Sensor | Mean usable share, Jun-Sep | Mean usable share, other months | Monsoon months > 25 % usable |",
              "|---|---|---|---|"]
-    for s in SENSORS:
+    for s in sensors:
         lines.append(f"| {s} | {m.get(s, 0):.0%} | {d.get(s, 0):.0%} | {int(months_any.get(s, 0))} of {n_monsoon} |")
     lines += ["", "Sentinel-1 is C-band radar: clouds and rain are transparent to it, so it is the only sensor that "
               "images the gardens every monsoon month. It measures structure and moisture (backscatter), not "
-              "leaf colour, so it complements rather than replaces the optical indices. Sentinel-3 passes daily, "
-              "which gives it more clear chances than Sentinel-2's 5-day revisit, but at 300 m a cell mixes many "
-              "gardens.", "",
+              "leaf colour, so it complements rather than replaces the optical indices."
+              + (" Sentinel-3 passes daily, which gives it more clear chances than Sentinel-2's 5-day revisit, but "
+                 "at 300 m a cell mixes many gardens." if "Sentinel-3" in sensors else ""), "",
               f"- Animation: `{paths['gif'].relative_to(C.OUTPUTS)}`",
               f"- Coverage figure: `{paths['figure'].relative_to(C.OUTPUTS)}`",
               f"- Table: `{paths['table'].relative_to(C.OUTPUTS)}`", ""]
@@ -333,6 +359,8 @@ def not_downloaded(dates) -> frozenset:
     before that month means no scenes, after it means the download has not got there yet."""
     out = []
     for sensor, path in (("Sentinel-1", s1_path), ("Sentinel-3", s3_path)):
+        if sensor not in monthly_sensors():
+            continue
         have = [i for i, d in enumerate(dates) if path(d.year, d.month).exists()]
         last = max(have) if have else -1
         out += [(sensor, d) for i, d in enumerate(dates) if i > last]
@@ -346,7 +374,8 @@ def run(L_utm: dict, log=print, download: bool = True) -> dict:
     dates = A.months()   # 2018-2025, as the Sentinel-2 frames
     if download:
         build_s1_monthly(dates, log)
-        build_s3_monthly(dates, log)
+        if S3_MONTHLY:
+            build_s3_monthly(dates, log)
     pending = frozenset() if download else not_downloaded(dates)
     for k in ("tables", "figures", "animation"):
         out_dir(k).mkdir(parents=True, exist_ok=True)
@@ -360,9 +389,10 @@ def run(L_utm: dict, log=print, download: bool = True) -> dict:
         log(f"  rainfall strip skipped ({exc!s:.80})")
     fig = coverage_figure(cov, rain)
     frames = render_frames(dates, L_utm, cov, rain, pending)
-    gif = A.write_gif(frames, out_dir("animation") / "monthly_s2_s1_s3.gif", colors=160)
+    stem = "monthly_s2_s1_s3" if S3_MONTHLY else "monthly_s2_s1"
+    gif = A.write_gif(frames, out_dir("animation") / f"{stem}.gif", colors=160)
     A.write_mp4(gif)
-    A.contact_sheet(frames, dates, out_dir("animation") / "monthly_s2_s1_s3_contact_sheet.png",
+    A.contact_sheet(frames, dates, out_dir("animation") / f"{stem}_contact_sheet.png",
                     months_shown=(1, 4, 7, 8), width=675)
     paths = {"gif": gif, "figure": fig, "table": tp}
     paths["report"] = write_report(cov, paths)
