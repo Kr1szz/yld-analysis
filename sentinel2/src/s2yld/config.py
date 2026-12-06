@@ -39,6 +39,9 @@ def season_complete(year: int, months) -> bool:
     return f"{year}-{max(months):02d}" <= LAST_MONTH
 
 
+S3_ALL_PRODUCTS = ("syn", "lfr", "lst")
+
+
 def load_aois(path: Path = AOIS_FILE) -> tuple[str, dict, dict]:
     """(state name, enabled AOIs, disabled templates); aliases as tuples, as the code has always used them."""
     import yaml
@@ -54,6 +57,11 @@ def load_aois(path: Path = AOIS_FILE) -> tuple[str, dict, dict]:
             entry["start_year"] = int(a["start_year"])
         if not a.get("in_all", True):
             entry["in_all"] = False
+        if a.get("s3_products"):
+            bad = set(a["s3_products"]) - set(S3_ALL_PRODUCTS)
+            if bad or "syn" not in a["s3_products"]:
+                raise ValueError(f"{key}: s3_products must include syn and use only {S3_ALL_PRODUCTS}, got {a['s3_products']}")
+            entry["s3_products"] = tuple(p for p in S3_ALL_PRODUCTS if p in a["s3_products"])
         (enabled if a.get("enabled", True) else templates)[key] = entry
     return doc.get("state", "Karnataka"), enabled, templates
 
@@ -70,6 +78,7 @@ TALUK_NAME = DISTRICT_NAME = ""
 TALUK_ALIASES = DISTRICT_ALIASES = ()
 HAS_POINTS = True
 BOUNDARY_FILE = None
+S3_PRODUCTS = S3_ALL_PRODUCTS   # Sentinel-3 products built for the AOI (aois.yaml s3_products; SYN always)
 IMAGERY = TABLES = FIGURES = MAPS = MODELS = LABELLING = OUT
 S1_OUT = S3_OUT = EXP_OUT = CMP_OUT = COMBINED_OUT = OUTPUTS
 BOUNDARIES_GPKG = BOUNDARY_DIR / "admin_boundaries.gpkg"
@@ -78,6 +87,7 @@ BOUNDARIES_GPKG = BOUNDARY_DIR / "admin_boundaries.gpkg"
 def set_aoi(name: str) -> None:
     """Bind the per-AOI names and output folders (data/imagery/<aoi>, ../outputs/sentinel2/<aoi>/...)."""
     global AOI, TALUK_NAME, TALUK_ALIASES, DISTRICT_NAME, DISTRICT_ALIASES, HAS_POINTS, BOUNDARY_FILE, YEARS
+    global S3_PRODUCTS
     global IMAGERY, TABLES, FIGURES, MAPS, MODELS, LABELLING, BOUNDARIES_GPKG
     global S1_OUT, S3_OUT, EXP_OUT, CMP_OUT, COMBINED_OUT
     if name in AOI_TEMPLATES:
@@ -90,6 +100,7 @@ def set_aoi(name: str) -> None:
     DISTRICT_NAME, DISTRICT_ALIASES = a["district"], a["district_aliases"]
     HAS_POINTS = a["has_points"]
     YEARS = years_for(a)
+    S3_PRODUCTS = a.get("s3_products", S3_ALL_PRODUCTS)
     BOUNDARY_FILE = ROOT / a["boundary_file"] if a.get("boundary_file") else None
     IMAGERY = DATA / "imagery" / name
     tag = globals()["run_tag"]() if "run_tag" in globals() else ""   # defined below; "" at import time

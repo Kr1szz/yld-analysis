@@ -228,6 +228,8 @@ def m1_availability(log=print) -> pd.DataFrame:
     if used.exists():
         u = pd.read_csv(used, parse_dates=["datetime"])
         for key, name in (("syn", "S3 SYN"), ("lfr", "S3 LFR"), ("lst", "S3 LST")):
+            if key not in C.S3_PRODUCTS:   # not built for this taluk (aois.yaml s3_products): no row, not a gap
+                continue
             g = u[u["product"].eq(key) & (u.valid_obs_in_grid > 0)]
             m = g.datetime.dt.to_period("M").dt.to_timestamp().unique()
             rows.append({"sensor": name, **coverage_shares(m, start, end),
