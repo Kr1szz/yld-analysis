@@ -89,7 +89,29 @@ Products: SYN surface reflectance and OLCI land products (OTCI, GIFAPAR) at ~300
 
 | product   |   year | season   |   scenes | platforms               |   median_cloud |
 |:----------|-------:|:---------|---------:|:------------------------|---------------:|
+| lfr       |   2018 | dry      |       12 | SENTINEL-3A             |            6.0 |
+| lfr       |   2019 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            3.0 |
+| lfr       |   2020 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            4.0 |
+| lfr       |   2021 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            4.0 |
+| lfr       |   2022 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            4.0 |
+| lfr       |   2026 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            5.0 |
+| lst       |   2018 | dry      |        5 | SENTINEL-3A             |           71.6 |
+| lst       |   2019 | dry      |       12 | SENTINEL-3B             |           18.1 |
+| lst       |   2020 | dry      |        9 | SENTINEL-3A,SENTINEL-3B |           13.1 |
+| lst       |   2021 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |           13.5 |
+| lst       |   2022 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            8.2 |
+| lst       |   2026 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            7.4 |
+| syn       |   2019 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            2.7 |
+| syn       |   2019 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           40.8 |
+| syn       |   2020 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            3.9 |
+| syn       |   2020 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           39.2 |
+| syn       |   2021 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            3.6 |
+| syn       |   2021 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           35.0 |
+| syn       |   2022 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            4.0 |
+| syn       |   2022 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           30.4 |
 | syn       |   2025 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           65.6 |
+| syn       |   2026 | dry      |       12 | SENTINEL-3A,SENTINEL-3B |            5.1 |
+| syn       |   2026 | monsoon  |       12 | SENTINEL-3A,SENTINEL-3B |           18.5 |
 
 ## Caveats
 
