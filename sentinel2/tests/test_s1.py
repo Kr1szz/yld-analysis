@@ -303,3 +303,34 @@ def test_parallel_s1_reads_give_the_same_file_and_writes_are_atomic(monkeypatch,
         digests.append(hashlib.sha256(out.read_bytes()).hexdigest())
         assert not list(d.glob("*.part*"))                # the temporary file was renamed into place
     assert digests[0] == digests[1]
+
+
+def test_point_table_months_in_parallel_match_one_by_one_and_resume(monkeypatch, tmp_path):
+    from s2yld import config as C
+    from s2yld import s1 as S1
+    pts = pd.DataFrame({"point_id": ["p1", "p2"], "lon": [75.25, 75.30], "lat": [13.40, 13.45]})
+
+    def search(bbox, start, end, orbit_state=None):
+        m = int(start[5:7])
+        return [SimpleNamespace(id=f"S1_{start}_{k}", properties={"platform": "sentinel-1a"}) for k in range(m % 3)]
+    calls = []
+
+    def scene(item, putm, bounds):
+        calls.append(item.id)
+        k = int(item.id[-1]) + int(item.id[8:10])
+        return pd.DataFrame({"point_id": putm.point_id.values, "vv": 0.04 + 0.001 * k, "vh": 0.01 + 0.0005 * k})
+    monkeypatch.setattr(S1, "search", search)
+    monkeypatch.setattr(S1, "covering_items", lambda items, lon, lat: items)
+    monkeypatch.setattr(S1, "_scene_point_values", scene)
+    monkeypatch.setattr(S1, "_with_retries", lambda fn, log=print, **k: fn())
+    tables = []
+    for workers in (1, 4):
+        monkeypatch.setattr(C, "READ_WORKERS", workers)
+        monkeypatch.setattr(C, "IMAGERY", tmp_path / f"w{workers}")
+        (tmp_path / f"w{workers}").mkdir()
+        tables.append(S1.point_monthly(pts, years=(2020,), log=lambda m: None))
+    pd.testing.assert_frame_equal(tables[0], tables[1])
+    assert len(tables[0]) == 2 * 12 and (tables[0].groupby("date").n_scenes.max().values == [i % 3 for i in range(1, 13)]).all()
+    n = len(calls)
+    again = S1.point_monthly(pts, years=(2020,), log=lambda m: None)    # everything cached: no new reads
+    assert len(calls) == n and len(again) == 24

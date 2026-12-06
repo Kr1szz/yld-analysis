@@ -228,15 +228,12 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
     pad = 100.0
     bounds = (putm.x.min() - pad, putm.y.min() - pad, putm.x.max() + pad, putm.y.max() + pad)
     bbox = _utm_to_lonlat_bbox(bounds)
-    rows = []
-    for month in pd.date_range(f"{min(years)}-01-01", min(f"{max(years)}-12-01", f"{C.LAST_MONTH}-01"), freq="MS"):
-        key = month.strftime("%Y-%m")
-        if key in have:
-            continue
+    from .ancillary import parallel_map   # months and scenes are independent reads; results kept in order
+
+    def one_month(month):
         end = (month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
         items = _with_retries(lambda: search(bbox, month.strftime("%Y-%m-%d"), end), log)  # DNS blips
         items = covering_items(items, pts.lon.values, pts.lat.values)
-        from .ancillary import parallel_map   # scenes are independent reads; kept in item order
         per_scene = parallel_map(lambda it: _with_retries(lambda: _scene_point_values(it, putm, bounds), log)
                                  .assign(scene=it.id), items)
         if per_scene:
@@ -251,8 +248,17 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
             "s1_rvi": rvi(agg.vv, agg.vh), "n_scenes": agg.n_scenes.values,
             "platforms": ",".join(sorted({normalise_platform(it.properties.get("platform")) for it in items}))})
         month_rows["s1_vh_vv_db"] = month_rows.s1_vh_db - month_rows.s1_vv_db
-        rows.append(month_rows)
-        log(f"  S1 points {key}: {len(items)} scenes")
+        return month_rows, len(items)
+
+    todo = [m for m in pd.date_range(f"{min(years)}-01-01", min(f"{max(years)}-12-01", f"{C.LAST_MONTH}-01"),
+                                     freq="MS") if m.strftime("%Y-%m") not in have]
+    rows = []
+    step = max(1, C.READ_WORKERS)
+    for k in range(0, len(todo), step):      # a batch of months at once; the table is saved after each batch
+        chunk = todo[k:k + step]
+        for month, (month_rows, n) in zip(chunk, parallel_map(one_month, chunk)):
+            rows.append(month_rows)
+            log(f"  S1 points {month:%Y-%m}: {n} scenes")
         out = pd.concat([done] + rows, ignore_index=True) if len(done) else pd.concat(rows, ignore_index=True)
         out.sort_values(["date", "point_id"]).to_csv(path, index=False, float_format="%.4f")
     return pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame()
