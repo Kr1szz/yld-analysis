@@ -10,7 +10,7 @@
 ![QGIS](https://img.shields.io/badge/QGIS-plugin-589632?logo=qgis&logoColor=white)
 [![tests](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/Kr1szz/yld-analysis/actions/workflows/tests.yml)
 
-![Project overview: study area, data sources, headline results and the three-stage pipeline](docs/figures/project_overview.png)
+![System architecture: rainfall, Sentinel-2 and the fusion and test stage, from data to monitoring](docs/figures/system_overview.png)
 
 Yellow Leaf Disease is a phytoplasma disease of arecanut that can halve yield within three years of infection; surveys around Sringeri have recorded it in 87–96% of gardens. It is currently found by ground scouting, a few gardens at a time. This repository contains a reproducible, Python-only system that uses **only free data** to answer four questions at taluk scale:
 
@@ -28,13 +28,14 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 - [Highlights](#highlights)
 - [What is new](#what-is-new)
 - [Pipeline](#pipeline)
+  - [System design](#system-design)
 - [Results](#results)
   - [Four taluks, 2018–2026](#four-taluks-20182026)
 - [Quick start](#quick-start)
 - [Outputs](#outputs)
 - [Repository layout](#repository-layout)
 - [QGIS plugin](#qgis-plugin)
-- [Project report](#project-report)
+- [Project report and presentation](#project-report-and-presentation)
 - [Testing](#testing)
 - [Limitations](#limitations)
 - [Data sources](#data-sources)
@@ -65,49 +66,41 @@ A single command runs every stage, all outputs are written to one `outputs/` fol
 
 ## Pipeline
 
-```mermaid
-flowchart LR
-    subgraph R["1 · Rainfall  (rainfall/)"]
-        W[WRD-SMS workbooks] --> C[clean & audit] --> F[lag / accumulation features] --> M[RF / SVR<br/>chronological hold-out]
-        F --> I[(integration export)]
-    end
-    subgraph S["2 · Sentinel-2  (sentinel2/)"]
-        P[Sentinel-2, S1, DEM,<br/>WorldCover, ERA5, GEE points] --> X[composites & indices]
-        X --> PL[plantation map]
-        X --> Y[YLD labels & risk models]
-        X --> N[next-month NDRE forecast]
-    end
-    subgraph MS["Multi-sensor  (opt-in)"]
-        S1[Sentinel-1 RTC<br/>seasonal 20 m + point series] --> E[sensor ablations<br/>same folds as baseline]
-        S3[Sentinel-3 SYN · OTCI · LST<br/>300 m / 1 km covariates] --> E
-        E --> CMP[sensor comparison M1–M7]
-    end
-    X --> E
-    S1 -- "monsoon VH × rain" --> RC
-    subgraph U["3 · Fusion  (pipeline/)"]
-        FC[monthly rainfall forecasts] --> RC[rain_cov features] --> CV[paired spatial CV<br/>baseline vs fused]
-    end
-    I -- "gauge features, origin month only" --> N
-    W --> FC
-    X -- "monthly index histories" --> RC
-    Y -- "proxy labels" --> CV
-    PL --> O[[outputs/ · maps · tables · reports]]
-    Y --> O
-    CV --> O
-    CMP --> O
-    O --> Q[[QGIS plugin]]
-```
+![Methodology flowchart: plantation mapping, YLD risk and decline, rainfall and fusion](docs/figures/methodology_flowchart.png)
+
+Three tracks share one satellite pre-processing chain. **Plantation mapping** trains Random Forest, SVM and AdaBoost on weak labels and validates them over 1 km blocks. **YLD risk and decline** builds weather-adjusted proxy labels, a monthly robust-z decline layer on the arecanut mask and the garden monitor. **Rainfall and fusion** forecasts gauge rainfall, tests whether the forecasts improve the YLD classifier, and runs 170 monsoon–decline association tests. Field verification of the monitor's visit lists closes the loop. Slanted boxes are data inputs, dashed boxes validation or tests, tinted boxes products.
 
 The Sentinel-2 stage follows six steps:
 
 | Step | What happens | Taluks |
 |---|---|---|
-| **1 Collect** | Sentinel-2 L2A via STAC; Copernicus DEM, ESA WorldCover, Sentinel-1 RTC, OpenStreetMap; geoBoundaries (or KGIS) polygons; the Earth Engine point export parsed from PDF | both |
-| **2 Clean** | SCL cloud and shadow mask, removal of the baseline-04.00 reflectance offset, median composites (Jan–Apr each year, Oct–Dec 2024) | both |
-| **3 Measure** | 15 indices (NDVI, NDRE, CIre, MTCI, IRECI, PSRI, NDMI, MSI and others) | both |
-| **4 Find** | Arecanut plantation map with confidence levels, acreage and labelling kit | both |
-| **5 Diagnose** | Healthy / Stressed / Suspected-YLD proxy labels, risk classifiers, field-check priority on arecanut | Sringeri |
-| **6 Track** | Next-month NDRE regression with and without gauge rainfall; NDRE change maps | Sringeri / both |
+| **1 Collect** | Sentinel-2 L2A via STAC; Sentinel-1 RTC and Sentinel-3; Copernicus DEM, ESA WorldCover, OpenStreetMap; geoBoundaries (or KGIS) polygons; the Earth Engine point export parsed from PDF | all four |
+| **2 Clean** | SCL cloud and shadow mask, removal of the baseline-04.00 reflectance offset, dry-season (Jan–Apr) and monthly median composites, 2018–2026 | all four |
+| **3 Measure** | 15 indices (NDVI, NDRE, CIre, MTCI, IRECI, PSRI, NDMI, MSI and others) | all four |
+| **4 Find** | Arecanut plantation map with confidence levels, acreage and labelling kit | all four |
+| **5 Diagnose** | Healthy / Stressed / Suspected-YLD proxy labels, risk classifiers, field-check priority on arecanut; monthly decline layer and monitor | Sringeri (labels); all four (decline, monitor) |
+| **6 Track** | Next-month NDRE regression with and without gauge rainfall; NDRE change and trend maps; persistent decline 2018–2026 | Sringeri (regression); all four |
+
+### System design
+
+The design diagrams of the [consolidated report](docs/report/YLD_Consolidated_Report.pdf) (Chapter 4), also used in the [presentation](docs/presentation/YLD_Presentation_RVCE.pdf).
+
+![Three-stage architecture: solid arrows are steps inside a stage, dashed arrows the only hand-overs between stages](docs/presentation/assets/design_stages.png)
+
+<table>
+<tr>
+<td width="58%"><img src="docs/presentation/assets/design_dfd0.png" alt="Level-0 data flow diagram"/><br/><sub><b>Data flow, level 0</b>: the system and its external entities</sub></td>
+<td width="42%"><img src="docs/presentation/assets/design_dfd1.png" alt="Level-1 data flow diagram"/><br/><sub><b>Data flow, level 1</b>: six processes and six data stores</sub></td>
+</tr>
+<tr>
+<td><img src="docs/presentation/assets/design_s2_layers.png" alt="Layered architecture of the Sentinel-2 package"/><br/><sub><b>Layered architecture</b>: sources, acquisition, processing, modelling, presentation</sub></td>
+<td><img src="docs/presentation/assets/design_modules.png" alt="Module diagram"/><br/><sub><b>Modules</b> and their key functions</sub></td>
+</tr>
+<tr>
+<td><img src="docs/presentation/assets/design_usecase.png" alt="Use case diagram"/><br/><sub><b>Use cases</b>: researcher, extension officer, field surveyor</sub></td>
+<td><img src="docs/presentation/assets/design_activity.png" alt="Activity diagram"/><br/><sub><b>Activity</b>: one pipeline run per taluk</sub></td>
+</tr>
+</table>
 
 ## Results
 
@@ -237,11 +230,16 @@ The decline map is a proxy, not a diagnosis. For each arecanut pixel it compares
 </tr>
 </table>
 
-Sentinel-1 and Sentinel-3 for 2018–2026 are still downloading (Koppa and Tirthahalli use Sentinel-3 SYN only). The multi-sensor comparison in the [report](docs/report/YLD_Consolidated_Report.pdf) uses 2023–2025.
+**Sentinel-1 and Sentinel-3.** Sentinel-1 seasonal composites for 2018–2026 are complete for all four taluks ([`outputs/sentinel1/`](outputs/sentinel1/)); Sentinel-3 for 2018–2026 is still downloading (Koppa and Tirthahalli use Sentinel-3 SYN only). The multi-sensor comparison in the [report](docs/report/YLD_Consolidated_Report.pdf) uses 2023–2025: no added sensor improves the YLD-risk model.
+
+| Sentinel-1 radar, monsoon composite | Sentinel-3 false colour |
+|---|---|
+| ![Sentinel-1 monsoon composite, Sringeri](docs/report/figures/four_s1_monsoon_fcc_sringeri.jpg) | ![Sentinel-3 false colour, Sringeri](docs/report/figures/four_s3_fcc_sringeri.jpg) |
 
 <details>
 <summary><b>More figures</b></summary>
 
+![Project overview of the initial two-taluk build](docs/figures/project_overview.png)
 ![Rainfall forecasts used as fusion features](outputs/combined/sringeri/figures/rainfall_forecasts.png)
 ![Rainfall hold-out, Sringeri](outputs/rainfall/figures/time_series_holdout_sringeri.png)
 ![Index time series with rainfall](docs/report/figures/sringeri_eda_index_timeseries_rainfall.png)
