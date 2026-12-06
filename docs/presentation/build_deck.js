@@ -22,11 +22,11 @@ const FIG = process.env.FIG_DIR || path.join(HERE, "../report/figures");
 const DESIGN = path.join(HERE, "../paper/figures");
 const ASSETS = path.join(HERE, "assets");
 const OUT = process.env.OUT_FILE || path.join(HERE, "YLD_Presentation_RVCE.pptx");
-// RVCE seal and "Go, change the world" wordmark from the RVCE report template, used as supplied (black on
-// transparent) and only ever on white; the college name beside the seal is live text so it stays sharp.
-const SEAL = path.join(HERE, "assets", "rvce_seal.png");
+// The RV College of Engineering logo and "Go, change the world" wordmark from the RVCE Phase 2 review template
+// (Minor-project-Phase-2-Review.pptx, trimmed), used as supplied (black on transparent) and only ever on white.
+const LOGO = path.join(HERE, "assets", "rvce_logo.png");
 const GO_CHANGE = path.join(HERE, "assets", "go_change.png");
-const GO_AR = 420 / 55; // wordmark width / height
+const LOGO_AR = 2048 / 880, GO_AR = 1700 / 221; // width / height
 const OUTPUTS_URL = "https://github.com/Kr1szz/yld-analysis/tree/main/outputs";
 
 const THEME = {
@@ -84,19 +84,18 @@ const W = 13.333, H = 7.5, MX = 0.6, CW = W - 2 * MX;
 const TOP = 2.05, BOTTOM = 6.8; // content band on content slides
 
 // ------------------------------------------------------------------ layouts
-// Logo lock-up: seal, college name and department; the wordmark sits at the right of the same row.
-const logoRow = (y, sealH, nameSize, subSize, goH) => [
-  { image: { x: MX, y, w: sealH, h: sealH, path: SEAL, altText: "RV College of Engineering seal" } },
-  { text: { text: "RV College of Engineering", options: { x: MX + sealH + 0.15, y: y + sealH * 0.08, w: 6, h: sealH * 0.48,
-    fontFace: "Cambria", fontSize: nameSize, bold: true, color: "1A1A1A", valign: "middle", margin: 0 } } },
-  { text: { text: "Department of Master of Computer Applications, Bengaluru", options: { x: MX + sealH + 0.15, y: y + sealH * 0.56,
-    w: 6, h: sealH * 0.34, fontSize: subSize, color: C.accent6, valign: "middle", margin: 0 } } },
-  { image: { x: W - MX - goH * GO_AR, y: y + (sealH - goH) / 2, w: goH * GO_AR, h: goH, path: GO_CHANGE, altText: "Go, change the world" } },
+// As in the Phase 2 template: college logo at the top left, wordmark at the top right.
+const logoRow = (y, logoH, goH) => [
+  { image: { x: MX, y, w: logoH * LOGO_AR, h: logoH, path: LOGO, altText: "RV College of Engineering logo" } },
+  { image: { x: W - MX - goH * GO_AR, y: y + (logoH - goH) / 2, w: goH * GO_AR, h: goH, path: GO_CHANGE, altText: "Go, change the world" } },
 ];
-// dark slides: the logos sit on a white band across the top
+// dark slides: the logos sit on a white band across the top, with the department between them
 const darkHeader = [
   { rect: { x: 0, y: 0, w: W, h: 1.3, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } } },
-  ...logoRow(0.2, 0.9, 22, 13, 0.38),
+  ...logoRow(0.2, 0.9, 0.36),
+  { line: { x: MX + 0.9 * LOGO_AR + 0.3, y: 0.35, w: 0, h: 0.6, line: { color: HEX.accent6, width: 0.75 } } },
+  { text: { text: "Department of Master of Computer Applications", options: { x: MX + 0.9 * LOGO_AR + 0.5, y: 0.35, w: 4.2, h: 0.6,
+    fontSize: 14, color: C.text2, valign: "middle", margin: 0 } } },
 ];
 
 pres.defineSlideMaster({
@@ -115,7 +114,7 @@ pres.defineSlideMaster({
   title: "RVCE_CONTENT",
   background: { color: "FFFFFF" },
   objects: [
-    ...logoRow(0.22, 0.62, 15, 10.5, 0.28),
+    ...logoRow(0.2, 0.68, 0.27),
     { text: { text: "Spotting Yellow Leaf Disease from Space", options: { x: MX, y: H - 0.5, w: 6, h: 0.3, fontSize: 11, italic: true, color: C.accent6, margin: 0 } } },
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.28, w: CW, h: 0.62, fontSize: 30, bold: true,
       color: C.text2, align: "left", valign: "middle", margin: 0 }, text: "" } },
