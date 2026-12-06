@@ -101,3 +101,6 @@ dataset.csv
 symbology-style.db
 # Animation previews rendered while downloads run (the full animate step replaces them)
 outputs/sentinel2/*/animations_preview/
+
+# RVCE internship reports (local only, not tracked)
+docs/rvce-report/
