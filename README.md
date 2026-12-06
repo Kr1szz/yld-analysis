@@ -385,11 +385,13 @@ yld-analysis/
 └── pytest.ini
 ```
 
-Component documentation: [rainfall/README.md](rainfall/README.md), [sentinel2/README.md](sentinel2/README.md), [qgis_plugin/README.md](qgis_plugin/README.md).
+Component documentation: [rainfall/README.md](rainfall/README.md), [sentinel2/README.md](sentinel2/README.md), [qgis_plugin/README.md](qgis_plugin/README.md), and the [QGIS guide](docs/qgis/QGIS_GUIDE.md).
 
 ## QGIS plugin
 
-The **YLD Toolkit** plugin (QGIS 3.22 or later, including QGIS 4 / Qt6) adds a menu and four Processing tools:
+The **YLD Toolkit** plugin (QGIS 3.22 or later, including QGIS 4 / Qt6) adds a menu and four Processing tools. The **[QGIS guide](docs/qgis/QGIS_GUIDE.md)** walks through installing it, every layer group, planning field visits from the monitor, QField data collection and troubleshooting, with screenshots.
+
+![Load YLD outputs and the layer groups it adds](docs/qgis/img/layer_panel.png)
 
 - **Run merged pipeline:** runs any stage of `pipeline/run_pipeline.py` (including `combined` and `animate`) with a live log. Cancel stops the whole process tree.
 - **Load YLD outputs:** adds a styled `YLD - <Taluk>` group with risk, the combined model's point probabilities, arecanut confidence, land cover, indices, false-colour composites, DEM, WorldCover and Sentinel-1, boundaries, OSM roads and places, field points and rainfall tables. Optionally it also adds the monthly NDVI, NDRE and YLD-decline rasters with temporal ranges, so the QGIS Temporal Controller can play them. Colours match the PNG maps.

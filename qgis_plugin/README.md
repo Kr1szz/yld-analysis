@@ -2,6 +2,8 @@
 
 This plugin adds a **YLD Toolkit** menu, a toolbar button, and a **Processing provider** to QGIS for the merged pipeline in this repository. It supports QGIS 3.22 or later, including QGIS 4 (Qt6).
 
+For a step-by-step user guide with screenshots (layer groups, field-visit planning, QField, troubleshooting), see [docs/qgis/QGIS_GUIDE.md](../docs/qgis/QGIS_GUIDE.md).
+
 | Tool | What it does |
 |---|---|
 | **Run merged pipeline (rainfall → Sentinel-2 → fusion)** | Runs `pipeline/run_pipeline.py` and streams its log into the Processing dialog. Stages: `all`, `rainfall`, `sentinel`, `combined` (with optional robustness experiments and a repeat count), and `animate` (monthly composites and GIFs). Each stage uses its own virtual environment, so QGIS's Python needs no extra packages. **Cancel** stops the pipeline and every process it started, even during silent steps such as training. |
@@ -29,7 +31,7 @@ In QGIS, go to *Plugins → Manage and Install Plugins → Install from ZIP*, th
 ## Use
 
 1. Open *YLD Toolkit → Run merged pipeline…* and set the repository folder (the folder containing `pipeline/` and `rainfall/`). The folder is remembered. Then run. The default steps `train,maps,report` reuse cached imagery, so they work offline.
-2. Open *YLD Toolkit → Load YLD outputs…*, choose Sringeri, Sulya or both, and run.
+2. Open *YLD Toolkit → Load YLD outputs…*, choose Sringeri, Sulya, Koppa, Tirthahalli or both (Sringeri and Sulya), and run.
 
 All four tools are also in the Processing Toolbox under **YLD Toolkit → YLD pipeline**, so you can use them in models and batch runs.
 
