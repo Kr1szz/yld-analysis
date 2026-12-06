@@ -104,3 +104,6 @@ outputs/sentinel2/*/animations_preview/
 
 # RVCE internship reports (local only, not tracked)
 docs/rvce-report/
+
+# research papers (local only, not tracked)
+docs/paper/
