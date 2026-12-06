@@ -87,6 +87,31 @@ def test_a_failed_day_is_retried_alone_and_cached_days_survive_a_restart(monkeyp
     assert loads == [11]
 
 
+def test_a_scene_unreadable_after_every_retry_is_left_out_and_recorded(monkeypatch, tmp_path):
+    items = [_item(d, "43PCR", "05.10") for d in (10, 11, 12, 13)]
+    monkeypatch.setattr(I, "search_items", lambda *a, **k: items)
+    monkeypatch.setattr(I, "_sign_items", lambda its: its)
+    monkeypatch.setattr(I, "forget_token", lambda *a: None)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+
+    def load(its, bounds, res):
+        if its[0].datetime.day == 12:
+            raise RuntimeError("TIFFFillTile:Read error; got 320812 bytes, expected 346161")
+        v = np.full((1, 2), 2500 + 100 * its[0].datetime.day, "uint16")
+        bands = {b: (("y", "x"), v) for b in C.S2_BANDS}
+        bands["SCL"] = (("y", "x"), np.array([[4, 4]], "uint8"))
+        return xr.Dataset(bands, coords={"x": [500005.0, 500015.0], "y": [1499995.0]})
+    monkeypatch.setattr(I, "_load_day", load)
+    written = {}
+    monkeypatch.setattr(I, "_write_stack", lambda comp, out, meta: (written.update(comp=comp, meta=meta),
+                                                                     out.write_text("x")))
+    I.build_composite(2024, (0, 0, 1, 1), out_dir=tmp_path)
+    assert written["meta"]["n_dates"] == "3"
+    assert written["meta"]["dropped_unreadable_dates"] == "2022-01-12"
+    # median of days 10, 11, 13 (baseline 05.10: DN - 1000 offset)
+    assert written["comp"]["B04"].values[0, 0] == pytest.approx((3600 - 1000) / 10000)
+
+
 def test_point_build_skips_only_a_persistently_unreadable_day(monkeypatch):
     from s2yld import pcpoints as P
     import time as _t
