@@ -313,7 +313,7 @@ def index_maps(L, index_paths: dict, extent) -> list[Path]:
     d[_outside_mask(L, meta)] = np.nan
     lim = float(np.nanpercentile(np.abs(d), 98))
     fig, (ax,), inset, lax = map_figure(1, f"Change in NDRE, {years[0]} to {years[-1]}",
-                                        "Raw Jan-Apr change, not weather-adjusted (a drier 2025 lowers NDRE taluk-wide). Red = decline; blue = gain")
+                                        "Raw Jan-Apr change, not weather-adjusted (a drier or wetter year shifts NDRE taluk-wide; map 04b removes that). Red = decline; blue = gain")
     im = ax.imshow(d, extent=_raster_extent(meta), cmap=S.DIVERGING, vmin=-lim, vmax=lim, interpolation="nearest")
     finish_frame(ax, L, extent)
     add_locator(inset, L, extent)
