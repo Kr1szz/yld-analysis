@@ -1,0 +1,197 @@
+{
+ "month": "2026-11",
+ "top_n": 20,
+ "reference_year": 2018,
+ "inputs": {
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_01_NDRE.tif": [
+   2670778,
+   1796504906
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_01_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_02_NDRE.tif": [
+   2682686,
+   1796504911
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_02_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_03_NDRE.tif": [
+   2681168,
+   1796504970
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_03_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_04_NDRE.tif": [
+   2676406,
+   1796504983
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_04_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_05_NDRE.tif": [
+   2655716,
+   1796505029
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_05_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_06_NDRE.tif": [
+   1452800,
+   1796505019
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_06_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_07_NDRE.tif": [
+   173144,
+   1796505035
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_07_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_08_NDRE.tif": [
+   207780,
+   1796505047
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_08_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_09_NDRE.tif": [
+   2663168,
+   1796505096
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_09_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_10_NDRE.tif": [
+   2644655,
+   1796505113
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_10_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_11_NDRE.tif": [
+   2653287,
+   1796505159
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_11_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_12_NDRE.tif": [
+   2662213,
+   1796505177
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2018_12_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2024_11_NDRE.tif": [
+   2623111,
+   1796507037
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2024_11_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2024_12_NDRE.tif": [
+   2635173,
+   1796507057
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2024_12_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_01_NDRE.tif": [
+   2648696,
+   1796507091
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_01_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_02_NDRE.tif": [
+   2672892,
+   1796507116
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_02_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_03_NDRE.tif": [
+   2672794,
+   1796507146
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_03_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_04_NDRE.tif": [
+   2666926,
+   1796507174
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_04_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_05_NDRE.tif": [
+   2659052,
+   1796507196
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_05_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_06_NDRE.tif": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_06_empty.json": [
+   99,
+   1796507175
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_07_NDRE.tif": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_07_empty.json": [
+   99,
+   1796507176
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_08_NDRE.tif": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_08_empty.json": [
+   97,
+   1796507194
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_09_NDRE.tif": [
+   288476,
+   1796507216
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_09_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_10_NDRE.tif": [
+   2645233,
+   1796507245
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_10_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_11_NDRE.tif": [
+   2637397,
+   1796507267
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_11_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_12_NDRE.tif": [
+   2647953,
+   1796507306
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2025_12_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_01_NDRE.tif": [
+   2668686,
+   1796507321
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_01_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_02_NDRE.tif": [
+   2677646,
+   1796507365
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_02_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_03_NDRE.tif": [
+   2678448,
+   1796507380
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_03_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_04_NDRE.tif": [
+   2658368,
+   1796507427
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_04_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_05_NDRE.tif": [
+   2661406,
+   1796507439
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_05_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_06_NDRE.tif": [
+   2488282,
+   1796507458
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_06_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_07_NDRE.tif": [
+   314354,
+   1796507467
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_07_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_08_NDRE.tif": [
+   900900,
+   1796507488
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_08_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_09_NDRE.tif": [
+   2652875,
+   1796507529
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_09_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_10_NDRE.tif": [
+   2635525,
+   1796507544
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_10_empty.json": null,
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_11_NDRE.tif": [
+   2623501,
+   1796507570
+  ],
+  "sentinel2/data/imagery/koppa/monthly/s2_2026_11_empty.json": null,
+  "outputs/sentinel2/koppa/models/clf_RandomForest.joblib": null,
+  "outputs/gardens/koppa/gardens.gpkg": [
+   16826368,
+   1796512728
+  ]
+ }
+}

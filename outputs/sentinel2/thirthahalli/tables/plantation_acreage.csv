@@ -1,0 +1,21 @@
+map,class,area_ha,pct_of_taluk
+"Final (RF, confidence-graded)",Arecanut,56091.9,44.69
+"Final (RF, confidence-graded)",Forest & other tree crops,46604.1,37.13
+"Final (RF, confidence-graded)",Other vegetation,17105.7,13.63
+"Final (RF, confidence-graded)",Non-vegetation,5708.1,4.55
+"Final (RF, confidence-graded)",No data,0.0,0.0
+RandomForest argmax (unconstrained),Arecanut,72473.3,57.74
+RandomForest argmax (unconstrained),Forest & other tree crops,30222.8,24.08
+RandomForest argmax (unconstrained),Other vegetation,17105.7,13.63
+RandomForest argmax (unconstrained),Non-vegetation,5708.1,4.55
+RandomForest argmax (unconstrained),No data,-0.1,-0.0
+AdaBoost argmax (unconstrained),Arecanut,72011.8,57.38
+AdaBoost argmax (unconstrained),Forest & other tree crops,27157.6,21.64
+AdaBoost argmax (unconstrained),Other vegetation,20069.9,15.99
+AdaBoost argmax (unconstrained),Non-vegetation,6270.6,5.0
+AdaBoost argmax (unconstrained),No data,-0.1,-0.0
+SVM argmax (unconstrained) 30 m,Arecanut,74374.6,59.26
+SVM argmax (unconstrained) 30 m,Forest & other tree crops,28101.0,22.39
+SVM argmax (unconstrained) 30 m,Other vegetation,18264.8,14.55
+SVM argmax (unconstrained) 30 m,Non-vegetation,4769.4,3.8
+SVM argmax (unconstrained) 30 m,No data,0.0,0.0
