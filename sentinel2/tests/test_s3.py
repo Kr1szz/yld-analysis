@@ -126,3 +126,23 @@ def test_s3_feature_names_have_no_label_year():
                       "lst_day_mean_dry_2024": [31.0], "Temp_Mean_C_2024": [25.0]})
     out = SF.add_derived(X)
     assert out["lst_minus_era5_2023"].iloc[0] == pytest.approx(5.5) and out["lst_minus_era5_2024"].iloc[0] == 6.0
+
+
+def test_process_map_keeps_order_and_failed_marker_survives_pickling():
+    import pickle
+
+    from s2yld import ancillary as A
+    from s2yld import s3 as S3
+    assert A.process_map(abs, [-3, 1, -2, 5], workers=3) == [3, 1, 2, 5]
+    assert A.process_map(abs, [-3, 1], workers=1) == [3, 1]
+    assert S3._failed(pickle.loads(pickle.dumps(S3._FAILED))) and not S3._failed(None) and not S3._failed({})
+
+
+def test_s3_scene_job_reports_failure_instead_of_raising(monkeypatch):
+    from types import SimpleNamespace
+
+    from s2yld import s3 as S3
+    monkeypatch.setattr(S3, "read_scene", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("blob down")))
+    monkeypatch.setattr("time.sleep", lambda s: None)        # the retry waits are default arguments
+    monkeypatch.setattr("s2yld.imagery.forget_token", lambda *a, **k: None)
+    assert S3._failed(S3._read_scene_job((SimpleNamespace(id="x"), "syn", (0, 0, 1, 1), True)))

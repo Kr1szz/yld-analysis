@@ -87,7 +87,22 @@ def _open(url: str):
     return fh, h5netcdf.File(fh, "r")
 
 
-_FAILED = object()  # marks a scene whose first read failed (None means "read, but nothing usable")
+_FAILED = "__s3_read_failed__"  # marks a scene whose first read failed (None = read, nothing usable); picklable
+
+
+def _failed(sc) -> bool:
+    return isinstance(sc, str) and sc == _FAILED   # compared by value: results come back from worker processes
+
+
+def _read_scene_job(job):
+    """One scene read with retries, in a worker process (module level so it pickles): (item, product key, bbox,
+    with_bands) -> the scene, or _FAILED."""
+    it, key, bbox, with_bands = job
+    try:
+        return _retry(lambda: read_scene(it, PRODUCTS[key], bbox, with_bands=with_bands), print, what=it.id)
+    except Exception as exc:  # noqa: BLE001 - one unreadable scene must not lose the season
+        print(f"  {key} {it.id}: unreadable for now ({exc!s:.80})", flush=True)
+        return _FAILED
 RETRY_WAITS = (30, 90, 240, 480)  # s; blob reads fail in bursts that can last several minutes
 
 
@@ -378,16 +393,12 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
     grid = make_grid(bounds_utm, product.res)
     cells_all, vals_all, used = [], {b: [] for b in product.bands}, []
     scenes, failed = {}, []
-
-    def first_pass(it):
-        try:
-            return _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log, what=it.id)
-        except Exception as exc:  # noqa: BLE001 - one unreadable scene must not lose the season
-            log(f"  {key} {it.id}: unreadable for now ({exc!s:.80})")
-            return _FAILED
-    from .ancillary import parallel_map  # scenes are independent reads; they are combined in item order below
-    for it, sc in zip(items, parallel_map(first_pass, items)):
-        if sc is _FAILED:
+    # scenes are independent reads, in separate processes (h5py lets one thread at a time into HDF5);
+    # they are combined in item order below, so the composite does not depend on the number of workers
+    from .ancillary import process_map
+    jobs = [(it, key, bbox_lonlat, not counts_only) for it in items]
+    for it, sc in zip(items, process_map(_read_scene_job, jobs)):
+        if _failed(sc):
             failed.append(it)
         else:
             scenes[it.id] = sc
@@ -488,15 +499,9 @@ def lst_point_monthly(points: pd.DataFrame, years=C.YEARS, per_month: int = 4, l
         items = choose(search(product, bbox, month.strftime("%Y-%m-%d"), end), cap=per_month, overpass="day")
         per_scene = []
 
-        def read(it):
-            try:
-                return _retry(lambda: read_scene(it, product, bbox), log, what=it.id)
-            except Exception as exc:  # noqa: BLE001
-                log(f"  LST {it.id}: unreadable ({exc!s:.80})")
-                return None
-        from .ancillary import parallel_map
-        for sc in parallel_map(read, items):  # in item order
-            if sc is None:
+        from .ancillary import process_map   # separate processes: h5py serialises threads; in item order
+        for sc in process_map(_read_scene_job, [(it, "lst", bbox, True) for it in items]):
+            if sc is None or _failed(sc):
                 continue
             ok = valid_mask("lst", sc["flags"], None, sc["values"]) & is_day(sc["flags"])
             per_scene.append(swath_to_points(sc["lon"], sc["lat"], sc["values"]["LST"] - 273.15, ok, xy))
