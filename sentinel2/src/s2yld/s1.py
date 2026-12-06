@@ -236,8 +236,9 @@ def point_monthly(points: pd.DataFrame, years=C.YEARS, log=print) -> pd.DataFram
         end = (month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
         items = _with_retries(lambda: search(bbox, month.strftime("%Y-%m-%d"), end), log)  # DNS blips
         items = covering_items(items, pts.lon.values, pts.lat.values)
-        per_scene = [_with_retries(lambda it=it: _scene_point_values(it, putm, bounds), log).assign(scene=it.id)
-                     for it in items]
+        from .ancillary import parallel_map   # scenes are independent reads; kept in item order
+        per_scene = parallel_map(lambda it: _with_retries(lambda: _scene_point_values(it, putm, bounds), log)
+                                 .assign(scene=it.id), items)
         if per_scene:
             s = pd.concat(per_scene)
             agg = s.groupby("point_id").agg(vv=("vv", "median"), vh=("vh", "median"),

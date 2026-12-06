@@ -265,3 +265,41 @@ def test_s1_layer_is_built_day_by_day_and_drops_a_day_that_never_reads(monkeypat
     assert np.allclose(vh, 10 * np.log10(0.02), atol=1e-4)          # median of the two readable days
     assert tags["dropped_unreadable_dates"] == "2025-01-29" and tags["n_scenes"] == "2"
     assert not list((tmp_path / "_daycache").rglob("*.tif"))
+
+
+def test_parallel_map_keeps_input_order_and_raises(monkeypatch):
+    import time
+
+    from s2yld import ancillary as A
+
+    def slow(x):                                          # later items finish first
+        time.sleep(0.02 * (5 - x))
+        return x * 10
+    assert A.parallel_map(slow, range(5), workers=4) == [0, 10, 20, 30, 40]
+    assert A.parallel_map(slow, range(5), workers=1) == [0, 10, 20, 30, 40]
+    assert A.parallel_map(slow, []) == []
+
+    def bad(x):
+        if x == 2:
+            raise ValueError("boom")
+        return x
+    with pytest.raises(ValueError, match="boom"):
+        A.parallel_map(bad, range(4), workers=3)
+
+
+def test_parallel_s1_reads_give_the_same_file_and_writes_are_atomic(monkeypatch, tmp_path):
+    """Reading the acquisition days in parallel must write the same composite as reading them one by one."""
+    import hashlib
+
+    from s2yld import ancillary as A
+    from s2yld import config as C
+    digests = []
+    for workers in (1, 4):
+        monkeypatch.setattr(C, "READ_WORKERS", workers)
+        d = tmp_path / f"w{workers}"
+        d.mkdir()
+        test_s1_layer_is_built_day_by_day_and_drops_a_day_that_never_reads(monkeypatch, d)
+        out = d / "anc_s1_2025_dry.tif"
+        digests.append(hashlib.sha256(out.read_bytes()).hexdigest())
+        assert not list(d.glob("*.part*"))                # the temporary file was renamed into place
+    assert digests[0] == digests[1]

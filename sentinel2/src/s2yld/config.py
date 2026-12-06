@@ -1,6 +1,7 @@
 """Central configuration: paths, study area, seasons, thresholds and seeds."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,6 +157,9 @@ S3_SYN_COLLECTION = "sentinel-3-synergy-syn-l2-netcdf"  # OLCI+SLSTR surface ref
 S3_LFR_COLLECTION = "sentinel-3-olci-lfr-l2-netcdf"  # OLCI land products (OTCI, GIFAPAR), ~300 m
 S3_LST_COLLECTION = "sentinel-3-slstr-lst-l2-netcdf"  # SLSTR land surface temperature, ~1 km
 S3_MAX_SCENES_PER_SEASON = 12
+# Sentinel-1 days / Sentinel-3 scenes read at once. The reads wait on the network, not the CPU; results do not
+# depend on it (each scene is read on its own and combined in date order). YLD_READ_WORKERS overrides.
+READ_WORKERS = max(1, int(os.environ.get("YLD_READ_WORKERS", "4")))
 S3_LST_OVERPASS = "day"
 S3_LST_MAX_UNCERTAINTY_K = 2.0
 S3_GRID_RES = {"syn": 300, "lfr": 300, "lst": 1000}  # m; coarse products are covariates, never garden maps
