@@ -26,6 +26,7 @@
 \usepackage{listings}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric,shapes.multipart,arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{qrcode}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figures/}}
@@ -1880,5 +1881,12 @@ The WRD-SMS workbooks are the only modelling inputs. Official India Meteorologic
 \includegraphics[width=0.8\linewidth]{rainfall_model_comparison_mae.png}
 \caption{Rainfall hold-out absolute error by model and location.}
 \end{figure}
+
+\par\vspace{1.2cm}
+\begin{center}
+\qrcode[height=2.6cm]{https://github.com/Kr1szz/yld-analysis/tree/main/outputs}\par\vspace{6pt}
+{\small\bfseries Project outputs on GitHub}\par\vspace{2pt}
+{\footnotesize Maps, tables, reports and code: \url{https://github.com/Kr1szz/yld-analysis/tree/main/outputs}}
+\end{center}
 
 \end{document}
