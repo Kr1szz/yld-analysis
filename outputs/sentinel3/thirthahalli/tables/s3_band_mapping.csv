@@ -1,0 +1,11 @@
+s2_band,s3_band,s2_centre_nm,s2_width_nm,s3_centre_nm,s3_width_nm,centre_offset_nm,note
+B02,Oa04,492.4,66,490.0,10.0,-2.4,
+B03,Oa06,559.8,36,560.0,10.0,0.2,
+B04,Oa08,664.6,31,665.0,10.0,0.4,
+B05,Oa11,704.1,15,708.75,10.0,4.65,
+B06,Oa12,740.5,15,753.75,7.5,13.25,Oa13-Oa15 are not in the SYN product; nearest available band
+B07,Oa16,782.8,20,778.75,15.0,-4.05,
+B08,Oa17,832.8,106,865.0,20.0,32.2,S2 B8 is broad; Oa17 is narrow and sits at the B8A position
+B8A,Oa17,864.7,21,865.0,20.0,0.3,shared with B08
+B11,S5,1613.7,91,1613.4,60.0,-0.3,"SLSTR nadir, resampled by SYN to the OLCI grid"
+B12,S6,2202.4,175,2255.7,50.0,53.3,"SLSTR nadir, resampled by SYN to the OLCI grid"
