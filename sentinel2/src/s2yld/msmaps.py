@@ -88,6 +88,13 @@ def grid_figure(nrows: int, ncols: int, title: str, subtitle: str = ""):
     return fig, axes, inset, lax
 
 
+def has_band(path: Path, band: str) -> bool:
+    """True when the composite has a band of that name (GIFAPAR only exists in the OLCI LFR product from 2022)."""
+    import rasterio
+    with rasterio.open(path) as src:
+        return band in src.descriptions
+
+
 def read(path: Path, band: str | None = None):
     import rasterio
     with rasterio.open(path) as src:
@@ -313,13 +320,20 @@ def s3_maps(L, extent, out_dir: Path) -> list[Path]:
                                             "Top: OTCI (terrestrial chlorophyll index); bottom: GIFAPAR (green "
                                             "fraction of absorbed PAR); one scale per row; 300 m cells")
         for r, (b, cmap) in enumerate((("OTCI", "Greens"), ("GIFAPAR", "YlGn"))):
-            arrs = {y: read(p, b) for y, p in lfr.items()}
-            lo, hi = limits([masked(a, m, L) for a, m in arrs.values()])
-            for c, (y, (a, meta)) in enumerate(arrs.items()):
-                im = show(axes[r][c], masked(a, meta, L), meta, cmap=cmap, vmin=lo, vmax=hi)
+            arrs = {y: read(p, b) for y, p in lfr.items() if has_band(p, b)}
+            lo, hi = limits([masked(a, m, L) for a, m in arrs.values()]) if arrs else (None, None)
+            im = None
+            for c, y in enumerate(lfr):
+                if y in arrs:
+                    a, meta = arrs[y]
+                    im = show(axes[r][c], masked(a, meta, L), meta, cmap=cmap, vmin=lo, vmax=hi)
+                else:  # band not in that year's product: an empty, labelled panel instead of a gap in the grid
+                    axes[r][c].text(0.5, 0.5, f"{b} not in the\n{y} product", transform=axes[r][c].transAxes,
+                                    ha="center", va="center", fontsize=9, color=S.MUTED)
                 M.finish_frame(axes[r][c], L, extent, f"{b} {y}", label_taluks=False)
-            cax = lax.inset_axes([0.05, 0.9 - 0.2 * r, 0.8, 0.05])
-            fig.colorbar(im, cax=cax, orientation="horizontal", label=b)
+            if im is not None:
+                cax = lax.inset_axes([0.05, 0.9 - 0.2 * r, 0.8, 0.05])
+                fig.colorbar(im, cax=cax, orientation="horizontal", label=b)
         M.add_locator(inset, L, extent)
         lax.legend(handles=M.boundary_legend_handles(), loc="upper left", bbox_to_anchor=(0, 0.45))
         set_note(fig, S3_NOTE)

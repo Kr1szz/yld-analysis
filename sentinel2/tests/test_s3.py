@@ -159,3 +159,18 @@ def test_process_map_timeout_kills_stuck_items_and_keeps_order():
     # an item that raises gets the marker too, also with a single worker; good items are unaffected
     assert A.process_map(abs, [-3, "x", 4], workers=1, timeout=30, on_timeout="bad", log=lambda m: None) == [3, "bad", 4]
     assert A.process_map(abs, [], timeout=5) == []
+
+
+def test_has_band_reports_missing_lfr_bands(tmp_path):
+    """OLCI LFR composites before 2022 carry no GIFAPAR band; the map must check before reading it."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from s2yld import msmaps
+    path = tmp_path / "s3_lfr_2019_dry.tif"
+    with rasterio.open(path, "w", driver="GTiff", width=2, height=2, count=2, dtype="float32", crs="EPSG:32643",
+                       transform=from_origin(0, 2, 1, 1)) as dst:
+        dst.write(np.ones((2, 2, 2), "float32"))
+        dst.descriptions = ("OTCI", "n_valid_obs")
+    assert msmaps.has_band(path, "OTCI") and not msmaps.has_band(path, "GIFAPAR")
