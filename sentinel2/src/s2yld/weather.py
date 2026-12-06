@@ -76,8 +76,22 @@ def fetch_era5_weather(points: pd.DataFrame, start: str, end: str, out: Path | N
     fewer than 25 days of precipitation data stay missing). Used with the Planetary Computer point table (Phase A), which has no
     weather of its own."""
     out = out or (C.RAW / f"era5_weather_monthly_{C.AOI}.csv")
-    if out.exists():
-        return pd.read_csv(out, parse_dates=["date"])
+    have = pd.read_csv(out, parse_dates=["date"]) if out.exists() else None
+    if have is not None and have.date.min() <= pd.Timestamp(start):
+        return have
+    if have is not None:          # the cache starts later than asked (e.g. a 2018 label baseline): add the months before
+        end = (have.date.min() - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    df = _fetch_era5_points(points, start, end, batch)
+    if have is not None:
+        df = pd.concat([df[df.date < have.date.min()], have], ignore_index=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    df.to_csv(tmp, index=False, float_format="%.4f")
+    tmp.replace(out)
+    return pd.read_csv(out, parse_dates=["date"]) if have is not None else df
+
+
+def _fetch_era5_points(points: pd.DataFrame, start: str, end: str, batch: int) -> pd.DataFrame:
     pts = points.drop_duplicates("point_id")[["point_id", "lon", "lat"]].reset_index(drop=True)
     frames = []
     for i in range(0, len(pts), batch):
@@ -99,10 +113,7 @@ def fetch_era5_weather(points: pd.DataFrame, start: str, end: str, out: Path | N
             m = d.drop(columns="precipitation_sum").resample("MS").mean()
             m["precipitation_sum"] = d["precipitation_sum"].resample("MS").sum(min_count=25)
             frames.append(m.rename(columns=ERA5_DAILY).rename_axis("date").reset_index().assign(point_id=pid))
-    df = pd.concat(frames, ignore_index=True)[["point_id", "date", *C.WEATHER_COLS]]
-    out.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out, index=False, float_format="%.4f")
-    return df
+    return pd.concat(frames, ignore_index=True)[["point_id", "date", *C.WEATHER_COLS]]
 
 
 def require_rainfall_outputs(*paths: Path) -> None:

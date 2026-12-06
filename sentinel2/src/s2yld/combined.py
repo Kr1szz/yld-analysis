@@ -82,10 +82,11 @@ def prepare_inputs(points_path: Path = C.POINTS_CSV, rainfall_path: Path | None 
         # Label construction may inspect the outcome year, predictor construction
         # above may not. Keep the existing project-wide proxy definition.
         outcome = raw[raw.date < pd.Timestamp(C.FINAL_YEAR + 1, 1, 1)]
-        if not {C.BASELINE_YEAR, C.FINAL_YEAR} <= set(outcome.year):
-            raise ValueError("Proxy training requires both 2023 baseline and 2025 outcome observations")
+        if not {C.LABEL_BASE_YEAR, C.FINAL_YEAR} <= set(outcome.year):
+            raise ValueError(f"Proxy training requires both {C.LABEL_BASE_YEAR} baseline and {C.FINAL_YEAR} "
+                             "outcome observations")
         labels, info = derive_labels(clean(outcome))
-        label_source = "proxy: weather-adjusted 2023-to-2025 NDRE decline"
+        label_source = f"proxy: weather-adjusted {C.LABEL_BASE_YEAR}-to-{C.FINAL_YEAR} NDRE decline"
     else:
         from .yld_labels import load_yld_file, match_to_points
         kind, source = load_yld_file(labels_path)

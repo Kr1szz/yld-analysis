@@ -28,10 +28,25 @@ def _table(n=30, seed=0, years=(2023, 2024, 2025, 2026)):
 
 def test_label_years_setter_validates_and_restores():
     with pytest.raises(ValueError):
-        C.set_label_years(2023, 2026)
+        C.set_label_years(2024, 2025)                    # no room for two predictor years before the final year
     with T.label_years(2024, 2026):
-        assert (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR) == (2024, 2025, 2026)
-    assert (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR) == (2023, 2024, 2025)
+        assert (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR, C.LABEL_BASE_YEAR) == (2024, 2025, 2026, 2024)
+    with T.label_years(2018, 2025):                      # long label: 2018-to-2025 change, predictors 2023 and 2024
+        assert (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR, C.LABEL_BASE_YEAR) == (2023, 2024, 2025, 2018)
+        assert C.run_tag() == "gee_labels_2018_2025"
+    assert (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR, C.LABEL_BASE_YEAR) == (2023, 2024, 2025, 2023)
+    assert C.run_tag() == ""
+
+
+def test_long_label_uses_the_label_base_year_and_two_year_predictors():
+    from s2yld.features import classification_features, clean
+    from s2yld.labels import derive_labels
+    df = clean(_table(years=(2018, 2023, 2024, 2025)))
+    with T.label_years(2018, 2025):
+        lab, _ = derive_labels(df)
+        X = classification_features(df[df.year.isin([2023, 2024])])
+    assert "NDVI_2018" in lab and "NDRE_2025" in lab and "NDRE_2023" not in lab
+    assert "dNDRE_23_24" in X and not any("2018" in c or "2025" in c for c in X.columns)
 
 
 def test_default_feature_names_unchanged():
@@ -83,3 +98,24 @@ def test_consistency_flags_material_disagreement():
     c = cons.set_index("variable")
     assert bool(c.loc["NDRE", "material"]) and not bool(c.loc["B8", "material"])
     assert c.loc["B8", "r"] == pytest.approx(1.0) and c.loc["NDRE", "bias_pc_minus_gee"] == pytest.approx(0.2)
+
+
+def test_era5_cache_is_extended_backwards_once(monkeypatch, tmp_path):
+    from s2yld import weather as W
+    pts = pd.DataFrame({"point_id": ["a", "b"], "lon": [75.2, 75.3], "lat": [13.4, 13.5]})
+    calls = []
+
+    def fake(points, start, end, batch):
+        calls.append((start, end))
+        dates = pd.date_range(start, end, freq="MS")
+        return pd.DataFrame([{"point_id": p, "date": d, **{c: 1.0 for c in C.WEATHER_COLS}}
+                             for p in points.point_id for d in dates])
+    monkeypatch.setattr(W, "_fetch_era5_points", fake)
+    out = tmp_path / "era5.csv"
+    a = W.fetch_era5_weather(pts, "2023-01-01", "2023-12-31", out=out)
+    assert calls == [("2023-01-01", "2023-12-31")] and len(a) == 24
+    assert len(W.fetch_era5_weather(pts, "2023-01-01", "2023-12-31", out=out)) == 24 and len(calls) == 1  # cached
+    b = W.fetch_era5_weather(pts, "2018-01-01", "2023-12-31", out=out)
+    assert calls[-1] == ("2018-01-01", "2022-12-31")   # only the missing earlier months are fetched
+    assert len(b) == 2 * 72 and not b.duplicated(["point_id", "date"]).any()
+    assert len(W.fetch_era5_weather(pts, "2018-01-01", "2023-12-31", out=out)) == 144 and len(calls) == 2

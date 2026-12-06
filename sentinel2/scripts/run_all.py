@@ -112,7 +112,9 @@ def step_train(args, inside):
     if C.POINT_SOURCE == "pc":  # Phase A: the Planetary Computer table (never mixed with the GEE export)
         from s2yld.temporal import pc_points
         df = clean(pc_points())
-        df = df[df.year <= C.FINAL_YEAR]
+        # label base year to final year only: the table also holds 2018-2022, which must not enter (and change)
+        # the weather adjustment of a 2023-to-2025 run
+        df = df[df.year.between(C.LABEL_BASE_YEAR, C.FINAL_YEAR)]
     else:
         df = clean(load_points())
     labels, info = derive_labels(df)
