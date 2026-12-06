@@ -667,11 +667,25 @@ function table(s, rows, o) {
   // ================================================================ 23. Thank you + QR (last slide)
   s = pres.addSlide({ masterName: "RVCE_CLOSING", sectionTitle: "Conclusion" });
   s.addText("Thank you", { placeholder: "title" });
-  s.addText("Questions and discussion", { placeholder: "body" });
+  s.addText("Acknowledgements", { placeholder: "body" });
+  // as in the project report's acknowledgement
+  const ack = [
+    ["Dr. Andhe Dharani", "Professor, Department of MCA, RVCE (internal guide)"],
+    ["Dr. Vijayalakshmi M N", "Associate Professor, AI & ML, CoE RVCE-BOSTON (external guide)"],
+    ["Dr. Jasmine K S", "Associate Professor & Director, Department of MCA, RVCE"],
+    ["Dr. Murali Gopal", "Principal Scientist, ICAR-CPCRI, Kasaragod"],
+    ["Dr. Ramasubromaniam S", "Scientist, Regional Remote Sensing Centre – South, NRSC"],
+    ["Mr. Varun K J", "Senior Assistant Director, Department of Horticulture, Udupi"],
+    ["BOSTON-RVCE Centre of Excellence", "in AI Research and Business Solutions"],
+  ];
+  s.addText(ack.flatMap(([who, role], i) => [
+    { text: who, options: { bold: true, color: C.background1 } },
+    { text: "  " + role, options: { color: C.background2, breakLine: i < ack.length - 1 } },
+  ]), T({ x: MX, y: 3.95, w: 8.1, h: 1.95, fontSize: 13, paraSpaceAfter: 3, objectName: "Acknowledgements" }));
   s.addText([
     { text: "Akash Gurusiddappa Bhagoji  ·  Anmol Jain P  ·  Gopal Krishna J S  ·  Hemanth S", options: { breakLine: true } },
-    { text: "Department of MCA, RV College of Engineering, Bengaluru", options: { color: C.background2, fontSize: 13 } },
-  ], T({ x: MX, y: 4.55, w: 7.8, h: 0.8, fontSize: 15, color: C.background1, paraSpaceAfter: 4, objectName: "Team footer" }));
+    { text: "Department of MCA, RV College of Engineering, Bengaluru", options: { color: C.background2, fontSize: 12 } },
+  ], T({ x: MX, y: 6.15, w: 8.1, h: 0.7, fontSize: 14, color: C.accent2, paraSpaceAfter: 2, objectName: "Team footer" }));
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 9.1, y: 1.65, w: 3.4, h: 3.4, rectRadius: 0.12, fill: { color: C.background1 },
     line: { color: C.accent2, width: 2 }, objectName: "QR tile" });
   s.addImage({ path: A("qr_outputs.png"), x: 9.3, y: 1.85, w: 3.0, h: 3.0, altText: "QR code linking to the project outputs on GitHub", objectName: "QR code" });
@@ -679,7 +693,7 @@ function table(s, rows, o) {
   s.addText("Maps, tables, reports and code on GitHub", T({ x: 8.7, y: 5.55, w: 4.2, h: 0.3, fontSize: 13, color: C.background2, align: "center", objectName: "QR sub-caption" }));
   s.addText("github.com/Kr1szz/yld-analysis/tree/main/outputs", T({ x: 8.5, y: 5.9, w: 4.6, h: 0.3, fontSize: 12, color: C.accent2,
     align: "center", hyperlink: { url: OUTPUTS_URL }, objectName: "QR link" }));
-  s.addNotes("Thank the panel and invite questions. The QR code opens the outputs folder of the project repository on GitHub: maps, tables, reports and code.");
+  s.addNotes("Thank the guides, the Department and the domain experts from ICAR-CPCRI, RRSC-South and the Department of Horticulture, then invite questions. The QR code opens the outputs folder of the project repository on GitHub: maps, tables, reports and code.");
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);
