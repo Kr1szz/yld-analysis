@@ -397,17 +397,19 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
     # they are combined in item order below, so the composite does not depend on the number of workers
     from .ancillary import process_map
     jobs = [(it, key, bbox_lonlat, not counts_only) for it in items]
-    for it, sc in zip(items, process_map(_read_scene_job, jobs)):
+    for it, sc in zip(items, process_map(_read_scene_job, jobs, timeout=C.S3_SCENE_TIMEOUT, on_timeout=_FAILED, log=log)):
         if _failed(sc):
             failed.append(it)
         else:
             scenes[it.id] = sc
-    for it in failed:  # second pass, after the other scenes: outages are usually over by then
-        try:
-            scenes[it.id] = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log,
-                                   what=it.id)
-        except Exception as exc:  # noqa: BLE001
-            log(f"  {key} {it.id}: unreadable, skipped ({exc!s:.80})")
+    # second pass, after the other scenes (outages are usually over by then), one at a time and still time-limited
+    retry_jobs = [(it, key, bbox_lonlat, not counts_only) for it in failed]
+    for it, sc in zip(failed, process_map(_read_scene_job, retry_jobs, workers=1, timeout=C.S3_SCENE_TIMEOUT,
+                                          on_timeout=_FAILED, log=log)):
+        if _failed(sc):
+            log(f"  {key} {it.id}: unreadable, skipped")
+        else:
+            scenes[it.id] = sc
     for it in items:
         if it.id not in scenes:
             continue
@@ -500,7 +502,8 @@ def lst_point_monthly(points: pd.DataFrame, years=C.YEARS, per_month: int = 4, l
         per_scene = []
 
         from .ancillary import process_map   # separate processes: h5py serialises threads; in item order
-        for sc in process_map(_read_scene_job, [(it, "lst", bbox, True) for it in items]):
+        for sc in process_map(_read_scene_job, [(it, "lst", bbox, True) for it in items],
+                              timeout=C.S3_SCENE_TIMEOUT, on_timeout=_FAILED, log=log):
             if sc is None or _failed(sc):
                 continue
             ok = valid_mask("lst", sc["flags"], None, sc["values"]) & is_day(sc["flags"])

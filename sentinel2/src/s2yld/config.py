@@ -171,6 +171,9 @@ S3_MAX_SCENES_PER_SEASON = 12
 # Sentinel-1 days / Sentinel-3 scenes read at once. The reads wait on the network, not the CPU; results do not
 # depend on it (each scene is read on its own and combined in date order). YLD_READ_WORKERS overrides.
 READ_WORKERS = max(1, int(os.environ.get("YLD_READ_WORKERS", "4")))
+# Wall-clock limit for one Sentinel-3 scene read, network retries included (their waits add up to 14 min). A
+# read stuck past it is killed and the scene is retried once after the others, then skipped. YLD_S3_SCENE_TIMEOUT.
+S3_SCENE_TIMEOUT = float(os.environ.get("YLD_S3_SCENE_TIMEOUT", "1200"))
 S3_LST_OVERPASS = "day"
 S3_LST_MAX_UNCERTAINTY_K = 2.0
 S3_GRID_RES = {"syn": 300, "lfr": 300, "lst": 1000}  # m; coarse products are covariates, never garden maps

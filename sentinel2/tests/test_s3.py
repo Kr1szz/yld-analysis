@@ -146,3 +146,16 @@ def test_s3_scene_job_reports_failure_instead_of_raising(monkeypatch):
     monkeypatch.setattr("time.sleep", lambda s: None)        # the retry waits are default arguments
     monkeypatch.setattr("s2yld.imagery.forget_token", lambda *a, **k: None)
     assert S3._failed(S3._read_scene_job((SimpleNamespace(id="x"), "syn", (0, 0, 1, 1), True)))
+
+
+def test_process_map_timeout_kills_stuck_items_and_keeps_order():
+    import time
+
+    from s2yld import ancillary as A
+    t0 = time.monotonic()
+    # one item sleeps past the limit: killed and marked; the others still come back in input order
+    out = A.process_map(time.sleep, [0, 30, 0], workers=2, timeout=2, on_timeout="stuck", log=lambda m: None)
+    assert out == [None, "stuck", None] and time.monotonic() - t0 < 20
+    # an item that raises gets the marker too, also with a single worker; good items are unaffected
+    assert A.process_map(abs, [-3, "x", 4], workers=1, timeout=30, on_timeout="bad", log=lambda m: None) == [3, "bad", 4]
+    assert A.process_map(abs, [], timeout=5) == []

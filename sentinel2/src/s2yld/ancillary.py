@@ -225,17 +225,87 @@ def parallel_map(fn, items, workers: int | None = None) -> list:
         return list(ex.map(fn, items))
 
 
-def process_map(fn, items, workers: int | None = None) -> list:
+def process_map(fn, items, workers: int | None = None, timeout: float | None = None,
+                on_timeout=None, log=print) -> list:
     """``[fn(x) for x in items]`` in up to ``workers`` separate processes (default ``C.READ_WORKERS``), for reads
     that hold a global lock (h5py serialises every HDF5 call, so threads do not overlap). ``fn`` must be a
-    module-level function and its arguments and results picklable. Results come back in input order."""
-    from concurrent.futures import ProcessPoolExecutor
+    module-level function and its arguments and results picklable. Results come back in input order.
+
+    With ``timeout`` (seconds), every item runs in its own process, even with one worker, and an item still
+    running after ``timeout`` is killed and gets ``on_timeout`` as its result, as does an item that raises or whose
+    process dies without a result (logged, not raised). A read stuck inside HDF5 or a socket cannot be interrupted from Python, so killing
+    the process is the only way to stop it holding up the rest."""
     items = list(items)
     workers = C.READ_WORKERS if workers is None else workers
+    if timeout is not None and items:
+        return _process_map_timed(fn, items, max(1, workers), timeout, on_timeout, log)
+    from concurrent.futures import ProcessPoolExecutor
     if workers <= 1 or len(items) <= 1:
         return [fn(x) for x in items]
     with ProcessPoolExecutor(max_workers=min(workers, len(items))) as ex:
         return list(ex.map(fn, items))
+
+
+def _timed_child(fn, x, conn) -> None:
+    try:
+        conn.send((True, fn(x)))
+    except BaseException as exc:  # noqa: BLE001 - reported to the parent, which decides
+        try:
+            conn.send((False, repr(exc)))
+        except Exception:  # noqa: BLE001 - unpicklable or closed: the parent sees EOF
+            pass
+    finally:
+        conn.close()
+
+
+def _process_map_timed(fn, items: list, workers: int, timeout: float, on_timeout, log) -> list:
+    """``process_map`` with a wall-clock limit per item: one process per item, at most ``workers`` at once."""
+    import multiprocessing as mp
+    import time
+    from multiprocessing.connection import wait
+
+    ctx = mp.get_context("forkserver")
+    results: list = [on_timeout] * len(items)
+    todo = list(range(len(items)))[::-1]
+    running: dict = {}  # parent end of the pipe -> (index, process, start time)
+    try:
+        while todo or running:
+            while todo and len(running) < workers:
+                i = todo.pop()
+                parent, child = ctx.Pipe(duplex=False)
+                p = ctx.Process(target=_timed_child, args=(fn, items[i], child), daemon=True)
+                p.start()
+                child.close()
+                running[parent] = (i, p, time.monotonic())
+            for conn in wait(list(running), timeout=1.0):
+                i, p, _ = running.pop(conn)
+                try:
+                    ok, value = conn.recv()
+                except (EOFError, OSError):
+                    ok, value = False, f"worker exited with code {p.exitcode} and no result"
+                conn.close()
+                p.join(5)
+                if p.is_alive():
+                    p.kill()
+                    p.join()
+                if ok:
+                    results[i] = value
+                else:
+                    log(f"  item {i + 1}/{len(items)} failed in its worker: {value!s:.120}")
+            now = time.monotonic()
+            for conn, (i, p, t0) in list(running.items()):
+                if now - t0 > timeout:
+                    log(f"  item {i + 1}/{len(items)} still running after {timeout:.0f} s: worker killed")
+                    p.kill()
+                    p.join()
+                    conn.close()
+                    del running[conn]
+    finally:
+        for conn, (_, p, _) in running.items():
+            p.kill()
+            p.join()
+            conn.close()
+    return results
 
 
 def _s1_cached_day(day, raw_items, grid: dict, res: float, cache: Path) -> Path | None:
