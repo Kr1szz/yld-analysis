@@ -1,0 +1,5 @@
+sensor,resolution_m,cells_with_arecanut,pure_cell_share,mean_arecanut_fraction,s1_enl_composite,s1_enl_after_3x3,enl_note
+S2,10,5609188,1.0,1.0,14.665671669856657,40.29731613846849,"from the 20 m seasonal median composite (multi-temporal), not single scenes"
+S1 (seasonal composite),20,1757027,0.5786507549400208,0.7983817740611461,14.665671669856657,40.29731613846849,"from the 20 m seasonal median composite (multi-temporal), not single scenes"
+S3 SYN/LFR,300,12850,0.05463035019455253,0.48477850562501185,14.665671669856657,40.29731613846849,"from the 20 m seasonal median composite (multi-temporal), not single scenes"
+S3 LST,1000,1246,0.0,0.4531460644266768,14.665671669856657,40.29731613846849,"from the 20 m seasonal median composite (multi-temporal), not single scenes"
