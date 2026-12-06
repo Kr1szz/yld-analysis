@@ -1,0 +1,4 @@
+sensor,months_with_obs_annual,months_with_obs_dry,months_with_obs_monsoon,longest_gap_days,mean_taluk_valid_share,platforms,scenes_used,note
+S2,0.9158878504672897,1.0,0.75,91.3,0.7855065420560747,"S2A,S2B,S2C",,
+S1,,,,,,"SENTINEL-1A,SENTINEL-1B,SENTINEL-1A,SENTINEL-1A,SENTINEL-1D",,
+S3 SYN,0.21495327102803738,0.0,0.6388888888888888,517.5,,"SENTINEL-3A,SENTINEL-3B",96.0,scenes capped at the clearest per season; months outside built seasons not sampled
