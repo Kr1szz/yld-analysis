@@ -37,7 +37,7 @@ def derive_labels(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     per = season.groupby(["point_id", "year"]).agg(
         resid=("NDRE_resid", "median"), NDRE=("NDRE", "median"), NDVI=("NDVI", "median"),
         NDMI=("NDMI", "median")).unstack("year")
-    b, f = C.BASELINE_YEAR, C.FINAL_YEAR
+    b, f = C.LABEL_BASE_YEAR, C.FINAL_YEAR
     lab = pd.DataFrame(index=per.index)
     lab[f"NDVI_{b}"] = per[("NDVI", b)]
     lab[f"NDRE_{b}"] = per[("NDRE", b)]

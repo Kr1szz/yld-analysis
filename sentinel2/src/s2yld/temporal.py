@@ -46,12 +46,12 @@ def out_dir(kind: str | None = None) -> Path:
 
 @contextmanager
 def label_years(base: int, final: int):
-    old = (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR)
+    old = (C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR, C.LABEL_BASE_YEAR)
     C.set_label_years(base, final)
     try:
         yield
     finally:
-        C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR = old
+        C.BASELINE_YEAR, C.MID_YEAR, C.FINAL_YEAR, C.LABEL_BASE_YEAR = old
 
 
 # ----------------------------------------------------------------------------- data
@@ -61,7 +61,7 @@ def pc_points(end: str = "2026-11-30") -> pd.DataFrame:
     from .pcpoints import table_path
     from .weather import fetch_era5_weather
     pc = pd.read_csv(table_path(), parse_dates=["date"])
-    wx = fetch_era5_weather(pc, "2023-01-01", end)
+    wx = fetch_era5_weather(pc, f"{min(2023, int(pc.year.min()))}-01-01", end)   # 2023 onward as before; earlier when the table has it
     pc = pc.merge(wx, on=["point_id", "date"], how="left", validate="one_to_one")
     pc = pc[pc.n_obs > 0]
     cols = ["point_id", "date", "year", "month", "lon", "lat", *C.POINT_BANDS, *C.PDF_INDEX_COLS, *C.WEATHER_COLS,

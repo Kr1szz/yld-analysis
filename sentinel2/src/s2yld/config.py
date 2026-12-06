@@ -216,16 +216,19 @@ COORD_DECIMALS = 6
 LABEL_SEASON_MONTHS = (1, 2, 3, 4, 5, 10, 11, 12)
 BASELINE_YEAR, MID_YEAR, FINAL_YEAR = 2023, 2024, 2025
 DEFAULT_LABEL_YEARS = (BASELINE_YEAR, FINAL_YEAR)
+LABEL_BASE_YEAR = BASELINE_YEAR  # start of the label change; BASELINE_YEAR / MID_YEAR are the predictor years
 
 
 def set_label_years(base: int, final: int) -> None:
-    """Proxy-label years (Improvements, Phase A): label = change from ``base`` to ``final``; predictors are the two
-    years before ``final``, so ``base`` must be ``final - 2``. Read at call time by labels.derive_labels and
-    features.classification_features; the default (2023, 2025) is the published setting."""
-    global BASELINE_YEAR, MID_YEAR, FINAL_YEAR
-    if final - base != 2:
-        raise ValueError(f"label years must be two years apart (predictors = the two years before {final})")
-    BASELINE_YEAR, MID_YEAR, FINAL_YEAR = base, final - 1, final
+    """Proxy-label years (Improvements, Phase A): label = change from ``base`` to ``final``; predictors are always
+    the two years before ``final`` (BASELINE_YEAR, MID_YEAR), so ``base`` must be ``final - 2`` or earlier, e.g.
+    (2018, 2025): label = 2018-to-2025 decline, predictors 2023 and 2024. Read at call time by
+    labels.derive_labels and features.classification_features; the default (2023, 2025) is the published setting."""
+    global BASELINE_YEAR, MID_YEAR, FINAL_YEAR, LABEL_BASE_YEAR
+    if final - base < 2:
+        raise ValueError(f"the label base year must be at least two years before {final} "
+                         f"(predictors = the two years before {final})")
+    BASELINE_YEAR, MID_YEAR, FINAL_YEAR, LABEL_BASE_YEAR = final - 2, final - 1, final, base
 
 
 POINT_SOURCE = "gee"  # "pc": the Planetary Computer point table (Phase A), never mixed with the GEE export
@@ -238,8 +241,8 @@ def run_tag() -> str:
     """'' for the published setting. Otherwise e.g. 'pc_labels_2024_2026' (outputs/temporal/<taluk>/<tag>/) or
     'cv_range' (outputs/evaluation/<taluk>/<tag>/); both parts are joined when both are set."""
     parts = []
-    if (BASELINE_YEAR, FINAL_YEAR) != DEFAULT_LABEL_YEARS or POINT_SOURCE != "gee":
-        parts.append(f"{POINT_SOURCE}_labels_{BASELINE_YEAR}_{FINAL_YEAR}")
+    if (LABEL_BASE_YEAR, FINAL_YEAR) != DEFAULT_LABEL_YEARS or POINT_SOURCE != "gee":
+        parts.append(f"{POINT_SOURCE}_labels_{LABEL_BASE_YEAR}_{FINAL_YEAR}")
     if CV_BLOCKS != "kmeans":
         parts.append(f"cv_{CV_BLOCKS}")
     return "_".join(parts)
