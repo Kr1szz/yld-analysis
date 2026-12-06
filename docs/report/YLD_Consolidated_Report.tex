@@ -1,7 +1,7 @@
 % =====================================================================
 %  Spotting Yellow Leaf Disease from Space -- Consolidated Project Report
 %  Rainfall analysis, Sentinel-2 arecanut and YLD mapping, and rainfall-
-%  satellite fusion for Sringeri and Sulya taluks, Karnataka (MCA project)
+%  satellite fusion for Sringeri, Sulya, Koppa and Tirthahalli taluks, Karnataka (MCA project)
 %
 %  Build:   tectonic YLD_Consolidated_Report.tex
 %           (or pdflatex, run twice for contents and cross-references)
@@ -89,9 +89,9 @@
 \vspace{0.6cm}
 {\LARGE\bfseries Spotting Yellow Leaf Disease from Space\par}
 \vspace{0.3cm}
-{\large Rainfall Analytics, Satellite-Based Mapping of Arecanut Plantations and Early Detection of Yellow Leaf Disease in Sringeri and Sulya Taluks, Karnataka\par}
+{\large Rainfall Analytics, Satellite-Based Mapping of Arecanut Plantations and Early Detection of Yellow Leaf Disease in Sringeri, Sulya, Koppa and Tirthahalli Taluks, Karnataka\par}
 \vspace{0.3cm}
-{\normalsize Consolidated Report: Rainfall, Sentinel-2 and Fusion Stages\par}
+{\normalsize Consolidated Report: Rainfall, Sentinel-2, Fusion and Monitoring, 2018--2026\par}
 \vspace{1.2cm}
 {\normalsize Submitted in partial fulfilment of the requirements for the award of the degree of\par}
 {\large\bfseries Master of Computer Applications\par}
@@ -99,16 +99,18 @@
 {\normalsize Submitted by\par}
 \vspace{0.2cm}
 \begin{tabular}{ll}
-Akash Gurusiddappa Bhagoji & [USN] \\
-Anmol Jain P & [USN] \\
-Gopal Krishna & [USN] \\
-Hemanth & [USN] \\
+Akash Gurusiddappa Bhagoji & 1RV25MC006 \\
+Anmol Jain P & 1RV25MC015 \\
+Gopal Krishna J S & 1RV25MC033 \\
+Hemanth S & 1RV25MC040 \\
 \end{tabular}
 \vspace{1.0cm}
 
 {\normalsize Under the guidance of\par}
-{\normalsize [Guide Name], [Designation]\par}
-{\normalsize Department of MCA, RV College of Engineering\par}
+{\normalsize Dr. Andhe Dharani, Professor, Department of MCA, RV College of Engineering\par}
+\vspace{0.2cm}
+{\normalsize Dr. Vijayalakshmi M N, Associate Professor, Department of AI \& ML,\par}
+{\normalsize Centre of Excellence in RVCE-BOSTON -- AI Research and Business Solutions\par}
 \vfill
 {\normalsize Bengaluru -- 560059\par}
 {\normalsize Academic Year [20XX--20XX]\par}
@@ -117,13 +119,13 @@ Hemanth & [USN] \\
 % ---------------- certificate ------------------------------------------
 \chapter*{Certificate}
 \addcontentsline{toc}{chapter}{Certificate}
-This is to certify that the project work entitled \textbf{``Spotting Yellow Leaf Disease from Space: Rainfall Analytics, Satellite-Based Mapping of Arecanut Plantations and Early Detection of Yellow Leaf Disease in Sringeri and Sulya Taluks, Karnataka''} has been carried out by Akash Gurusiddappa Bhagoji, Anmol Jain P, Gopal Krishna and Hemanth, bona fide students of RV College of Engineering, in partial fulfilment of the requirements for the award of the degree of Master of Computer Applications during the academic year [20XX--20XX]. The project report has been approved as it satisfies the academic requirements prescribed for the said degree.
+This is to certify that the project work entitled \textbf{``Spotting Yellow Leaf Disease from Space: Rainfall Analytics, Satellite-Based Mapping of Arecanut Plantations and Early Detection of Yellow Leaf Disease in Sringeri, Sulya, Koppa and Tirthahalli Taluks, Karnataka''} has been carried out by Akash Gurusiddappa Bhagoji (1RV25MC006), Anmol Jain P (1RV25MC015), Gopal Krishna J S (1RV25MC033) and Hemanth S (1RV25MC040), bona fide students of RV College of Engineering, in partial fulfilment of the requirements for the award of the degree of Master of Computer Applications during the academic year [20XX--20XX]. The project report has been approved as it satisfies the academic requirements prescribed for the said degree.
 
 \vspace{2.5cm}
 \noindent\begin{tabularx}{\textwidth}{XXX}
 \rule{4cm}{0.4pt} & \rule{4cm}{0.4pt} & \rule{4cm}{0.4pt}\\
 Signature of Guide & Signature of HoD & Signature of Principal\\
-{[Guide Name]} & {[HoD Name]} & {[Principal Name]}\\
+{Dr. Andhe Dharani} & {[HoD Name]} & {[Principal Name]}\\
 \end{tabularx}
 
 \vspace{2cm}
@@ -137,7 +139,7 @@ Name of the Examiners & Signature with Date\\[12pt]
 % ---------------- declaration ------------------------------------------
 \chapter*{Declaration}
 \addcontentsline{toc}{chapter}{Declaration}
-We, the undersigned students of the Department of Master of Computer Applications, RV College of Engineering, Bengaluru, hereby declare that the project work entitled \textbf{``Spotting Yellow Leaf Disease from Space''} has been carried out by us under the guidance of [Guide Name] and submitted in partial fulfilment of the requirements for the award of the degree of Master of Computer Applications. The results embodied in this report have not been submitted to any other university or institution for the award of any degree or diploma.
+We, the undersigned students of the Department of Master of Computer Applications, RV College of Engineering, Bengaluru, hereby declare that the project work entitled \textbf{``Spotting Yellow Leaf Disease from Space''} has been carried out by us under the guidance of Dr. Andhe Dharani and Dr. Vijayalakshmi M N and submitted in partial fulfilment of the requirements for the award of the degree of Master of Computer Applications. The results embodied in this report have not been submitted to any other university or institution for the award of any degree or diploma.
 
 \vspace{2cm}
 \noindent Place: Bengaluru\\
@@ -147,27 +149,29 @@ Date: \rule{3cm}{0.4pt}
 \noindent\begin{tabular}{ll}
 Akash Gurusiddappa Bhagoji & \rule{4cm}{0.4pt}\\[10pt]
 Anmol Jain P & \rule{4cm}{0.4pt}\\[10pt]
-Gopal Krishna & \rule{4cm}{0.4pt}\\[10pt]
-Hemanth & \rule{4cm}{0.4pt}\\
+Gopal Krishna J S & \rule{4cm}{0.4pt}\\[10pt]
+Hemanth S & \rule{4cm}{0.4pt}\\
 \end{tabular}
 
 % ---------------- acknowledgement ------------------------------------------
 \chapter*{Acknowledgement}
 \addcontentsline{toc}{chapter}{Acknowledgement}
-We express our sincere gratitude to [Guide Name], Department of MCA, RV College of Engineering, for continuous guidance and encouragement throughout this project. We thank [HoD Name], Head of the Department of MCA, and [Principal Name], Principal, RV College of Engineering, for providing the facilities and the opportunity to carry out this work.
+We express our sincere gratitude to our guide Dr. Andhe Dharani, Professor, Department of MCA, and to Dr. Vijayalakshmi M N, Associate Professor, Department of AI \& ML and Centre of Excellence in RVCE-BOSTON -- AI Research and Business Solutions, RV College of Engineering, for continuous guidance and encouragement throughout this project. We thank Dr. Murali Gopal (Principal Scientist, ICAR-CPCRI, Kasaragod), Dr. Ramasubromaniam S (Scientist, RRSC-South, NRSC) and Mr. Varun K J (Senior Assistant Director, Department of Horticulture, Udupi) for their expert guidance. We thank [HoD Name], Head of the Department of MCA, and [Principal Name], Principal, RV College of Engineering, for providing the facilities and the opportunity to carry out this work.
 
-We acknowledge the free and open data that made this work possible: the rain-gauge records of the Karnataka Water Resources Department published through the Karnataka WRIS portal, the Copernicus Sentinel-2 and Sentinel-1 missions of the European Space Agency, Microsoft Planetary Computer for cloud-optimised access, the ERA5 reanalysis of ECMWF, the geoBoundaries project, ESA WorldCover, the Copernicus DEM and the OpenStreetMap contributors. The methodology and cartography were informed by the \emph{Coffee Plantation Atlas of India} published by NRSC/ISRO and the Coffee Board. Finally, we thank our families and friends for their support.
+We acknowledge the free and open data that made this work possible: the rain-gauge records of the Karnataka Water Resources Department published through the Karnataka WRIS portal, the Copernicus Sentinel-2 and Sentinel-1 missions of the European Space Agency, Microsoft Planetary Computer for cloud-optimised access, the ERA5 reanalysis of ECMWF, the CHIRPS rainfall record of the Climate Hazards Center, the Copernicus Sentinel-3 mission, the geoBoundaries project, ESA WorldCover, the Copernicus DEM and the OpenStreetMap contributors. The methodology and cartography were informed by the \emph{Coffee Plantation Atlas of India} published by NRSC/ISRO and the Coffee Board. Finally, we thank our families and friends for their support.
 
 % ---------------- abstract ------------------------------------------
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-Yellow Leaf Disease (YLD), caused by a phytoplasma, can reduce arecanut (\emph{Areca catechu}) yield by roughly half within three years of infection, and field surveys in Sringeri and Koppa villages have recorded incidence between 87\% and 96\%. Ground surveys inspect only a handful of gardens, so wide-area monitoring is missing. This project builds a reproducible, Python-only system for Sringeri (Chikkamagaluru district) and Sulya (Dakshina Kannada district) taluks of Karnataka, organised in three stages that run with one command.
+Yellow Leaf Disease (YLD), caused by a phytoplasma, can reduce arecanut (\emph{Areca catechu}) yield by roughly half within three years of infection, and field surveys in Sringeri and Koppa villages have recorded incidence between 87\% and 96\%. Ground surveys inspect only a handful of gardens, so wide-area monitoring is missing. This project builds a reproducible, Python-only system for Sringeri and Koppa (Chikkamagaluru district), Sulya (Dakshina Kannada district) and Tirthahalli (Shivamogga district) taluks of Karnataka, organised in three stages that run with one command and extended with a monthly monitoring service for 2018--2026.
 
 The \emph{rainfall stage} cleans the Karnataka WRD-SMS monthly rain-gauge records for 2021--2026 without imputing missing months, builds calendar-aligned lag and accumulation features, and evaluates Random Forest and RBF Support Vector Regression on a strictly chronological 12-month hold-out. The \emph{Sentinel-2 stage} (i) parses a Google Earth Engine export of 2{,}624 point-month observations at 100 sample points (2023--2025), (ii) builds cloud-masked Sentinel-2 Level-2A median composites from Microsoft Planetary Computer, calibrated against the Earth Engine values ($r = 0.90$--$0.97$ for all six bands), (iii) computes the 15 vegetation indices of the project specification, (iv) maps arecanut plantations into four land-cover classes with Random Forest, Support Vector Machine and AdaBoost classifiers trained on rule-based weak labels and graded by confidence, following the methodology of the NRSC Coffee Plantation Atlas, (v) derives weather-adjusted YLD-risk labels and trains Random Forest, SVM and AdaBoost classifiers and regressors, and (vi) produces atlas-style maps with district and taluk borders, False Colour Composites, risk-priority maps and acreage statistics. The \emph{fusion stage} refits a rainfall forecaster before every January--April month of 2023 and 2024 using only earlier observations, summarises how each garden's NDRE, NDMI and NDVI co-vary with those forecasts in six features, and compares YLD classifiers with and without them on identical spatial folds.
 
-The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}529~ha (33.8\%) of Sulya under arecanut (high and moderate confidence), with a stated uncertainty range; a stratified labelling kit and a design-based accuracy estimator (Olofsson et al., 2014) are provided to convert this into an accuracy-assessed estimate. Random Forest forecasts monthly rainfall with a hold-out MAE of 253~mm at Sringeri and 203~mm at Sulya, ahead of seasonal-naive and persistence baselines. Next-month NDRE forecasting with Random Forest achieves a hold-out MAE of 0.0281 ($R^2 = 0.78$), 13\% better than persistence; adding gauge-rainfall features does not improve it (0.0287). Satellite-only classification of proxy YLD-risk labels reaches $\kappa = 0.22$ under repeated blocked spatial validation. In a paired, leakage-free fusion experiment on 72 points with bootstrap intervals, McNemar tests and a shuffled-rainfall control, rainfall forecasts add no measurable skill (Random Forest $\Delta\kappa = +0.01$, 95\% CI $-0.11$ to $0.11$; permutation $p = 0.35$); an earlier single-split gain did not survive these checks. Month-by-month animations of NDVI, NDRE, false colour, relative YLD-like decline and rainfall are produced for both taluks. All values remain well short of the target $\kappa \ge 0.80$, which identifies field-verified labels as the critical next step. The report documents the system design, the mathematical foundations with proofs, the mapping and polygon techniques, the classification categories, and the testing of the system.
+The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}529~ha (33.8\%) of Sulya under arecanut (high and moderate confidence), with a stated uncertainty range; a stratified labelling kit and a design-based accuracy estimator (Olofsson et al., 2014) are provided to convert this into an accuracy-assessed estimate. Random Forest forecasts monthly rainfall with a hold-out MAE of 253~mm at Sringeri and 203~mm at Sulya, ahead of seasonal-naive and persistence baselines. Next-month NDRE forecasting with Random Forest achieves a hold-out MAE of 0.0281 ($R^2 = 0.78$), 13\% better than persistence; adding gauge-rainfall features does not improve it (0.0287). Satellite-only classification of proxy YLD-risk labels reaches $\kappa = 0.22$ under repeated blocked spatial validation. In a paired, leakage-free fusion experiment on 72 points with bootstrap intervals, McNemar tests and a shuffled-rainfall control, rainfall forecasts add no measurable skill (Random Forest $\Delta\kappa = +0.01$, 95\% CI $-0.11$ to $0.11$; permutation $p = 0.35$); an earlier single-split gain did not survive these checks. Month-by-month animations of NDVI, NDRE, false colour, relative YLD-like decline and rainfall are produced for both taluks. All values remain well short of the target $\kappa \ge 0.80$, which identifies field-verified labels as the critical next step.
 
-\noindent\textbf{Keywords:} Arecanut, Yellow Leaf Disease, Sentinel-2, rainfall forecasting, data fusion, time-series validation, False Colour Composite, vegetation indices, NDRE, Random Forest, SVM, AdaBoost, plantation mapping, stratified accuracy assessment.
+Applied unchanged to all four taluks for January 2018 -- November 2026, the system maps 110{,}905~ha of arecanut (37\% of 299{,}137~ha, in 63{,}535 garden units), with plantation classifiers agreeing with the weak labels at $\kappa = 0.86$--$0.93$. A persistent YLD-like decline layer, from robust $z$-scores of the NDRE change against the same month of 2018, grew from 2{,}816~ha in November 2021 to 4{,}698~ha in November 2026 (3.9\% of arecanut, +67\%), rising in every taluk; a monthly monitor ranks the gardens to visit with coordinates. Against CHIRPS rainfall since 1991, none of 170 rainfall--vegetation tests passes a 5\% false-discovery rate, and the decline rose through wet and dry monsoons alike: it is not a rainfall artefact. Sentinel-1 radar, Sentinel-3 and terrain covariates do not improve the YLD-risk classifier on the present proxy labels. The report documents the system design, the mathematical foundations with proofs, the mapping and polygon techniques, the classification categories, and the testing of the system.
+
+\noindent\textbf{Keywords:} Arecanut, Yellow Leaf Disease, Sentinel-2, Sentinel-1, Sentinel-3, CHIRPS, monitoring, rainfall forecasting, data fusion, time-series validation, False Colour Composite, vegetation indices, NDRE, Random Forest, SVM, AdaBoost, plantation mapping, stratified accuracy assessment.
 
 % ---------------- contents ------------------------------------------
 \tableofcontents
@@ -184,6 +188,7 @@ The first-pass plantation map places 12{,}910~ha (29.1\%) of Sringeri and 24{,}5
 AOI & Area of Interest\\
 BOA & Bottom of Atmosphere (surface reflectance)\\
 BSI & Bare Soil Index\\
+CHIRPS & Climate Hazards Group InfraRed Precipitation with Station data\\
 CIre & Chlorophyll Index red-edge\\
 CRS & Coordinate Reference System\\
 CV & Cross-Validation\\
@@ -192,12 +197,14 @@ DFD & Data Flow Diagram\\
 DN & Digital Number\\
 ERA5 & Fifth-generation ECMWF atmospheric reanalysis\\
 EVI & Enhanced Vegetation Index\\
+FDR & False Discovery Rate\\
 FCC & False Colour Composite\\
 GEE & Google Earth Engine\\
 GNDVI & Green Normalised Difference Vegetation Index\\
 IMD & India Meteorological Department\\
 IQR & Inter-Quartile Range\\
 IRECI & Inverted Red-Edge Chlorophyll Index\\
+LST & Land Surface Temperature\\
 KGIS & Karnataka Geographic Information System\\
 KWRIS & Karnataka Water Resources Information System\\
 MAD & Median Absolute Deviation\\
@@ -210,6 +217,7 @@ NDRE & Normalised Difference Red-Edge index\\
 NDVI & Normalised Difference Vegetation Index\\
 NDWI & Normalised Difference Water Index\\
 NRSC & National Remote Sensing Centre (ISRO)\\
+OLCI & Ocean and Land Colour Instrument (Sentinel-3)\\
 OA & Overall Accuracy\\
 OLS & Ordinary Least Squares\\
 OSM & OpenStreetMap\\
@@ -222,6 +230,8 @@ RVI & Ratio Vegetation Index\\
 SAR & Synthetic Aperture Radar\\
 SAVI & Soil-Adjusted Vegetation Index\\
 SCL & Scene Classification Layer (Sentinel-2 L2A)\\
+SLSTR & Sea and Land Surface Temperature Radiometer (Sentinel-3)\\
+SYN & Sentinel-3 OLCI/SLSTR synergy surface reflectance\\
 STAC & SpatioTemporal Asset Catalog\\
 SVM / SVR & Support Vector Machine / Support Vector Regression\\
 TPI & Topographic Position Index\\
@@ -244,7 +254,7 @@ Arecanut (\emph{Areca catechu}) is a major plantation crop of the Malnad and coa
 
 The current practice of detecting YLD is ground scouting, which checks only a few gardens per village and usually confirms the disease only after visible canopy damage. Satellite remote sensing offers a wide-area, repeatable alternative: multispectral sensors record subtle changes in canopy chlorophyll and water content that precede visible symptoms. The European Space Agency's Sentinel-2 mission provides free 10~m imagery every five days, including three red-edge bands that are sensitive to chlorophyll loss \cite{esa_s2,gitelson2003}.
 
-This project implements the six-step framework of the project specification --- Collect, Clean, Measure, Find, Diagnose and Track --- as a reproducible Python pipeline for Sringeri and Sulya taluks, and extends it with two further stages (Figure~\ref{fig:overview}). A rainfall stage analyses and forecasts the official rain-gauge record, and a fusion stage tests whether rainfall forecasts add information to the satellite YLD models. Together the stages map where arecanut is grown, flag gardens whose red-edge signal has declined more than can be explained by weather, forecast rainfall and next-month canopy condition, and produce maps with district and taluk borders for planners and extension officers.
+This project implements the six-step framework of the project specification --- Collect, Clean, Measure, Find, Diagnose and Track --- as a reproducible Python pipeline for Sringeri and Sulya taluks, later extended to Koppa and Tirthahalli and to the period 2018--2026 (Chapter~\ref{ch:four}), and extends it with two further stages (Figure~\ref{fig:overview}). A rainfall stage analyses and forecasts the official rain-gauge record, and a fusion stage tests whether rainfall forecasts add information to the satellite YLD models. Together the stages map where arecanut is grown, flag gardens whose red-edge signal has declined more than can be explained by weather, forecast rainfall and next-month canopy condition, and produce maps with district and taluk borders for planners and extension officers.
 
 \begin{figure}[H]
 \centering
@@ -254,7 +264,7 @@ This project implements the six-step framework of the project specification --- 
 \end{figure}
 
 \section{Problem Statement}
-Develop an automated, reproducible system that uses free satellite imagery and open ancillary data to (a) map arecanut plantations in Sringeri and Sulya taluks, (b) identify arecanut canopy at elevated risk of Yellow Leaf Disease, separating disease-like decline from weather-driven stress, (c) present the results as accurate, georeferenced maps and acreage statistics bounded by official district and taluk borders, and (d) determine whether the official rain-gauge record improves canopy forecasting and YLD-risk classification --- with every model evaluated honestly against the project targets of overall accuracy $\ge 85\%$ and Cohen's $\kappa \ge 0.80$.
+Develop an automated, reproducible system that uses free satellite imagery and open ancillary data to (a) map arecanut plantations in Sringeri, Sulya, Koppa and Tirthahalli taluks, (b) identify arecanut canopy at elevated risk of Yellow Leaf Disease, separating disease-like decline from weather-driven stress, (c) present the results as accurate, georeferenced maps and acreage statistics bounded by official district and taluk borders, and (d) determine whether the official rain-gauge record improves canopy forecasting and YLD-risk classification --- with every model evaluated honestly against the project targets of overall accuracy $\ge 85\%$ and Cohen's $\kappa \ge 0.80$.
 
 \section{Objectives}
 \begin{enumerate}[label=\textbf{O\arabic*.}]
@@ -266,24 +276,27 @@ Develop an automated, reproducible system that uses free satellite imagery and o
   \item Deliver atlas-style maps with district and taluk borders, compass, scale bar and locator, plus a design-based accuracy-assessment workflow.
   \item Clean, analyse and forecast the WRD-SMS monthly rain-gauge record with leakage-free features and chronological validation, and export gauge features for the satellite stage.
   \item Fuse rainfall forecasts with the satellite YLD classifiers and measure their effect against a satellite-only baseline on identical spatial folds.
+  \item Extend the system to Koppa and Tirthahalli taluks and to 2018--2026, and track persistent YLD-like decline every month with a ranked list of gardens for field inspection.
+  \item Test whether rainfall (CHIRPS, gauges, ERA5) explains the YLD-like decline, with false-discovery control, and measure what Sentinel-1 and Sentinel-3 add.
 \end{enumerate}
 
 \section{Contributions of This Work}\label{sec:contrib}
-Relative to the existing practice and the literature reviewed in Chapter~2, the work makes five contributions.
+Relative to the existing practice and the literature reviewed in Chapter~2, the work makes six contributions.
 \begin{enumerate}[label=\textbf{C\arabic*.}]
   \item \textbf{A rigorous test of rainfall--satellite fusion for YLD risk.} Rainfall forecasts, each fitted only on observations made before its month, are linked to every garden's own January--April vegetation history through six covariance features. The fused classifiers are compared with satellite-only classifiers on the same points, spatial folds and parameter grids, with bootstrap intervals, McNemar tests, an ERA5-filled variant, an observed-rainfall upper bound and a shuffled-rainfall control. The answer is negative: on these data rainfall forecasts add no measurable skill (Sections~\ref{sec:fusion}, \ref{sec:fusion_results} and~\ref{sec:robust}).
   \item \textbf{A weather-adjusted YLD proxy at taluk scale from free satellite data.} Reported YLD detection relies on UAV or leaf-photograph imagery; here the red-edge decline of each garden is adjusted for rainfall and season, and risk is mapped only on arecanut as field-check priority.
   \item \textbf{A confidence-graded arecanut map of Sringeri and Sulya from Sentinel-2,} adapting the NRSC coffee-atlas workflow to arecanut at 10~m and supplying the stratified sample and estimator needed to convert it into accuracy-assessed acreage.
   \item \textbf{Documented negative results:} gauge rainfall does not improve next-month NDRE forecasting, and rainfall forecasts do not improve the YLD-risk classifier. Reporting both, together with the single-split result that did not replicate, tells future work where rainfall data are \emph{not} worth collecting at taluk scale and why repeated, distinct spatial folds matter on small samples.
   \item \textbf{A leakage-free, reproducible system:} chronological hold-outs for the time series, spatially blocked validation for the points, origin-month joins between stages, fingerprinted model bundles, a per-stage run manifest, continuous integration (including the QGIS plugin tested inside QGIS), month-by-month animations and a QGIS plugin with Temporal Controller support, all from free data.
+  \item \textbf{A four-taluk, nine-year monitoring record:} 110{,}905~ha of arecanut mapped in Sringeri, Sulya, Koppa and Tirthahalli, a persistent-decline layer for every month from December 2020 to November 2026, and a monthly monitor that ranks gardens for field visits (Chapter~\ref{ch:four}).
 \end{enumerate}
 The YLD labels used throughout are proxies derived from spectral change, and the fusion experiment uses 72 points in one outcome year; it can exclude a large rainfall effect but not a small one (Section~\ref{sec:limits}).
 
 \section{Scope of the Project}
 \begin{itemize}
-  \item \textbf{Area:} Sringeri taluk (Chikkamagaluru district, 44{,}397~ha) and Sulya taluk (Dakshina Kannada district, 72{,}510~ha).
-  \item \textbf{Period:} January 2023 -- December 2025 for imagery; January 2021 -- October 2026 for the rain-gauge record.
-  \item \textbf{Data:} Sentinel-2 L2A (10--20~m), Sentinel-1 RTC, Copernicus DEM, ESA WorldCover, ERA5 rainfall, rain-gauge records, geoBoundaries and OpenStreetMap.
+  \item \textbf{Area:} Sringeri taluk (Chikkamagaluru district, 44{,}397~ha) and Sulya taluk (Dakshina Kannada district, 72{,}510~ha); extended to Koppa (Chikkamagaluru, 56{,}720~ha) and Tirthahalli (Shivamogga, 125{,}510~ha) in Chapter~\ref{ch:four}.
+  \item \textbf{Period:} January 2023 -- December 2025 for the models of Chapters~5--7; January 2018 -- November 2026 for the monthly record, decline layer and monitor; January 2021 -- October 2026 for the rain-gauge record; CHIRPS rainfall from 1991.
+  \item \textbf{Data:} Sentinel-2 L2A (10--20~m), Sentinel-1 RTC, Sentinel-3 SYN, OLCI and SLSTR, Copernicus DEM, ESA WorldCover, SoilGrids, CHIRPS and ERA5 rainfall, rain-gauge records, geoBoundaries and OpenStreetMap.
   \item \textbf{Models:} Random Forest, SVM/SVR and AdaBoost for plantation mapping, YLD risk and canopy forecasting; Random Forest and RBF-SVR for rainfall forecasting (an XGBoost prototype from an earlier Colab notebook is discussed for comparison).
   \item \textbf{Outputs:} GeoTIFF rasters, CSV tables, PNG/PDF maps and figures, model bundles and per-stage reports, collected in a single \texttt{outputs/} folder.
   \item \textbf{Out of scope:} laboratory confirmation of phytoplasma infection; palm-level detection (a 10~m pixel is larger than one crown).
@@ -1627,12 +1640,14 @@ The conclusion is a negative result: \emph{on these data, rainfall forecasts add
 \label{fig:sig_sulya}
 \end{figure}
 
+\input{four_taluks_chapter}
+
 % =====================================================================
 \chapter{Testing}
 % =====================================================================
 
 \section{Unit Testing}
-Four pytest suites contain 123 tests: rainfall (17), fusion, robustness experiments and run manifest (19), Sentinel-2 including the monthly animations (43), and the QGIS plugin (35 that need only Python, plus 9 that run inside QGIS in the official \texttt{qgis/qgis} Docker image). All run offline; the plugin's QGIS tests are skipped where QGIS is not installed. Table~\ref{tab:unit} lists the main cases.
+Four pytest suites contain 303 tests: rainfall (17); fusion, robustness experiments and run manifest (30); Sentinel-2 including the monthly animations, multi-sensor stages, monitor and rainfall--YLD association (217); and the QGIS plugin (39, of which those that need QGIS run inside the official \texttt{qgis/qgis} Docker image). All run offline; the plugin's QGIS tests are skipped where QGIS is not installed. Table~\ref{tab:unit} lists the main cases.
 
 \begin{longtable}{@{}L{4.6cm}L{9.4cm}@{}}
 \caption{Unit test cases.}\label{tab:unit}\\
@@ -1695,6 +1710,8 @@ Each pipeline step was run individually and in sequence for both taluks (\texttt
 \section{Conclusion}
 The project delivers a reproducible, Python-only system that implements the six-step framework of the specification for Sringeri and Sulya taluks. It validates the input data, produces calibrated Sentinel-2 composites and False Colour Composites, computes all 15 vegetation indices, maps arecanut plantations with Random Forest, SVM and AdaBoost following the NRSC atlas methodology, separates weather-driven from disease-like NDRE decline, forecasts next-month canopy condition 13\% better than persistence, and presents everything on atlas-style maps with district and taluk borders. The rainfall stage turns a gappy, provisional gauge record into leakage-free features and forecasts that beat seasonal-naive and persistence baselines, and the fusion stage shows, with significance tests and a shuffled-rainfall control, that neither rainfall forecasts (for the YLD-risk classifier) nor gauge totals (for next-month canopy forecasting) improve the satellite models on these data. The mathematical properties on which these steps rely --- index invariance, the offset bias, residual orthogonality, robust scaling, classifier behaviour, unbiased stratified estimation and polygon geometry --- are proved in Section~\ref{sec:proofs}.
 
+Applied unchanged to Koppa and Tirthahalli and to January 2018 -- November 2026 (Chapter~\ref{ch:four}), the system maps 110{,}905~ha of arecanut in four taluks and shows that persistent YLD-like decline grew from 2{,}816~ha in November 2021 to 4{,}698~ha in November 2026, 3.9\% of the arecanut and 67\% more than in 2021, in every taluk. None of 170 rainfall--vegetation tests passes a 5\% false-discovery rate, and the decline rose through wet and dry monsoons alike, so it is not a rainfall artefact. Sentinel-1 radar, Sentinel-3 and terrain covariates do not improve the YLD-risk classifier on the present labels. The monthly monitor already gives extension officers a ranked, georeferenced list of gardens to inspect; field verification of those gardens is the step that would turn the screening signal into confirmed YLD detection.
+
 \section{Limitations}\label{sec:limits}
 \begin{itemize}
   \item The fusion experiment uses 72 proxy-labelled points in one outcome year; it rules out a large rainfall effect but a true effect below about $\Delta\kappa \approx 0.1$ cannot be excluded.
@@ -1706,6 +1723,9 @@ The project delivers a reproducible, Python-only system that implements the six-
   \item Monsoon cloud removes most June--September observations.
   \item geoBoundaries outlines (2018) may differ from official KGIS boundaries; Sulya's outline predates the creation of Kadaba taluk.
   \item The rain-gauge record contains suspect zero values in months when ERA5 shows heavy rain.
+  \item The Tirthahalli arecanut area (44.7\% of the taluk) is probably over-mapped: its paddy valleys share the valley-floor position and dry-season greenness that the weak-label rules use; Koppa and Tirthahalli have no labelled points, so their decline layer is unvalidated.
+  \item Decline areas are counted on a 40~m grid (0.16~ha per cell) and are approximate; the persistent-decline layer is a screening signal, not a diagnosis.
+  \item The rainfall association uses nine years per taluk; the intervals are wide, so a moderate association cannot be ruled out.
 \end{itemize}
 
 \section{Future Enhancements}
@@ -1715,7 +1735,8 @@ The project delivers a reproducible, Python-only system that implements the six-
   \item Implement monthly tracking (Step 6) with Sentinel-1 radar to fill monsoon gaps.
   \item Use official KGIS taluk and village boundaries for village-level statistics.
   \item Add very-high-resolution imagery for palm-level validation and test deep-learning models once labelled data are available.
-  \item Extend the system to neighbouring high-incidence taluks such as Koppa and Thirthahalli.
+  \item Extend the monitor to further YLD belts (Hosanagara, Sagara, N.R. Pura) and hand the monthly runs to the Department of Horticulture as an operational service with alerts.
+  \item Inspect the top-ranked gardens of the monthly visit lists in the field and use the results as the first field-confirmed YLD labels.
   \item Rerun the fusion experiment and its controls (\texttt{--stage combined} with \texttt{--experiments}) with field-verified labels and a second outcome year, and test daily IMD gridded rainfall in place of the monthly gauge series.
 \end{enumerate}
 
@@ -1753,6 +1774,8 @@ The project delivers a reproducible, Python-only system that implements the six-
 \bibitem{hyndman2021} R. J. Hyndman and G. Athanasopoulos, \emph{Forecasting: Principles and Practice}, 3rd ed., OTexts, Melbourne, 2021.
 \bibitem{smola2004} A. J. Smola and B. Sch\"olkopf, ``A tutorial on support vector regression,'' \emph{Statistics and Computing}, vol.~14, pp.~199--222, 2004.
 \bibitem{kwris} Water Resources Department, Government of Karnataka, \emph{Karnataka WRIS Rainfall Analytics} (WRD-SMS source), \url{https://kwris.aciwrm.org/RainfallAnalytics.aspx}, accessed October 2026.
+\bibitem{funk2015} C. Funk et al., ``The climate hazards infrared precipitation with stations --- a new environmental record for monitoring extremes,'' \emph{Scientific Data}, vol.~2, art.~150066, 2015.
+\bibitem{benjamini1995} Y. Benjamini and Y. Hochberg, ``Controlling the false discovery rate: a practical and powerful approach to multiple testing,'' \emph{Journal of the Royal Statistical Society B}, vol.~57, no.~1, pp.~289--300, 1995.
 \bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, vol.~12, pp.~2825--2830, 2011.
 \end{thebibliography}
 
