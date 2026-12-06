@@ -1,0 +1,197 @@
+{
+ "month": "2026-11",
+ "top_n": 20,
+ "reference_year": 2018,
+ "inputs": {
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_01_NDRE.tif": [
+   6272974,
+   1796519188
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_01_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_02_NDRE.tif": [
+   6283764,
+   1796519302
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_02_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_03_NDRE.tif": [
+   6282002,
+   1796519410
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_03_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_04_NDRE.tif": [
+   6283414,
+   1796519519
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_04_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_05_NDRE.tif": [
+   6269800,
+   1796519636
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_05_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_06_NDRE.tif": [
+   5071240,
+   1796519634
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_06_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_07_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_07_empty.json": [
+   98,
+   1796519701
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_08_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_08_empty.json": [
+   99,
+   1796519771
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_09_NDRE.tif": [
+   6268100,
+   1796519896
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_09_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_10_NDRE.tif": [
+   6229155,
+   1796519967
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_10_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_11_NDRE.tif": [
+   6256863,
+   1796520069
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_11_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_12_NDRE.tif": [
+   6278047,
+   1796520150
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2018_12_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2024_11_NDRE.tif": [
+   6188167,
+   1796525459
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2024_11_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2024_12_NDRE.tif": [
+   6225203,
+   1796525565
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2024_12_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_01_NDRE.tif": [
+   6258484,
+   1796525712
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_01_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_02_NDRE.tif": [
+   6262600,
+   1796525809
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_02_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_03_NDRE.tif": [
+   6264256,
+   1796525941
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_03_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_04_NDRE.tif": [
+   6260360,
+   1796526024
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_04_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_05_NDRE.tif": [
+   6271142,
+   1796526101
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_05_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_06_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_06_empty.json": [
+   101,
+   1796526036
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_07_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_07_empty.json": [
+   100,
+   1796526048
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_08_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_08_empty.json": [
+   101,
+   1796526072
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_09_NDRE.tif": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_09_empty.json": [
+   100,
+   1796526105
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_10_NDRE.tif": [
+   6199851,
+   1796526269
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_10_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_11_NDRE.tif": [
+   6188895,
+   1796526329
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_11_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_12_NDRE.tif": [
+   6245867,
+   1796526474
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2025_12_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_01_NDRE.tif": [
+   6274198,
+   1796526567
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_01_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_02_NDRE.tif": [
+   6281122,
+   1796526717
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_02_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_03_NDRE.tif": [
+   6285498,
+   1796526802
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_03_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_04_NDRE.tif": [
+   6275596,
+   1796526892
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_04_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_05_NDRE.tif": [
+   6290138,
+   1796527002
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_05_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_06_NDRE.tif": [
+   6102362,
+   1796526989
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_06_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_07_NDRE.tif": [
+   898284,
+   1796527700
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_07_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_08_NDRE.tif": [
+   1664934,
+   1796527687
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_08_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_09_NDRE.tif": [
+   6221613,
+   1796527377
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_09_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_10_NDRE.tif": [
+   6194729,
+   1796527404
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_10_empty.json": null,
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_11_NDRE.tif": [
+   6190081,
+   1796527478
+  ],
+  "sentinel2/data/imagery/thirthahalli/monthly/s2_2026_11_empty.json": null,
+  "outputs/sentinel2/thirthahalli/models/clf_RandomForest.joblib": null,
+  "outputs/gardens/thirthahalli/gardens.gpkg": [
+   52424704,
+   1796534134
+  ]
+ }
+}
