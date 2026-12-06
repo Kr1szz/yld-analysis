@@ -693,7 +693,7 @@ function table(s, rows, o) {
   s.addText("Maps, tables, reports and code on GitHub", T({ x: 8.7, y: 5.55, w: 4.2, h: 0.3, fontSize: 13, color: C.background2, align: "center", objectName: "QR sub-caption" }));
   s.addText("github.com/Kr1szz/yld-analysis/tree/main/outputs", T({ x: 8.5, y: 5.9, w: 4.6, h: 0.3, fontSize: 12, color: C.accent2,
     align: "center", hyperlink: { url: OUTPUTS_URL }, objectName: "QR link" }));
-  s.addNotes("Thank the guides, the Department and the domain experts from ICAR-CPCRI, RRSC-South and the Department of Horticulture, then invite questions. The QR code opens the outputs folder of the project repository on GitHub: maps, tables, reports and code.");
+  s.addNotes("Thank the guides, the Department and the domain experts from ICAR-CPCRI, RRSC-South and the Department of Horticulture. The QR code opens the outputs folder of the project repository on GitHub: maps, tables, reports and code.");
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);
