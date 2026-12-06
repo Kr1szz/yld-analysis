@@ -22,13 +22,11 @@ const FIG = process.env.FIG_DIR || path.join(HERE, "../report/figures");
 const DESIGN = path.join(HERE, "../paper/figures");
 const ASSETS = path.join(HERE, "assets");
 const OUT = process.env.OUT_FILE || path.join(HERE, "YLD_Presentation_RVCE.pptx");
-// RVCE header logo and "Go, change the world" wordmark (black on transparent, as in the RVCE report template);
-// ensureAssets() makes white copies for the dark slides and a green wordmark for the light ones.
-const LOGO_HEADER = path.join(HERE, "assets", "rvce_header.png");
-const LOGO_HEADER_W = path.join(HERE, "assets", "rvce_header_white.png");
-const GO_CHANGE_W = path.join(HERE, "assets", "go_change_white.png");
-const GO_CHANGE_G = path.join(HERE, "assets", "go_change_green.png");
-const HEADER_AR = 577 / 184, GO_AR = 420 / 55; // width / height of the two logo images
+// RVCE seal and "Go, change the world" wordmark from the RVCE report template, used as supplied (black on
+// transparent) and only ever on white; the college name beside the seal is live text so it stays sharp.
+const SEAL = path.join(HERE, "assets", "rvce_seal.png");
+const GO_CHANGE = path.join(HERE, "assets", "go_change.png");
+const GO_AR = 420 / 55; // wordmark width / height
 const OUTPUTS_URL = "https://github.com/Kr1szz/yld-analysis/tree/main/outputs";
 
 const THEME = {
@@ -70,10 +68,6 @@ function ensureAssets() {
     if (!fs.existsSync(png)) execFileSync("pdftoppm", ["-q", "-r", "300", "-singlefile", "-png",
       path.join(DESIGN, f + ".pdf"), path.join(ASSETS, f)]);
   }
-  for (const [src, out, col] of [[LOGO_HEADER, LOGO_HEADER_W, "#FFFFFF"], [path.join(ASSETS, "go_change.png"), GO_CHANGE_W, "#FFFFFF"],
-                                  [path.join(ASSETS, "go_change.png"), GO_CHANGE_G, "#" + HEX.dk2]]) {
-    if (!fs.existsSync(out)) execFileSync("magick", [src, "-fill", col, "-colorize", "100", out]);
-  }
   const qr = path.join(ASSETS, "qr_outputs.png");
   if (!fs.existsSync(qr)) execFileSync("qrencode", ["-t", "PNG", "-s", "20", "-m", "2", "-l", "M",
     "--foreground=" + HEX.dk2, "-o", qr, OUTPUTS_URL]);
@@ -90,20 +84,26 @@ const W = 13.333, H = 7.5, MX = 0.6, CW = W - 2 * MX;
 const TOP = 2.05, BOTTOM = 6.8; // content band on content slides
 
 // ------------------------------------------------------------------ layouts
-const GO_H = 0.3;
-const tagline = (file) => ({ image: { x: (W - GO_H * GO_AR) / 2, y: H - 0.58, w: GO_H * GO_AR, h: GO_H, path: file,
-  altText: "Go, change the world" } });
+// Logo lock-up: seal, college name and department; the wordmark sits at the right of the same row.
+const logoRow = (y, sealH, nameSize, subSize, goH) => [
+  { image: { x: MX, y, w: sealH, h: sealH, path: SEAL, altText: "RV College of Engineering seal" } },
+  { text: { text: "RV College of Engineering", options: { x: MX + sealH + 0.15, y: y + sealH * 0.08, w: 6, h: sealH * 0.48,
+    fontFace: "Cambria", fontSize: nameSize, bold: true, color: "1A1A1A", valign: "middle", margin: 0 } } },
+  { text: { text: "Department of Master of Computer Applications, Bengaluru", options: { x: MX + sealH + 0.15, y: y + sealH * 0.56,
+    w: 6, h: sealH * 0.34, fontSize: subSize, color: C.accent6, valign: "middle", margin: 0 } } },
+  { image: { x: W - MX - goH * GO_AR, y: y + (sealH - goH) / 2, w: goH * GO_AR, h: goH, path: GO_CHANGE, altText: "Go, change the world" } },
+];
+// dark slides: the logos sit on a white band across the top
 const darkHeader = [
-  { image: { x: MX, y: 0.42, w: 0.95 * HEADER_AR, h: 0.95, path: LOGO_HEADER_W, altText: "RV College of Engineering logo" } },
-  { text: { text: "Department of Master of Computer Applications", options: { x: W - MX - 6, y: 0.72, w: 6, h: 0.35, fontSize: 14,
-    color: C.background2, align: "right", margin: 0 } } },
+  { rect: { x: 0, y: 0, w: W, h: 1.3, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } } },
+  ...logoRow(0.2, 0.9, 22, 13, 0.38),
 ];
 
 pres.defineSlideMaster({
   title: "RVCE_TITLE",
   background: { color: HEX.dk2 },
   objects: [
-    ...darkHeader, tagline(GO_CHANGE_W),
+    ...darkHeader,
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.75, w: 8.9, h: 1.45, fontSize: 40, bold: true,
       color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.32, w: 8.9, h: 0.85, fontSize: 18,
@@ -115,10 +115,8 @@ pres.defineSlideMaster({
   title: "RVCE_CONTENT",
   background: { color: "FFFFFF" },
   objects: [
-    { image: { x: MX, y: 0.25, w: 0.68 * HEADER_AR, h: 0.68, path: LOGO_HEADER, altText: "RV College of Engineering logo" } },
-    { text: { text: "Spotting Yellow Leaf Disease from Space", options: { x: W - MX - 5, y: 0.33, w: 5, h: 0.28, fontSize: 11, italic: true, color: C.accent6, align: "right", margin: 0 } } },
-    { text: { text: "Department of Master of Computer Applications", options: { x: W - MX - 5, y: 0.62, w: 5, h: 0.25, fontSize: 11, color: C.accent6, align: "right", margin: 0 } } },
-    tagline(GO_CHANGE_G),
+    ...logoRow(0.22, 0.62, 15, 10.5, 0.28),
+    { text: { text: "Spotting Yellow Leaf Disease from Space", options: { x: MX, y: H - 0.5, w: 6, h: 0.3, fontSize: 11, italic: true, color: C.accent6, margin: 0 } } },
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.28, w: CW, h: 0.62, fontSize: 30, bold: true,
       color: C.text2, align: "left", valign: "middle", margin: 0 }, text: "" } },
   ],
@@ -129,7 +127,7 @@ pres.defineSlideMaster({
   title: "RVCE_CLOSING",
   background: { color: HEX.dk2 },
   objects: [
-    ...darkHeader, tagline(GO_CHANGE_W),
+    ...darkHeader,
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 2.1, w: 7.6, h: 1.2, fontSize: 48, bold: true,
       color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.4, w: 7.6, h: 0.6, fontSize: 22,
