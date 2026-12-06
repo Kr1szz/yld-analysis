@@ -9,6 +9,8 @@
 #   enabled                     false = template: not run by --aoi all and refused by --aoi <name>
 #   in_all                      optional, default true; false = run only when named (--aoi <name>), so --aoi all
 #                               keeps meaning the published taluks
+#   s3_products                 optional Sentinel-3 products to build, default [syn, lfr, lst]; syn is required.
+#                               Koppa and Tirthahalli build SYN only (LFR / LST skipped to save download time)
 #   start_year                  optional first dry season; default 2018 (the first usable Sentinel-2 L2A year
 #                               here) for every taluk: composites 2018-2025, monthly frames Jan 2018 - Dec 2025
 #
@@ -43,6 +45,7 @@ aois:
     boundary_file: null
     enabled: true
     in_all: false
+    s3_products: [syn]
   narasimharajapura:
     taluk: Narasimharajapura
     taluk_aliases: [narasimharajapura, n.r. pura, nr pura, narasimharajpura]
@@ -60,3 +63,4 @@ aois:
     boundary_file: null
     enabled: true
     in_all: false
+    s3_products: [syn]

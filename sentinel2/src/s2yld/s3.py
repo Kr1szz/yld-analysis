@@ -536,7 +536,12 @@ def run_s3(points: pd.DataFrame | None = None, log=print) -> dict:
     bounds = study_bounds()
     bbox = _utm_to_lonlat_bbox(bounds)
     built, scenes = {}, []
+    skipped = [k for k in SEASONS_BUILT if k not in C.S3_PRODUCTS]
+    if skipped:
+        log(f"  S3: {', '.join(k.upper() for k in skipped)} not built for {C.TALUK_NAME} (aois.yaml s3_products)")
     for key, seasons in SEASONS_BUILT.items():
+        if key not in C.S3_PRODUCTS:
+            continue
         for y, s in seasons:
             p, used = build_composite(key, y, s, bounds, bbox, log)
             scenes += used
@@ -552,5 +557,5 @@ def run_s3(points: pd.DataFrame | None = None, log=print) -> dict:
     tables.mkdir(parents=True, exist_ok=True)
     band_mapping_table().to_csv(tables / "s3_band_mapping.csv", index=False)
     unavailable_table().to_csv(tables / "s3_index_availability.csv", index=False)
-    lst_pts = lst_point_monthly(points, log=log) if points is not None else None
+    lst_pts = lst_point_monthly(points, log=log) if points is not None and "lst" in C.S3_PRODUCTS else None
     return {"composites": built, "lst_points": lst_pts}

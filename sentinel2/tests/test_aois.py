@@ -1,5 +1,6 @@
 """Improvements J: aois.yaml reproduces the two original AOIs exactly; added taluks and templates stay out of
 --aoi all; start_year extends the composite years of an added taluk only."""
+import pandas as pd
 import pytest
 
 from s2yld import config as C
@@ -95,3 +96,32 @@ def test_backfill_years_use_the_light_recipe(monkeypatch):
     assert calls[(2025, "dry")] == (10, 12) and calls[(2024, "dry")] == (10, 12)
     assert calls[(2018, "dry")] == (20, 6) and calls[(2026, "dry")] == (20, 6)
     assert list(calls)[:2] == [(2025, "dry"), (2024, "post")]           # the plantation season first
+
+
+def test_s3_products_per_taluk_and_run_s3_skips_the_others(monkeypatch, tmp_path):
+    from s2yld import config as C
+    from s2yld import s3 as S3
+    try:
+        C.set_aoi("sringeri")
+        assert C.S3_PRODUCTS == ("syn", "lfr", "lst")
+        for name in ("koppa", "thirthahalli"):
+            C.set_aoi(name)
+            assert C.S3_PRODUCTS == ("syn",)
+        built = []
+        monkeypatch.setattr(S3, "study_bounds", lambda: (0, 0, 1, 1))
+        monkeypatch.setattr("s2yld.imagery._utm_to_lonlat_bbox", lambda b: b)
+        monkeypatch.setattr(S3, "build_composite", lambda key, y, s, *a, **k: (built.append(key), (None, []))[1])
+        monkeypatch.setattr(S3, "lst_point_monthly", lambda *a, **k: built.append("lst_points"))
+        monkeypatch.setattr(C, "S3_OUT", tmp_path)
+        S3.run_s3(pd.DataFrame({"point_id": ["a"]}), log=lambda m: None)
+        assert set(built) == {"syn"}                     # no LFR, no LST composites, no LST point table
+    finally:
+        C.set_aoi("sringeri")
+
+
+def test_s3_products_must_include_syn(tmp_path):
+    from s2yld import config as C
+    f = tmp_path / "aois.yaml"
+    f.write_text("aois:\n  x:\n    taluk: X\n    district: Y\n    s3_products: [lst]\n")
+    with pytest.raises(ValueError, match="syn"):
+        C.load_aois(f)
