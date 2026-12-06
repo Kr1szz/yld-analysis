@@ -87,6 +87,7 @@ def _open(url: str):
     return fh, h5netcdf.File(fh, "r")
 
 
+_FAILED = object()  # marks a scene whose first read failed (None means "read, but nothing usable")
 RETRY_WAITS = (30, 90, 240, 480)  # s; blob reads fail in bursts that can last several minutes
 
 
@@ -348,12 +349,14 @@ def composite_path(key: str, year: int, season: str, suffix: str = "") -> Path:
 def write_grid(path: Path, layers: dict[str, np.ndarray], grid: dict, tags: dict) -> Path:
     import rasterio
     h, w = grid["shape"]
-    with rasterio.open(path, "w", driver="GTiff", height=h, width=w, count=len(layers), dtype="float32",
+    tmp = path.with_name(path.stem + ".part" + path.suffix)   # an interrupted write never looks finished
+    with rasterio.open(tmp, "w", driver="GTiff", height=h, width=w, count=len(layers), dtype="float32",
                        crs=grid["crs"], transform=grid["transform"], nodata=np.nan, compress="deflate") as dst:
         for i, (k, v) in enumerate(layers.items(), start=1):
             dst.write(np.asarray(v, dtype="float32"), i)
             dst.set_band_description(i, k)
         dst.update_tags(**{k: str(v) for k, v in tags.items()})
+    tmp.replace(path)
     return path
 
 
@@ -375,13 +378,19 @@ def build_composite(key: str, year: int, season: str, bounds_utm, bbox_lonlat, l
     grid = make_grid(bounds_utm, product.res)
     cells_all, vals_all, used = [], {b: [] for b in product.bands}, []
     scenes, failed = {}, []
-    for it in items:
+
+    def first_pass(it):
         try:
-            scenes[it.id] = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log,
-                                   what=it.id)
+            return _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log, what=it.id)
         except Exception as exc:  # noqa: BLE001 - one unreadable scene must not lose the season
             log(f"  {key} {it.id}: unreadable for now ({exc!s:.80})")
+            return _FAILED
+    from .ancillary import parallel_map  # scenes are independent reads; they are combined in item order below
+    for it, sc in zip(items, parallel_map(first_pass, items)):
+        if sc is _FAILED:
             failed.append(it)
+        else:
+            scenes[it.id] = sc
     for it in failed:  # second pass, after the other scenes: outages are usually over by then
         try:
             scenes[it.id] = _retry(lambda: read_scene(it, product, bbox_lonlat, with_bands=not counts_only), log,
@@ -478,12 +487,15 @@ def lst_point_monthly(points: pd.DataFrame, years=C.YEARS, per_month: int = 4, l
         end = (month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d")
         items = choose(search(product, bbox, month.strftime("%Y-%m-%d"), end), cap=per_month, overpass="day")
         per_scene = []
-        for it in items:
+
+        def read(it):
             try:
-                sc = _retry(lambda: read_scene(it, product, bbox), log, what=it.id)
+                return _retry(lambda: read_scene(it, product, bbox), log, what=it.id)
             except Exception as exc:  # noqa: BLE001
                 log(f"  LST {it.id}: unreadable ({exc!s:.80})")
-                continue
+                return None
+        from .ancillary import parallel_map
+        for sc in parallel_map(read, items):  # in item order
             if sc is None:
                 continue
             ok = valid_mask("lst", sc["flags"], None, sc["values"]) & is_day(sc["flags"])

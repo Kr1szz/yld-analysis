@@ -75,12 +75,14 @@ def write_layers(layers: dict[str, np.ndarray], grid: dict, path: Path, tags: di
                    crs=grid["crs"], transform=grid["transform"], nodata=np.nan, compress="deflate", predictor=3,
                    tiled=True, blockxsize=512, blockysize=512)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with rasterio.open(path, "w", **profile) as dst:
+    tmp = path.with_name(path.stem + ".part" + path.suffix)   # an interrupted write never looks finished
+    with rasterio.open(tmp, "w", **profile) as dst:
         dst.write(arr)
         for i, n in enumerate(names, 1):
             dst.set_band_description(i, n)
         if tags:
             dst.update_tags(**{k: str(v) for k, v in tags.items()})
+    tmp.replace(path)
     return path
 
 
@@ -169,9 +171,11 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     # finished ones. A day still unreadable after the network retries is dropped and recorded (never no-data).
     cache = out.parent / "_daycache" / out.stem
     paths, dropped = [], []
-    for day in sorted(set(dates)):
-        day_items = [it for it in items if it.datetime.date() == day]
-        p = _s1_cached_day(day, day_items, grid, res, cache)
+    days = sorted(set(dates))
+    # days are independent downloads: read several at once, then use them in date order (same result)
+    read = parallel_map(lambda d: _s1_cached_day(d, [it for it in items if it.datetime.date() == d],
+                                                 grid, res, cache), days)
+    for day, p in zip(days, read):
         if p is None:
             dropped.append(str(day))
         elif extended and _s1_share(p) < 0.5:      # mostly empty (truncated tiles read as zeros): drop, record
@@ -207,6 +211,18 @@ def build_s1(grid: dict, out: Path, year: int = C.PLANTATION_YEAR, months=C.DRY_
     for f in paths:                    # the layer is complete: its day files are no longer needed
         f.unlink(missing_ok=True)
     return written
+
+
+def parallel_map(fn, items, workers: int | None = None) -> list:
+    """``[fn(x) for x in items]`` with up to ``workers`` (default ``C.READ_WORKERS``) running at once, for
+    network-bound reads. Results come back in input order; the first exception is raised."""
+    from concurrent.futures import ThreadPoolExecutor
+    items = list(items)
+    workers = C.READ_WORKERS if workers is None else workers
+    if workers <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(max_workers=min(workers, len(items))) as ex:
+        return list(ex.map(fn, items))
 
 
 def _s1_cached_day(day, raw_items, grid: dict, res: float, cache: Path) -> Path | None:
