@@ -5,7 +5,7 @@ Decline proxy from Sentinel-2 NDRE, not field-verified. Use it to choose gardens
 ## Data coverage
 
 - Sentinel-2: 100% of arecanut pixels clear (composite: clear data).
-- Sentinel-1: no monthly composite (sensors_monthly step) for this month.
+- Sentinel-1: monthly composite s1_2026_11.tif.
 - Units: gardens (segmented arecanut patches of the gardens step); 13,694 units with arecanut.
 
 ## Model scoring

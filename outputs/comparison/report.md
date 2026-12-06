@@ -2,6 +2,16 @@
 
 **Bias disclosure.** YLD proxy labels come from Sentinel-2 NDRE decline and plantation weak labels from Sentinel-2 NDVI rules plus DEM, so both favour Sentinel-2. Only comparisons against field or reference labels (--yld-labels-file / --reference-file) are a fair test.
 
+## Sulya
+
+| sensor   |   nominal_resolution_m |   months_with_obs_annual |   pure_arecanut_cell_share |
+|:---------|-----------------------:|-------------------------:|---------------------------:|
+| S2       |                     10 |                    0.963 |                      1.000 |
+| S1       |                     10 |                  nan     |                      0.579 |
+| S3 SYN   |                    300 |                    0.346 |                      0.051 |
+| S3 LFR   |                    300 |                    0.196 |                      0.051 |
+| S3 LST   |                   1000 |                    0.131 |                      0.000 |
+
 ## Koppa
 
 | sensor   |   nominal_resolution_m |   months_with_obs_annual |   pure_arecanut_cell_share |
@@ -24,5 +34,6 @@
 
 ## Taluks
 
+- [Sulya](sulya/report.md)
 - [Koppa](koppa/report.md)
 - [Tirthahalli](thirthahalli/report.md)

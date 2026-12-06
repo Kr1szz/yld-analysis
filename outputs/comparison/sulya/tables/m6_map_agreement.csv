@@ -1,0 +1,7 @@
+map,variant,kappa_vs_s2_baseline,arecanut_area_difference_ha
+arecanut (final),s2_only,0.9334209118212422,215.0
+arecanut (final),s1,0.9144521309775397,-982.0
+arecanut (final),s3opt,0.8561812940283147,2045.3
+arecanut (final),s1_only,0.12458525879428883,-19784.3
+arecanut (final),s3opt_only,0.3381072111454968,-11330.0
+arecanut (final),hydro,0.6308758865664975,3125.8

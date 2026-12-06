@@ -1,2 +1,2 @@
 month,s2_clear,s2_pct_clear_arecanut,s2_note,s1_available,s1_note,pct_flagged,pct_persistent,pct_persistent_prev
-2026-11,True,99.99,clear data,False,no monthly composite (sensors_monthly step) for this month,9.30,3.57,3.69
+2026-11,True,99.99,clear data,True,monthly composite s1_2026_11.tif,9.30,3.57,3.69
