@@ -26,3 +26,43 @@ def test_monthly_sentinel3_is_opt_in(monkeypatch, tmp_path):
     monkeypatch.setattr(SM, "read_s2", lambda d: None)
     cov = SM.coverage_table(dates, lambda g: None)
     assert set(cov.sensor) == {"Sentinel-2", "Sentinel-1"}
+
+
+def test_coverage_figure_marks_radar_months_without_a_scene_as_gaps(monkeypatch, tmp_path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    dates = list(pd.date_range("2023-01-01", periods=4, freq="MS"))
+    rows = []
+    for i, d in enumerate(dates):
+        rows.append({"date": d, "sensor": "Sentinel-2", "clear_share": 0.5, "n_acquisitions": 3})
+        rows.append({"date": d, "sensor": "Sentinel-1", "clear_share": 0.0 if i == 2 else 1.0,
+                     "n_acquisitions": 0 if i == 2 else 2})
+    monkeypatch.setattr(SM, "out_dir", lambda kind=None: tmp_path)
+    seen = {}
+    orig = plt.Figure.savefig
+
+    def grab(fig, *a, **k):
+        ax = fig.axes[0]
+        seen.update({ln.get_label(): ln.get_ydata() for ln in ax.get_lines()})
+        return orig(fig, *a, **k)
+    monkeypatch.setattr(plt.Figure, "savefig", grab)
+    rain = pd.DataFrame({"rain_mm": [10.0, 20.0, 300.0, 40.0]}, index=pd.DatetimeIndex(dates))
+    p = SM.coverage_figure(pd.DataFrame(rows), rain, "rainfall, CHIRPS (mm)")
+    assert p.exists()
+    s1 = pd.Series(seen["Sentinel-1"], dtype=float)
+    assert s1.isna().tolist() == [False, False, True, False]          # a gap, not 0 % coverage
+    assert list(seen["no Sentinel-1 scene"]) == [0.0]
+
+
+def test_chirps_rain_reads_the_rain_yld_table(monkeypatch, tmp_path):
+    from s2yld import config as C
+    t = tmp_path / "rain_yld" / C.AOI / "tables"
+    t.mkdir(parents=True)
+    pd.DataFrame({"date": ["2018-01-01", "2018-02-01"], "chirps_mm": [1.5, 2.5]}).to_csv(
+        t / "rain_source_agreement.csv", index=False)
+    monkeypatch.setattr(C, "OUTPUTS", tmp_path)
+    r = SM.chirps_rain(pd.date_range("2018-01-01", periods=3, freq="MS"))
+    assert r["rain_mm"].tolist()[:2] == [1.5, 2.5] and pd.isna(r["rain_mm"].iloc[2])
+    monkeypatch.setattr(C, "OUTPUTS", tmp_path / "nowhere")
+    assert SM.chirps_rain(pd.date_range("2018-01-01", periods=3, freq="MS")) is None

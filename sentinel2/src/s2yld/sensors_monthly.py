@@ -202,14 +202,30 @@ def coverage_table(dates, inside_fn) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None) -> Path:
-    """Two aligned panels (no dual axis): clear-sky share per sensor, and monthly rainfall."""
+def chirps_rain(dates) -> pd.DataFrame | None:
+    """Monthly CHIRPS taluk rainfall from the rain-YLD stage (one source for 2018 onwards), or None if not run.
+
+    The gauge series used elsewhere starts in 2023, so the coverage figure's rainfall strip uses CHIRPS."""
+    p = C.OUTPUTS / "rain_yld" / C.AOI / "tables" / "rain_source_agreement.csv"
+    if not p.exists():
+        return None
+    t = pd.read_csv(p, parse_dates=["date"]).set_index("date")["chirps_mm"]
+    out = t.reindex(pd.DatetimeIndex(dates)).rename("rain_mm").to_frame()
+    return out if out["rain_mm"].notna().any() else None
+
+
+def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None, rain_label: str = "rainfall (mm)") -> Path:
+    """Two aligned panels (no dual axis): clear-sky share per sensor, and monthly rainfall.
+
+    A radar month with no acquisition at all (no pass in the catalogue for the orbit used) is drawn as a gap with
+    a cross at zero, not as 0% coverage: it is a hole in the archive, not cloud."""
     import matplotlib.pyplot as plt
 
     from . import style as S
     S.apply()
     sensors = monthly_sensors()
     piv = cov.pivot(index="date", columns="sensor", values="clear_share")[list(sensors)] * 100
+    nacq = cov.pivot(index="date", columns="sensor", values="n_acquisitions")[list(sensors)]
     n = 2 if rain is not None else 1
     fig, axes = plt.subplots(n, 1, figsize=(10, 5.6 if n == 2 else 3.6), sharex=True,
                              gridspec_kw={"height_ratios": [2, 1] if n == 2 else [1]})
@@ -219,19 +235,30 @@ def coverage_figure(cov: pd.DataFrame, rain: pd.DataFrame | None) -> Path:
         for a in axes:
             a.axvspan(m - pd.Timedelta(days=15), m + pd.Timedelta(days=15), color="#efeeea", zorder=0, lw=0)
     for s in sensors:
-        ax.plot(piv.index, piv[s], marker="o", ms=3.5, lw=1.8, color=SENSOR_COLORS[s], label=s)
+        y = piv[s].copy()
+        if s == "Sentinel-1":
+            none = nacq[s].fillna(0).eq(0)
+            y[none] = np.nan
+            if none.any():
+                ax.plot(piv.index[none], np.zeros(int(none.sum())), ls="none", marker="x", ms=7, mew=1.8,
+                        color=SENSOR_COLORS[s], label="no Sentinel-1 scene", zorder=4)
+        ax.plot(piv.index, y, marker="o", ms=3.5, lw=1.8, color=SENSOR_COLORS[s], label=s)
     ax.set_ylabel("taluk with a usable\nobservation (%)")
-    ax.set_ylim(-3, 103)
-    ax.legend(loc="lower left", ncol=3, frameon=False, fontsize=9)
+    ax.set_ylim(-5, 103)
+    handles, labels = ax.get_legend_handles_labels()
+    order = [labels.index(k) for k in (*sensors, "no Sentinel-1 scene") if k in labels]
+    ax.legend([handles[i] for i in order], [labels[i] for i in order], loc="lower right", bbox_to_anchor=(1, 1),
+              ncol=3, frameon=False, fontsize=9)
     ax.set_title(f"Monthly coverage by sensor, {C.TALUK_NAME}", loc="left", fontsize=12, weight="bold")
     if rain is not None:
         axes[1].bar(rain.index, rain["rain_mm"], width=20, color="#6da7ec")
-        axes[1].set_ylabel("rainfall (mm)")
+        axes[1].set_ylabel(rain_label)
     optical = ("Sentinel-2 10 m optical (5-day revisit) and Sentinel-3 300 m optical (daily) need"
                if "Sentinel-3" in sensors else "Sentinel-2 10 m optical (5-day revisit) needs")
     S.note(fig, f"Shaded: June-September. {optical} clear sky; Sentinel-1 C-band radar images through cloud "
-                "(12-day revisit, 6-day from 2025 with Sentinel-1C).")
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+                "(6-day revisit with Sentinel-1A and 1B to 2021,\n12-day with 1A alone 2022-2025, 6-day with 1A and "
+                "1D from 2026). Crosses: months with no descending Sentinel-1 scene in the archive.")
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     p = out_dir("figures") / "monthly_sensor_coverage.png"
     p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(p, dpi=300)
@@ -387,7 +414,9 @@ def run(L_utm: dict, log=print, download: bool = True) -> dict:
         rain, _ = A.rainfall_series(dates)
     except Exception as exc:  # noqa: BLE001 - the rainfall strip is optional
         log(f"  rainfall strip skipped ({exc!s:.80})")
-    fig = coverage_figure(cov, rain)
+    chirps = chirps_rain(dates)
+    fig = (coverage_figure(cov, chirps, "rainfall, CHIRPS (mm)") if chirps is not None
+           else coverage_figure(cov, rain))
     frames = render_frames(dates, L_utm, cov, rain, pending)
     stem = "monthly_s2_s1_s3" if S3_MONTHLY else "monthly_s2_s1"
     gif = A.write_gif(frames, out_dir("animation") / f"{stem}.gif", colors=160)
