@@ -692,7 +692,6 @@ function table(s, rows, o) {
   const ack = [
     ["Dr. Andhe Dharani", "Professor, Department of MCA, RVCE (internal guide)"],
     ["Dr. Vijayalakshmi M N", "Associate Professor, AI & ML, CoE RVCE-BOSTON (external guide)"],
-    ["Dr. Jasmine K S", "Associate Professor & Director, Department of MCA, RVCE"],
     ["Dr. Murali Gopal", "Principal Scientist, ICAR-CPCRI, Kasaragod"],
     ["Dr. Ramasubromaniam S", "Scientist, Regional Remote Sensing Centre – South, NRSC"],
     ["Mr. Varun K J", "Senior Assistant Director, Department of Horticulture, Udupi"],
