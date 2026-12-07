@@ -111,6 +111,11 @@ def main(aoi: str = "sringeri") -> None:
                         next((layers[n] for n in sorted(layers, reverse=True) if n.startswith("Monitor") and "per garden" in n), None)],
         "map_fcc": [taluk, first("FCC B8-B4-B3, 20")],
         "map_gardens": [taluk, layers.get("Gardens by priority band")],
+        # one year, three sensors, each at its own resolution (section 5.6 of the guide)
+        "map_cmp_s2": [taluk, layers.get("FCC B8-B4-B3, 2025 (Jan-Apr)")],
+        "map_cmp_s1": [taluk, layers.get("SAR FCC VV/VH/VH-VV, 2025 (Jun-Sep)")],
+        "map_cmp_s3": [taluk, layers.get("S3 FCC Oa17/Oa08/Oa06, 2025 (Jan-Apr, 300 m)")],
+        "map_cmp_lst": [taluk, layers.get("LST day (deg C), 2025 (Jan-Apr, 1 km)")],
     }
     for name, lyrs in views.items():
         lyrs = [x for x in lyrs if x is not None]
@@ -126,7 +131,8 @@ def main(aoi: str = "sringeri") -> None:
         job = QgsMapRendererParallelJob(ms)
         job.start()
         job.waitForFinished()
-        job.renderedImage().save(str(OUT / f"{name}.{'jpg' if name == 'map_fcc' else 'png'}"))
+        jpg = name == "map_fcc" or name.startswith("map_cmp_")  # imagery compresses better as JPEG
+        job.renderedImage().save(str(OUT / f"{name}.{'jpg' if jpg else 'png'}"))
         print("map", name, [x.name() for x in lyrs])
 
     QgsApplication.processingRegistry().removeProvider(provider)

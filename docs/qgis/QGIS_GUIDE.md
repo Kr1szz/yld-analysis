@@ -4,8 +4,8 @@ This guide is for extension staff, researchers and students who want to open the
 (YLD) maps in QGIS, plan field visits from them, and rerun parts of the pipeline without the command line. It covers
 installing the **YLD Toolkit** plugin, its four tools, every layer group it loads, and the common workflows.
 
-The screenshots come from the plugin itself, run on the Sringeri outputs (`docs/qgis/make_guide_figures.py`
-regenerates them).
+The outputs cover four taluks from January 2018 to November 2026. The screenshots come from the plugin itself,
+run on the Sringeri outputs (`docs/qgis/make_guide_figures.py` regenerates them).
 
 > **Read the maps as priorities, not diagnoses.** The YLD classes and risk layers come from proxy labels (canopy
 > decline measured from space), not from field-confirmed disease. They rank gardens for a field check. A garden is
@@ -100,6 +100,39 @@ report (a test checks this).
 | ![Gardens by priority band](img/map_gardens.png) | ![Sentinel-2 false colour composite](img/map_fcc.jpg) |
 | *Gardens & field visits → Gardens by priority band* | *Sentinel-2 imagery → FCC B8-B4-B3, 2026 (Jan–Apr)* |
 
+### What the four taluks show, 2018–2026
+
+The outputs cover January 2018 to November 2026 for all four taluks. Use these figures to check that a loaded
+project matches the published results:
+
+| Taluk | Arecanut (ha) | Plantation κ (AdaBoost) | Garden units | Persistent decline, Nov 2021 → Nov 2026 (ha) | Share of arecanut, Nov 2026 |
+|---|--:|--:|--:|--:|--:|
+| Sringeri | 12,910 | 0.879 | 7,462 | 234 → 507 | 3.8 % |
+| Sulya | 24,529 | 0.874 | 13,694 | 423 → 937 | 3.6 % |
+| Koppa | 17,374 | 0.907 | 10,294 | 433 → 753 | 4.1 % |
+| Tirthahalli | 56,092 | 0.929 | 32,085 | 1,726 → 2,501 | 4.1 % |
+| **Total** | **110,905** | | **63,535** | **2,816 → 4,698 (+67 %)** | **3.9 %** |
+
+- κ measures agreement with the rule-based weak labels, not field accuracy (section 5.5 sets up the accuracy
+  assessment). The Tirthahalli share of arecanut (44.7 %) is probably too high: paddy valleys look like arecanut to
+  the weak-label rules.
+- Persistent decline rose in every taluk, through wet and dry monsoons alike. None of 170 rainfall–decline tests is
+  significant, so rainfall does not explain it.
+- The layers available differ by taluk:
+
+  | Group | Sringeri | Sulya | Koppa | Tirthahalli |
+  |---|---|---|---|---|
+  | Sentinel-2 imagery and indices (dry season) | 2018–2026 | 2018–2026 | 2018–2026 | 2018–2026 |
+  | Monitor (monthly) | to Nov 2026 | to Nov 2026 | to Nov 2026 | to Nov 2026 |
+  | Sentinel-1 (dry and monsoon) | 2018–2026 | 2018–2026 | 2018–2026 | 2018–2026 |
+  | Sentinel-3 SYN false colour | 2019–2026 | 2019–2026 | 2019–2026 | 2019–2026 |
+  | Sentinel-3 OTCI and LST | 2018–2026 | 2018–2026 | — | — |
+  | Variants (other sensor sets) | yes | plantation only | — | — |
+  | Combined model (rainfall + satellite) | yes | — | — | — |
+
+  Sentinel-3 has no SYN scenes in the 2018 dry season. OTCI and LST were built only for Sringeri and Sulya, to save
+  download time.
+
 ## 5. Workflows
 
 ### 5.1 Arecanut area and the plantation map
@@ -174,12 +207,97 @@ This is the in-QGIS version of the GIFs in `outputs/sentinel2/<taluk>/animations
    cd sentinel2 && .venv/bin/python scripts/run_all.py --aoi sringeri --step plantation --reference-file <gpkg>
    ```
 
-### 5.6 Comparing sensors
+### 5.6 Comparing Sentinel-1, Sentinel-2 and Sentinel-3
 
-The *Sentinel-1*, *Sentinel-3* and *Variants* groups hold the multi-sensor layers. The variants are land-cover and
-risk maps trained with other sensor sets. Toggle a variant against the Sentinel-2-only layer with the layer panel's
-eye icon, or compare them side by side with a swipe plugin such as MapSwipe Tool. On the current proxy labels
-the extra sensors do not improve the maps; the layers are there for comparison and for when field labels arrive.
+The three sensors answer different questions. Sentinel-2 measures canopy colour, including the red-edge decline the
+YLD layers are built on. Sentinel-1 radar measures canopy structure and sees through cloud. Sentinel-3 sees daily
+but at 300 m to 1 km.
+
+| | Sentinel-2 (MSI) | Sentinel-1 (C-band radar) | Sentinel-3 (SYN, OLCI, SLSTR) |
+|---|---|---|---|
+| Pixel in the layers | 10 m (dry season), 40 m (monthly) | 20 m seasonal composites | 300 m (SYN, OTCI), 1 km (LST) |
+| Revisit | 5 days, needs clear sky | 12 days (6 days from 2025), any weather | about daily, needs clear sky |
+| What it measures | Reflectance: greenness, chlorophyll, red edge, moisture | Backscatter: VV, VH, VH/VV, radar vegetation index | Reflectance, chlorophyll index (OTCI), surface temperature |
+| QGIS group | *Sentinel-2 imagery*, *Vegetation indices* | *Sentinel-1* | *Sentinel-3* |
+| Main layer | *FCC B8-B4-B3, \<year\> (Jan-Apr)* | *SAR FCC VV/VH/VH-VV, \<year\> (Jun-Sep)* | *S3 FCC Oa17/Oa08/Oa06, \<year\> (Jan-Apr, 300 m)* |
+
+The same Sringeri extent in 2025, each sensor at its own resolution:
+
+| | |
+|---|---|
+| ![Sentinel-2 false colour, 2025 dry season](img/map_cmp_s2.jpg) | ![Sentinel-1 radar false colour, 2025 monsoon](img/map_cmp_s1.jpg) |
+| *Sentinel-2 imagery → FCC B8-B4-B3, 2025 (Jan-Apr)*: 10 m, arecanut and forest in red | *Sentinel-1 → SAR FCC VV/VH/VH-VV, 2025 (Jun-Sep)*: 20 m, in the middle of the monsoon |
+| ![Sentinel-3 SYN false colour, 2025 dry season](img/map_cmp_s3.jpg) | ![Sentinel-3 land surface temperature, 2025 dry season](img/map_cmp_lst.jpg) |
+| *Sentinel-3 → S3 FCC Oa17/Oa08/Oa06, 2025*: 300 m cells | *Sentinel-3 → LST day (deg C), 2025*: 1 km cells |
+
+**How to compare them in QGIS**
+
+1. **Same place, one layer at a time.** Switch on one layer from each group for the same year and toggle them with
+   the eye icon. A swipe plugin such as *MapSwipe Tool* shows two layers on one map.
+2. **Side by side.** *View → New 2D Map View* opens a second map. In its settings tick *Synchronize View Center
+   with Main Map* and *Synchronize Scale*, then show Sentinel-2 in one and Sentinel-1 or Sentinel-3 in the other.
+3. **Pixel size.** Zoom to about 1:10,000 over a valley. A 300 m Sentinel-3 cell covers a whole hamlet of gardens,
+   forest and road; a 20 m radar cell covers part of one garden.
+4. **Values at one point.** With the *Identify Features* tool set to *Mode: Top Down*, one click reads every
+   switched-on layer at that point.
+5. **The monsoon.** Tick *Add monthly NDVI / NDRE / YLD-decline layers* when loading. June–September months are
+   mostly empty in the Sentinel-2 monthly layers, while the *Sentinel-1 → … (Jun-Sep)* composites cover the whole
+   taluk.
+6. **Model variants.** The *Variants* group holds land-cover and risk maps trained with other sensor sets (`s1`,
+   `s3opt`, `lst`, `all`, and the `_only` sets without Sentinel-2). Compare *Land cover, sensor set s1* with
+   *Land cover (final)*, or *P(At-risk) RF, sensor set s1* with *P(At-risk), RandomForest*.
+
+**What the comparison found** (full tables in `outputs/comparison/<taluk>/report.md`):
+
+| Taluk | Sentinel-2 usable, Jun–Sep | Sentinel-2 usable, other months | Monsoon months Sentinel-2 sees < 25 % (of 36) | Sentinel-1 usable, Jun–Sep | Pure arecanut cells, Sentinel-1 20 m | Pure arecanut cells, Sentinel-3 300 m |
+|---|--:|--:|--:|--:|--:|--:|
+| Sringeri | 42 % | 98 % | 14 | 97 % | 43 % | 1.4 % |
+| Sulya | 62 % | 99 % | 5 | 97 % | 58 % | 5.1 % |
+| Koppa | 39 % | 99 % | 17 | 97 % | 45 % | 1.1 % |
+| Tirthahalli | 40 % | 99 % | 17 | 97 % | 58 % | 5.5 % |
+
+*Usable*: mean share of the taluk with a usable observation in a month, 2018–2026. *Pure*: share of cells containing
+arecanut that are at least 80 % arecanut. No 1 km LST cell is.
+
+- **Coverage.** Radar fills the monsoon gap: it misses a quarter of a taluk in only one of the 36 monsoon months.
+  Its few empty months are gaps in acquisition, not weather.
+- **Resolution.** Sentinel-3 cannot resolve gardens. Its layers are covariates for a whole hamlet, not garden maps.
+- **Consistency.** Sentinel-3 SYN agrees with Sentinel-2 averaged to 300 m: NDVI r = 0.83–0.91 across the four
+  taluks in 2024 and 2025. Radar barely correlates with NDVI on arecanut (|r| < 0.2), as expected for structure
+  against greenness.
+- **Separating at-risk from healthy points** (Sringeri, Jeffries–Matusita distance, maximum 2): Sentinel-2 1.99,
+  Sentinel-3 optical 1.42, Sentinel-1 1.38, LST 0.56.
+- **YLD-risk classifier** (Random Forest, Sringeri, change in κ from Sentinel-2 alone): Sentinel-1 −0.04,
+  Sentinel-3 optical −0.03, LST −0.05, all three −0.13. None helps.
+- **Plantation map.** Adding a sensor changes κ by at most 0.02 and the arecanut area by −982 to +2,045 ha. Alone,
+  Sentinel-1 or Sentinel-3 cannot map gardens (κ 0.33–0.51).
+- **Field priority.** The top-10 % priority pixels overlap only partly between sensor sets in Sringeri (Jaccard
+  0.17–0.43 when a sensor is added to Sentinel-2, about 0.05 without Sentinel-2), so a sensor change reorders the
+  visit list. Use the Sentinel-2 list until field labels decide.
+- **Bias.** The YLD proxy labels and the plantation weak labels both come from Sentinel-2, so these tests favour
+  Sentinel-2. Only field or reference labels give a fair comparison (section 5.5).
+
+The comparison stage also writes, per taluk:
+
+| File in `outputs/comparison/<taluk>/` | What it shows |
+|---|---|
+| `maps/cmp_map_01_fcc_side_by_side.png` | One extent, every sensor at its own resolution |
+| `maps/cmp_map_02_zoom_pixel_size.png` | Pixel and cell size over one arecanut valley |
+| `maps/cmp_map_03_ndvi_cross_sensor.png` | NDVI from Sentinel-2, Sentinel-2 at 300 m and Sentinel-3, and their difference |
+| `maps/cmp_map_04_priority_agreement.png` | How many sensor sets put each pixel in the top-10 % priority band (Sringeri) |
+| `figures/monthly_sensor_coverage.png` | Monthly coverage by Sentinel-2 and Sentinel-1, with rainfall |
+| `animation/monthly_s2_s1.gif` | Monthly Sentinel-2 and Sentinel-1 side by side, 2018–2026 |
+| `tables/m1_availability.csv` … `m7_bias_disclosure.txt` | Availability, spatial fitness, cross-sensor consistency, separability, performance, map agreement, bias |
+
+These are figures, not GIS layers: open them in an image viewer next to QGIS, or read them in the taluk's
+`report.md`.
+
+![One extent, every sensor at its own resolution, Sringeri](../../outputs/comparison/sringeri/maps/cmp_map_01_fcc_side_by_side.png)
+
+![Monthly coverage by sensor, Koppa](../../outputs/comparison/koppa/figures/monthly_sensor_coverage.png)
+
+To rebuild the comparison for a taluk, run *Run merged pipeline* with stage **comparison** (section 6). The
+Sentinel-1 and Sentinel-3 steps must have run first.
 
 ## 6. Running the pipeline from QGIS
 
@@ -219,6 +337,8 @@ histories and adds the predictions as graded points. The model was trained on Sr
 | Point layers and tables load but rasters are missing | GeoTIFFs are not kept in git. Run *Run merged pipeline* with stage **sentinel** (steps `all`, or `imagery,ancillary,plantation,train,maps`) for the taluk. |
 | No *Monitoring* group | The monitor has not been run for that taluk. From `sentinel2/`: `.venv/bin/python scripts/monitor.py --aoi <taluk> --month <YYYY-MM>`. |
 | No *Sentinel-1* or *Sentinel-3* layers | These are opt-in steps: add `s1` or `s3` to the Sentinel-2 steps. |
+| No OTCI or LST layers for Koppa or Tirthahalli | Only Sentinel-3 SYN was built for these taluks. Run the `s3` step for the taluk to add OTCI and LST; it reads full-orbit granules and can take a day or more. |
+| No *Variants* layers for Koppa or Tirthahalli | The sensor-set experiments were run for Sringeri and Sulya. Add the `experiments` step for the taluk. |
 | The pipeline fails at once with a Python error | The virtual environments are missing. Create them as described in the repository README, or point *Python interpreter* at a working one. |
 | Loading is slow | Untick *Also add model variants, all indices and ancillary layers*. |
 | Layers look shifted against a basemap | Set the project CRS to EPSG:32643 or let QGIS reproject; the rasters carry their CRS, so they line up once the project transformation is set. |
