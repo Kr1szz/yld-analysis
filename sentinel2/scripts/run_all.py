@@ -329,15 +329,17 @@ def step_s1(L):
     log(f"S1: {len(maps)} maps, {len(figs)} figures -> {C.S1_OUT.relative_to(ROOT.parent)}")
 
 
-def step_s3(L):
+def step_s3(L, point_table: bool = True):
     """Sentinel-3 SYN/LFR/LST seasonal composites, SYN indices, monsoon counts and the LST point table.
 
-    About 300 m (optical) and 1 km (LST): covariates and comparison only, never garden-level maps."""
+    About 300 m (optical) and 1 km (LST): covariates and comparison only, never garden-level maps.
+    ``point_table=False`` (--s3-point-table off) leaves the LST point table as it is: extending it reads full-orbit
+    granules for 2018-2022 and can take a day, while the composites, maps and reports need only the seasons."""
     from s2yld import s3 as S3
     if not (C.IMAGERY / "landcover_final.tif").exists():
         log("S3 skipped: landcover_final.tif missing (run the plantation step first)")
         return
-    res = S3.run_s3(points_or_none(), log=log)
+    res = S3.run_s3(points_or_none() if point_table else None, log=log)
     n = sum(p is not None for p in res["composites"].values())
     log(f"S3: {n}/{len(res['composites'])} composites -> {C.IMAGERY.relative_to(ROOT.parent)}")
     from s2yld import msfigures, msmaps, msreport
@@ -558,6 +560,8 @@ def main(argv=None):
     ap.add_argument("--use-manifest", action="store_true",
                     help="replay the STAC items recorded in data/manifests/<taluk>/ instead of searching again")
     ap.add_argument("--next-visits-n", type=int, default=30, help="next-visits step: gardens to list (default 30)")
+    ap.add_argument("--s3-point-table", choices=["on", "off"], default="on",
+                    help="s3 step: build or extend the monthly LST table at the GEE points (off: keep it as it is)")
     ap.add_argument("--qfield-import", type=Path, default=None,
                     help="qfield step: merge this edited QField GeoPackage into outputs/fieldwork/<taluk>/field_labels.csv")
     ap.add_argument("--gardens-file", type=Path, default=None,
@@ -603,7 +607,7 @@ def main(argv=None):
         if "s1" in steps:
             step_s1(L)
         if "s3" in steps:
-            step_s3(L)
+            step_s3(L, point_table=args.s3_point_table == "on")
         if "experiments" in steps:
             step_experiments(L, args)
         if "comparison" in steps:
