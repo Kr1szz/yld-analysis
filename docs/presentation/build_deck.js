@@ -34,10 +34,10 @@ const THEME = {
   headFontFace: "Cambria",
   bodyFontFace: "Calibri",
   colors: {
-    dk1: "17251E", lt1: "FFFFFF", dk2: "1F4E3D", lt2: "EEF3EF",
-    accent1: "2E7D4F", accent2: "C9A227", accent3: "8B1E2D",
-    accent4: "2B6CB0", accent5: "B4541A", accent6: "6B7280",
-    hlink: "2B6CB0", folHlink: "6B7280",
+    dk1: "1A2433", lt1: "FFFFFF", dk2: "1F3A68", lt2: "EEF2F8",
+    accent1: "1F5FAD", accent2: "C9A227", accent3: "8B1E2D",
+    accent4: "0F8B8D", accent5: "B4541A", accent6: "6B7280",
+    hlink: "1F5FAD", folHlink: "6B7280",
   },
 };
 const HEX = THEME.colors;
@@ -57,7 +57,7 @@ async function applyTheme(file, theme) {
   fs.writeFileSync(file, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
 }
 
-const RULE = "C9D3CC"; // hex-only uses (grid lines, table borders)
+const RULE = "C9D3E0"; // hex-only uses (grid lines, table borders)
 
 // ------------------------------------------------------------------ assets
 function ensureAssets() {
@@ -100,13 +100,14 @@ const darkHeader = [
 
 pres.defineSlideMaster({
   title: "RVCE_TITLE",
-  background: { color: HEX.dk2 },
+  background: { color: "FFFFFF" },
   objects: [
     ...darkHeader,
+    { line: { x: MX, y: 1.38, w: CW, h: 0, line: { color: HEX.dk2, width: 1.5 } } },
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 1.75, w: 8.9, h: 1.45, fontSize: 40, bold: true,
-      color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
+      color: C.text2, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.32, w: 8.9, h: 0.85, fontSize: 18,
-      color: C.accent2, align: "left", valign: "top", margin: 0 }, text: "" } },
+      color: C.accent1, align: "left", valign: "top", margin: 0 }, text: "" } },
   ],
 });
 
@@ -124,13 +125,14 @@ pres.defineSlideMaster({
 
 pres.defineSlideMaster({
   title: "RVCE_CLOSING",
-  background: { color: HEX.dk2 },
+  background: { color: "FFFFFF" },
   objects: [
     ...darkHeader,
+    { line: { x: MX, y: 1.38, w: CW, h: 0, line: { color: HEX.dk2, width: 1.5 } } },
     { placeholder: { options: { name: "title", type: "title", x: MX, y: 2.1, w: 7.6, h: 1.2, fontSize: 48, bold: true,
-      color: C.background1, align: "left", valign: "bottom", margin: 0 }, text: "" } },
+      color: C.text2, align: "left", valign: "bottom", margin: 0 }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: MX, y: 3.4, w: 7.6, h: 0.6, fontSize: 22,
-      color: C.accent2, align: "left", valign: "top", margin: 0 }, text: "" } },
+      color: C.accent1, align: "left", valign: "top", margin: 0 }, text: "" } },
   ],
 });
 
@@ -221,7 +223,7 @@ function table(s, rows, o) {
     mountain: await icon(fa.FaMountain, w), road: await icon(fa.FaRoad, w), tree: await icon(gi.GiPalmTree, w),
     chart: await icon(fa.FaChartLine, w), check: await icon(fa.FaCheckCircle, w), dish: await icon(fa.FaSatelliteDish, w),
     db: await icon(fa.FaDatabase, w), therm: await icon(fa.FaThermometerHalf, w), list: await icon(fa.FaClipboardList, w),
-    big: await icon(fa.FaSatellite, HEX.accent2, 512),
+    big: await icon(fa.FaSatellite, HEX.accent1, 512),
   };
 
   // ================================================================ 1. Title
@@ -229,19 +231,19 @@ function table(s, rows, o) {
   let s = pres.addSlide({ masterName: "RVCE_TITLE", sectionTitle: "Introduction" });
   s.addText([{ text: "Spotting Yellow Leaf Disease", options: { breakLine: true } }, { text: "from Space" }], { placeholder: "title" });
   s.addText("Arecanut mapping, monthly YLD monitoring and rainfall analytics for four Western Ghats taluks, 2018–2026", { placeholder: "body" });
-  s.addShape(pres.shapes.OVAL, { x: 9.85, y: 1.75, w: 2.75, h: 2.75, fill: { color: C.background1, transparency: 88 },
-    line: { color: C.accent2, width: 1.5 }, objectName: "Satellite emblem circle" });
+  s.addShape(pres.shapes.OVAL, { x: 9.85, y: 1.75, w: 2.75, h: 2.75, fill: { color: C.background2 },
+    line: { color: C.accent1, width: 1.5 }, objectName: "Satellite emblem circle" });
   s.addImage({ data: I.big, x: 10.55, y: 2.45, w: 1.35, h: 1.35, altText: "Satellite icon", objectName: "Satellite emblem" });
   s.addText([
-    { text: "Prepared by", options: { bold: true, color: C.accent2, fontSize: 13, breakLine: true } },
+    { text: "Prepared by", options: { bold: true, color: C.accent1, fontSize: 13, breakLine: true } },
     { text: "Akash Gurusiddappa Bhagoji (1RV25MC006)   ·   Anmol Jain P (1RV25MC015)", options: { breakLine: true } },
     { text: "Gopal Krishna J S (1RV25MC033)   ·   Hemanth S (1RV25MC040)" },
-  ], T({ x: MX, y: 4.5, w: 11, h: 0.95, fontSize: 15, color: C.background1, paraSpaceAfter: 3, objectName: "Team" }));
+  ], T({ x: MX, y: 4.5, w: 11, h: 0.95, fontSize: 15, color: C.text2, paraSpaceAfter: 3, objectName: "Team" }));
   s.addText([
-    { text: "Under the guidance of", options: { bold: true, color: C.accent2, fontSize: 13, breakLine: true } },
+    { text: "Under the guidance of", options: { bold: true, color: C.accent1, fontSize: 13, breakLine: true } },
     { text: "Dr. Andhe Dharani, Professor, Department of MCA, RVCE", options: { breakLine: true } },
     { text: "Dr. Vijayalakshmi M N, Associate Professor, Department of AI & ML, CoE RVCE-BOSTON" },
-  ], T({ x: MX, y: 5.5, w: 11, h: 0.95, fontSize: 15, color: C.background1, paraSpaceAfter: 3, objectName: "Guides" }));
+  ], T({ x: MX, y: 5.5, w: 11, h: 0.95, fontSize: 15, color: C.text2, paraSpaceAfter: 3, objectName: "Guides" }));
 
   // ================================================================ 2. Outline
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Introduction" });
@@ -642,19 +644,19 @@ function table(s, rows, o) {
     ["BOSTON-RVCE Centre of Excellence", "in AI Research and Business Solutions"],
   ];
   s.addText(ack.flatMap(([who, role], i) => [
-    { text: who, options: { bold: true, color: C.background1 } },
-    { text: "  " + role, options: { color: C.background2, breakLine: i < ack.length - 1 } },
+    { text: who, options: { bold: true, color: C.text2 } },
+    { text: "  " + role, options: { color: C.text2, breakLine: i < ack.length - 1 } },
   ]), T({ x: MX, y: 3.95, w: 8.1, h: 1.95, fontSize: 13, paraSpaceAfter: 3, objectName: "Acknowledgements" }));
   s.addText([
     { text: "Akash Gurusiddappa Bhagoji  ·  Anmol Jain P  ·  Gopal Krishna J S  ·  Hemanth S", options: { breakLine: true } },
-    { text: "Department of MCA, RV College of Engineering, Bengaluru", options: { color: C.background2, fontSize: 12 } },
-  ], T({ x: MX, y: 6.15, w: 8.1, h: 0.7, fontSize: 14, color: C.accent2, paraSpaceAfter: 2, objectName: "Team footer" }));
+    { text: "Department of MCA, RV College of Engineering, Bengaluru", options: { color: C.text2, fontSize: 12 } },
+  ], T({ x: MX, y: 6.15, w: 8.1, h: 0.7, fontSize: 14, color: C.accent1, paraSpaceAfter: 2, objectName: "Team footer" }));
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 9.1, y: 1.65, w: 3.4, h: 3.4, rectRadius: 0.12, fill: { color: C.background1 },
-    line: { color: C.accent2, width: 2 }, objectName: "QR tile" });
+    line: { color: C.accent1, width: 2 }, objectName: "QR tile" });
   s.addImage({ path: A("qr_outputs.png"), x: 9.3, y: 1.85, w: 3.0, h: 3.0, altText: "QR code linking to the project outputs on GitHub", objectName: "QR code" });
-  s.addText("Scan for the project outputs", T({ x: 8.7, y: 5.2, w: 4.2, h: 0.35, fontSize: 16, bold: true, color: C.background1, align: "center", objectName: "QR caption" }));
-  s.addText("Maps, tables, reports and code on GitHub", T({ x: 8.7, y: 5.55, w: 4.2, h: 0.3, fontSize: 13, color: C.background2, align: "center", objectName: "QR sub-caption" }));
-  s.addText("github.com/Kr1szz/yld-analysis/tree/main/outputs", T({ x: 8.5, y: 5.9, w: 4.6, h: 0.3, fontSize: 12, color: C.accent2,
+  s.addText("Scan for the project outputs", T({ x: 8.7, y: 5.2, w: 4.2, h: 0.35, fontSize: 16, bold: true, color: C.text2, align: "center", objectName: "QR caption" }));
+  s.addText("Maps, tables, reports and code on GitHub", T({ x: 8.7, y: 5.55, w: 4.2, h: 0.3, fontSize: 13, color: C.text2, align: "center", objectName: "QR sub-caption" }));
+  s.addText("github.com/Kr1szz/yld-analysis/tree/main/outputs", T({ x: 8.5, y: 5.9, w: 4.6, h: 0.3, fontSize: 12, color: C.accent1,
     align: "center", hyperlink: { url: OUTPUTS_URL }, objectName: "QR link" }));
 
   await pres.writeFile({ fileName: OUT });
