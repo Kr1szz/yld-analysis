@@ -187,28 +187,41 @@ Applied unchanged to all four taluks for January 2018 -- November 2026, the syst
 \toprule
 \textbf{Abbreviation} & \textbf{Expansion}\\ \midrule
 \endhead
+AdaBoost & Adaptive Boosting (SAMME multi-class form)\\
 AOI & Area of Interest\\
+AUC & Area Under the (ROC or precision--recall) Curve\\
+BH & Benjamini--Hochberg false-discovery-rate procedure\\
 BOA & Bottom of Atmosphere (surface reflectance)\\
 BSI & Bare Soil Index\\
 CHIRPS & Climate Hazards Group InfraRed Precipitation with Station data\\
+CI & Confidence Interval\\
 CIre & Chlorophyll Index red-edge\\
+CPCRI & Central Plantation Crops Research Institute (ICAR)\\
 CRS & Coordinate Reference System\\
 CV & Cross-Validation\\
 DEM & Digital Elevation Model\\
 DFD & Data Flow Diagram\\
 DN & Digital Number\\
 ERA5 & Fifth-generation ECMWF atmospheric reanalysis\\
+ESA & European Space Agency\\
 EVI & Enhanced Vegetation Index\\
-FDR & False Discovery Rate\\
 FCC & False Colour Composite\\
+FDR & False Discovery Rate\\
 GEE & Google Earth Engine\\
+$G_i^*$ & Getis--Ord local hotspot statistic\\
 GNDVI & Green Normalised Difference Vegetation Index\\
+HAND & Height Above Nearest Drainage\\
+ICAR & Indian Council of Agricultural Research\\
+IDW & Inverse-Distance Weighting\\
 IMD & India Meteorological Department\\
 IQR & Inter-Quartile Range\\
 IRECI & Inverted Red-Edge Chlorophyll Index\\
-LST & Land Surface Temperature\\
+JM & Jeffries--Matusita distance\\
 KGIS & Karnataka Geographic Information System\\
 KWRIS & Karnataka Water Resources Information System\\
+L2A & Sentinel-2 Level-2A (surface reflectance) product\\
+LFR & OLCI Land Full Resolution product\\
+LST & Land Surface Temperature\\
 MAD & Median Absolute Deviation\\
 MAE & Mean Absolute Error\\
 MSI & Moisture Stress Index\\
@@ -219,25 +232,32 @@ NDRE & Normalised Difference Red-Edge index\\
 NDVI & Normalised Difference Vegetation Index\\
 NDWI & Normalised Difference Water Index\\
 NRSC & National Remote Sensing Centre (ISRO)\\
-OLCI & Ocean and Land Colour Instrument (Sentinel-3)\\
 OA & Overall Accuracy\\
+OLCI & Ocean and Land Colour Instrument (Sentinel-3)\\
 OLS & Ordinary Least Squares\\
 OSM & OpenStreetMap\\
+OTCI & OLCI Terrestrial Chlorophyll Index\\
 PSRI & Plant Senescence Reflectance Index\\
+QWK & Quadratic-Weighted Kappa\\
 RBF & Radial Basis Function\\
 RF & Random Forest\\
 RMSE & Root Mean Squared Error\\
+ROC & Receiver Operating Characteristic\\
+RRSC & Regional Remote Sensing Centre (ISRO)\\
 RTC & Radiometrically Terrain Corrected (Sentinel-1)\\
 RVI & Ratio Vegetation Index\\
 SAR & Synthetic Aperture Radar\\
 SAVI & Soil-Adjusted Vegetation Index\\
 SCL & Scene Classification Layer (Sentinel-2 L2A)\\
+SD & Standard Deviation\\
 SLSTR & Sea and Land Surface Temperature Radiometer (Sentinel-3)\\
-SYN & Sentinel-3 OLCI/SLSTR synergy surface reflectance\\
 STAC & SpatioTemporal Asset Catalog\\
 SVM / SVR & Support Vector Machine / Support Vector Regression\\
+SYN & Sentinel-3 OLCI/SLSTR synergy surface reflectance\\
 TPI & Topographic Position Index\\
+TWI & Topographic Wetness Index\\
 UTM & Universal Transverse Mercator\\
+VV, VH & Radar polarisations (vertical transmit; vertical or horizontal receive)\\
 WRD-SMS & Water Resources Department rainfall station network\\
 YLD & Yellow Leaf Disease\\
 $\kappa$ & Cohen's kappa coefficient\\
@@ -318,6 +338,9 @@ Field surveys in Sringeri and Koppa (2018) recorded YLD incidence of 87--96\% an
 The normalised difference vegetation index (NDVI) \cite{rouse1974} measures canopy greenness but saturates in dense canopy. Red-edge indices respond to chlorophyll content earlier than NDVI \cite{gitelson2003,dash2004,frampton2013}; NDRE, CIre, MTCI and IRECI exploit Sentinel-2 bands 5--7 and 8A \cite{esa_s2}. Moisture indices (NDMI/NDWI, MSI) \cite{gao1996} help separate drought from disease, and PSRI \cite{merzlyak1999} tracks senescence and yellowing. Soil and atmosphere effects are reduced by SAVI \cite{huete1988} and EVI \cite{huete2002}.
 
 For plantation mapping, the NRSC \emph{Coffee Plantation Atlas of India} \cite{nrsc_coffee} documents a national methodology on 2.5~m Cartosat-1 + LISS-IV merged imagery: orthorectification and radiometric normalisation, object-based or visual classification aided by field data, accuracy assessment, refinement, plantation maps and acreage statistics. Its taluk sheets pair an FCC panel (places, roads, taluk boundary) with a single-class plantation map. For Koppa taluk, adjoining Sringeri, it notes coffee grown ``under silver oak, mixed shade of jungle trees and arecanut plantations'' --- an important confusion between coffee, shade trees and arecanut.
+
+\section{Radar and Coarse-Resolution Sensors}
+C-band radar such as Sentinel-1 \cite{torres2012} images through cloud, so it is the obvious complement to optical data in the monsoon. Its VV and VH backscatter and their ratio respond to canopy structure and moisture rather than to leaf pigment, and C-band saturates over dense canopy. Sentinel-3 \cite{donlon2012} images almost daily: OLCI provides the chlorophyll index OTCI, the successor of MTCI \cite{dash2004}, and SLSTR provides land surface temperature. At 300~m to 1~km, however, a Sentinel-3 cell mixes gardens, forest, paddy and settlement, so it can serve only as a regional covariate for crops grown in small valley gardens.
 
 \section{Machine Learning Approaches}
 Random Forest \cite{breiman2001} averages decorrelated decision trees and is the most widely used classifier for multispectral land cover. Support Vector Machines \cite{cortes1995} maximise the margin between classes and, with an RBF kernel, model non-linear boundaries; Platt scaling \cite{platt1999} converts SVM scores to probabilities. AdaBoost \cite{freund1997} and its multi-class form SAMME \cite{zhu2009} combine weak learners by re-weighting misclassified samples. Spatially autocorrelated data require spatially blocked cross-validation to avoid optimistic error estimates \cite{roberts2017}. Map accuracy and class area should be estimated with design-based stratified estimators from an independent reference sample \cite{olofsson2014,stehman2014}.
@@ -851,7 +874,45 @@ The Earth Engine export uses B8 in NDRE and NDMI; the pipeline does the same so 
 
 \paragraph{Plantation features (per pixel).} For both seasons, the ten bands and fifteen indices; seasonal differences of NDVI, NDRE, NDMI, EVI and MSI; local standard deviation of NDVI ($5\times5$, $9\times9$) and NIR ($5\times5$); Sentinel-1 VV, VH and VH/VV in dB. Terrain and land-cover variables are deliberately excluded, because they are used to select the weak labels (Section~\ref{sec:plantation}).
 
-\paragraph{Feature-selection funnel.} Following the specification, features whose pairwise $|r| > 0.90$ are dropped (keeping the first), the remainder are ranked by Random Forest importance and the top eight are kept. The funnel is part of the model pipeline and is refitted inside every cross-validation training fold, so selection never sees the test fold. Figure~\ref{fig:corr} shows the correlation structure.
+\paragraph{Radar and Sentinel-3 features (opt-in).} Sentinel-1 VV, VH, VH/VV and the radar vegetation index $4\,VH/(VV+VH)$, as dry-season and monsoon medians at 20~m; Sentinel-3 SYN indices (NDVI, NDRE, GNDVI, CIre, MTCI, IRECI, NDMI, MSI) and OLCI OTCI at 300~m; SLSTR daytime land surface temperature at 1~km. All are sampled at the same points and on the same grid as the Sentinel-2 features.
+\paragraph{Drainage and soil (opt-in).} From the 30~m DEM: topographic wetness index, flow accumulation, height above nearest drainage and distance to DEM drainage lines; distance to OpenStreetMap waterways; SoilGrids clay and sand at 0--30~cm (250~m).
+\paragraph{Neighbourhood features (opt-in).} The at-risk share of training points within 1, 2 and 5~km, an inverse-distance-weighted share, and the distance to the nearest at-risk training point. They are computed inside each fold from training labels only, so a test point never sees its own label or any other test label.
+\paragraph{Time-series features (opt-in).} From the monthly composites up to the predictor cut-off: a harmonic regression of NDRE and NDVI (mean, trend, amplitude and phase of two harmonics, residual SD), the Theil--Sen slope, the number of valid observations and the largest negative break.
+
+\paragraph{Feature-selection funnel.} Following the specification, features whose pairwise $|r| > 0.90$ are dropped (keeping the first), the remainder are ranked by Random Forest importance and the top eight are kept. The funnel is part of the model pipeline and is refitted inside every cross-validation training fold, so selection never sees the test fold. Figure~\ref{fig:corr} shows the correlation structure. For the published YLD model, 20 of the 53 features survive the correlation filter, and the eight selected are mostly changes between 2023 and 2024 (Table~\ref{tab:selected}): moisture (dNDMI), soil-adjusted greenness (dSAVI) and biomass (dRVI), together with 2023 SAVI, 2024 red-edge band 5, NDMI and NDRE, and 2023 blue reflectance. Table~\ref{tab:features} summarises the feature set of each model.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Feature sets by model.}\label{tab:features}
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}L{2.4cm}Y@{}}
+\toprule
+\textbf{Model} & \textbf{Unit} & \textbf{Features}\\ \midrule
+Plantation classifier & 10~m pixel & Two seasons of bands and indices, seasonal differences, canopy texture, Sentinel-1 backscatter (terrain excluded)\\
+YLD-risk classifier & Sample point & 2023 and 2024 dry-season bands, indices and weather, and their change (53; 8 selected)\\
+Next-month NDRE & Point-month & Current bands, indices and weather, lagged NDRE and NDVI, calendar terms\\
+Sensor variants & Point / pixel & + Sentinel-1, Sentinel-3 optical, LST, or combinations\\
+Further variants & Point & + drainage and soil, + neighbourhood, + time series\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{The eight features selected for the published YLD-risk model (Sringeri), with Random Forest importance.}\label{tab:selected}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Feature} & \textbf{Meaning} & \textbf{Importance}\\ \midrule
+dNDMI\_23\_24 & Change in canopy moisture, 2023 to 2024 & 0.175\\
+dSAVI\_23\_24 & Change in soil-adjusted greenness & 0.152\\
+dRVI\_23\_24 & Change in leaf biomass ratio & 0.136\\
+SAVI\_2023 & Soil-adjusted greenness, 2023 & 0.124\\
+B5\_2024 & Red-edge reflectance (705~nm), 2024 & 0.122\\
+NDMI\_2024 & Canopy moisture, 2024 & 0.104\\
+B2\_2023 & Blue reflectance, 2023 & 0.098\\
+NDRE\_2024 & Red-edge index, 2024 & 0.089\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[!htbp]
 \centering
@@ -1755,6 +1816,8 @@ Applied unchanged to Koppa and Tirthahalli and to January 2018 -- November 2026 
 \bibitem{shadrach2026} F. D. Shadrach et al., ``Efficient deep learning framework for arecanut disease detection using graph neural network and Bat algorithm,'' \emph{Scientific Reports}, vol.~16, art.~15785, 2026, doi:10.1038/s41598-026-46535-5.
 \bibitem{rouse1974} J. W. Rouse, R. H. Haas, J. A. Schell and D. W. Deering, ``Monitoring vegetation systems in the Great Plains with ERTS,'' in \emph{Proc. 3rd ERTS Symposium}, NASA SP-351, 1974, pp.~309--317.
 \bibitem{gitelson2003} A. A. Gitelson, Y. Gritz and M. N. Merzlyak, ``Relationships between leaf chlorophyll content and spectral reflectance and algorithms for non-destructive chlorophyll assessment in higher plant leaves,'' \emph{Journal of Plant Physiology}, vol.~160, no.~3, pp.~271--282, 2003.
+\bibitem{torres2012} R. Torres et al., ``GMES Sentinel-1 mission,'' \emph{Remote Sensing of Environment}, vol.~120, pp.~9--24, 2012.
+\bibitem{donlon2012} C. Donlon et al., ``The Global Monitoring for Environment and Security (GMES) Sentinel-3 mission,'' \emph{Remote Sensing of Environment}, vol.~120, pp.~37--57, 2012.
 \bibitem{dash2004} J. Dash and P. J. Curran, ``The MERIS terrestrial chlorophyll index,'' \emph{International Journal of Remote Sensing}, vol.~25, no.~23, pp.~5403--5413, 2004.
 \bibitem{frampton2013} W. J. Frampton, J. Dash, G. Watmough and E. J. Milton, ``Evaluating the capabilities of Sentinel-2 for quantitative estimation of biophysical variables in vegetation,'' \emph{ISPRS Journal of Photogrammetry and Remote Sensing}, vol.~82, pp.~83--92, 2013.
 \bibitem{gao1996} B.-C. Gao, ``NDWI --- A normalized difference water index for remote sensing of vegetation liquid water from space,'' \emph{Remote Sensing of Environment}, vol.~58, no.~3, pp.~257--266, 1996.

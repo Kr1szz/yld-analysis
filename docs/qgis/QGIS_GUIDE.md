@@ -216,7 +216,7 @@ but at 300 m to 1 km.
 | | Sentinel-2 (MSI) | Sentinel-1 (C-band radar) | Sentinel-3 (SYN, OLCI, SLSTR) |
 |---|---|---|---|
 | Pixel in the layers | 10 m (dry season), 40 m (monthly) | 20 m seasonal composites | 300 m (SYN, OTCI), 1 km (LST) |
-| Revisit | 5 days, needs clear sky | 12 days (6 days from 2025), any weather | about daily, needs clear sky |
+| Revisit | 5 days, needs clear sky | 6 days (12 days in 2022-2025, with Sentinel-1A alone), any weather | about daily, needs clear sky |
 | What it measures | Reflectance: greenness, chlorophyll, red edge, moisture | Backscatter: VV, VH, VH/VV, radar vegetation index | Reflectance, chlorophyll index (OTCI), surface temperature |
 | QGIS group | *Sentinel-2 imagery*, *Vegetation indices* | *Sentinel-1* | *Sentinel-3* |
 | Main layer | *FCC B8-B4-B3, \<year\> (Jan-Apr)* | *SAR FCC VV/VH/VH-VV, \<year\> (Jun-Sep)* | *S3 FCC Oa17/Oa08/Oa06, \<year\> (Jan-Apr, 300 m)* |
@@ -285,7 +285,7 @@ The comparison stage also writes, per taluk:
 | `maps/cmp_map_02_zoom_pixel_size.png` | Pixel and cell size over one arecanut valley |
 | `maps/cmp_map_03_ndvi_cross_sensor.png` | NDVI from Sentinel-2, Sentinel-2 at 300 m and Sentinel-3, and their difference |
 | `maps/cmp_map_04_priority_agreement.png` | How many sensor sets put each pixel in the top-10 % priority band (Sringeri) |
-| `figures/monthly_sensor_coverage.png` | Monthly coverage by Sentinel-2 and Sentinel-1, with rainfall |
+| `figures/monthly_sensor_coverage.png` | Monthly coverage by Sentinel-2 and Sentinel-1, with CHIRPS rainfall; crosses mark months with no Sentinel-1 scene |
 | `animation/monthly_s2_s1.gif` | Monthly Sentinel-2 and Sentinel-1 side by side, 2018–2026 |
 | `tables/m1_availability.csv` … `m7_bias_disclosure.txt` | Availability, spatial fitness, cross-sensor consistency, separability, performance, map agreement, bias |
 

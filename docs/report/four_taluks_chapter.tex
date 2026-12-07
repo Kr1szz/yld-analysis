@@ -262,7 +262,7 @@ Tirthahalli & 40\% & 99\% & 17 & 97\% & 58\% & 5.5\%\\
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{four_monthly_coverage_koppa.png}
-\caption{Share of Koppa taluk with a usable Sentinel-2 or Sentinel-1 observation each month, 2018--2026, with gauge rainfall (June--September shaded). Sentinel-2 loses most of every monsoon; the radar does not.}
+\caption{Share of Koppa taluk with a usable Sentinel-2 or Sentinel-1 observation each month, 2018--2026, with CHIRPS rainfall (June--September shaded). Sentinel-2 loses most of every monsoon; the radar does not. Crosses mark the five months with no descending Sentinel-1 scene in the archive (April 2019 and February 2020 have ascending passes only; March and December 2023 and September 2026 have none).}
 \label{fig:four_cov}
 \end{figure}
 
@@ -270,14 +270,14 @@ Tirthahalli & 40\% & 99\% & 17 & 97\% & 58\% & 5.5\%\\
 
 \begin{table}[!htbp]
 \centering\small
-\caption{Sentinel-1, Sentinel-2 and Sentinel-3 compared, Sringeri. Monsoon: mean share of the taluk with a usable observation in a June--September month, 2018--2026. Pure: share of cells containing arecanut that are at least 80\% arecanut. $r$: Pearson correlation of NDVI with Sentinel-2 averaged to 300~m (2024--2025). JM: Jeffries--Matusita distance between at-risk and healthy points (maximum 2). $\Delta\kappa$: change in YLD-risk Random Forest $\kappa$ when the sensor is added to Sentinel-2. Plant.\ $\kappa$: plantation classifier against the weak labels. Sentinel-1 revisit is 6 days from 2025, with Sentinel-1C.}
+\caption{Sentinel-1, Sentinel-2 and Sentinel-3 compared, Sringeri. Monsoon: mean share of the taluk with a usable observation in a June--September month, 2018--2026. Pure: share of cells containing arecanut that are at least 80\% arecanut. $r$: Pearson correlation of NDVI with Sentinel-2 averaged to 300~m (2024--2025). JM: Jeffries--Matusita distance between at-risk and healthy points (maximum 2). $\Delta\kappa$: change in YLD-risk Random Forest $\kappa$ when the sensor is added to Sentinel-2. Plant.\ $\kappa$: plantation classifier against the weak labels. Sentinel-1 revisit: 6 days with Sentinel-1A and 1B to 2021, 12 days with 1A alone in 2022--2025, and 6 days with 1A and 1D from 2026.}
 \label{tab:four_cmp}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lllrrrrrr@{}}
 \toprule
 \textbf{Sensor} & \textbf{Cell} & \textbf{Revisit} & \textbf{Monsoon} & \textbf{Pure} & $\boldsymbol{r}$ & \textbf{JM} & $\boldsymbol{\Delta\kappa}$ & \textbf{Plant.\ $\boldsymbol{\kappa}$}\\ \midrule
 Sentinel-2 MSI & 10~m & 5 days & 42\% & 100\% & --- & 1.99 & --- & 0.861\\
-Sentinel-1 SAR & 20~m & 12 (6) days & 97\% & 43\% & --- & 1.38 & $-0.04$ & 0.864\\
+Sentinel-1 SAR & 20~m & 6--12 days & 97\% & 43\% & --- & 1.38 & $-0.04$ & 0.864\\
 Sentinel-3 SYN/OLCI & 300~m & $\sim$1 day & --- & 1.4\% & 0.90 & 1.42 & $-0.03$ & 0.876\\
 Sentinel-3 LST & 1~km & $\sim$1 day & --- & 0\% & --- & 0.56 & $-0.05$ & 0.864\\
 \bottomrule
@@ -308,7 +308,7 @@ Every stage writes to its own folder under \texttt{outputs/} (Table~\ref{tab:fou
 \texttt{monitoring/\allowbreak <taluk>/\allowbreak <month>/} & Monthly status maps, garden ranking, top-garden lists (CSV, KML) & 63{,}535 garden units; 3.6--4.1\% of arecanut in persistent decline, Nov 2026\\
 \texttt{yld\_spread/} & Monthly decline animations, onset map, decline against rainfall cells & Peak 3.9--4.5\% of arecanut; 9.2--10.9\% persistent at some time since Dec 2020\\
 \texttt{rain\_yld/} & Rainfall--decline association tests with false-discovery control & 0 of 170 tests significant at 5\% FDR\\
-\texttt{gardens/} & Segmented gardens, garden-level risk and priority bands & 7{,}508 gardens in Sringeri (median 0.82~ha)\\
+\texttt{gardens/} & Segmented gardens, garden-level risk and priority bands & 63{,}856 gardens in four taluks (median 0.8--1.1~ha); risk bands in Sringeri\\
 \texttt{fieldwork/} & Stratified field plans, next visits, QField package, field form & 90-visit plans in 9 priority $\times$ uncertainty strata (Sringeri, Sulya)\\
 \texttt{features/} & Drainage, soil, hotspot and time-series features & Drainage not associated with risk; 1{,}761 decline-cluster cells (Gi*, Sringeri)\\
 \texttt{evaluation/} & Variograms, CV blocking, calibration, uncertainty maps & Range 6.7~km; RF $\kappa$ 0.26 with range-sized blocks\\
@@ -327,7 +327,7 @@ Every stage writes to its own folder under \texttt{outputs/} (Table~\ref{tab:fou
 
 \paragraph{Drainage, hotspots and time series.} Drainage and soil covariates (topographic wetness, height above drainage, distance to streams, clay and sand) do not differ between at-risk and healthy points (all Mann--Whitney $p > 0.1$). On a 100~m arecanut grid, Gi* finds 1{,}761 cells in decline clusters and 2{,}128 in gain clusters at a 5\% false-discovery rate in Sringeri. The 95 labelled points show no clustering (global Moran's $I = 0.05$). Harmonic and Theil--Sen NDRE trends differ between the classes ($p = 0.004$), but the labels are themselves NDRE change, so this is partly circular.
 
-\paragraph{Severity, gardens and fieldwork.} An ordinal Frank--Hall Random Forest reaches a quadratic-weighted $\kappa$ of 0.20 on the three proxy classes, but only two points are Suspected YLD; the model is ready for the 0--4 field severity scale. Segmenting the arecanut map gives 7{,}508 gardens in Sringeri (median 0.82~ha). Only 27 labelled points fall inside gardens, too few to compare garden-level and pixel-level models. The field plans draw 90 visits per taluk across nine strata of priority and uncertainty, at least 300~m apart.
+\paragraph{Severity, gardens and fieldwork.} An ordinal Frank--Hall Random Forest reaches a quadratic-weighted $\kappa$ of 0.20 on the three proxy classes, but only two points are Suspected YLD; the model is ready for the 0--4 field severity scale. Segmenting the arecanut maps gives 63{,}856 gardens in the four taluks (7{,}508 in Sringeri, 13{,}765 in Sulya, 10{,}356 in Koppa and 32{,}227 in Tirthahalli; median 0.8--1.1~ha), covering 77--90\% of the mapped arecanut; the monitor uses the 63{,}535 that cover at least one 40~m cell. Only Sringeri has labelled points, and only 27 of them fall inside gardens, too few to compare garden-level and pixel-level models. The field plans draw 90 visits per taluk across nine strata of priority and uncertainty, at least 300~m apart.
 
 \paragraph{Spread and monsoon gaps.} Persistent decline peaked at 3.9--4.5\% of arecanut (May 2026 in Sringeri and Koppa) and stood at 3.6--4.1\% in November 2026. Between 9.2\% and 10.9\% of arecanut has been in persistent decline at some time since December 2020, and more than half of that area has recovered. Using every acquisition with pixel-level masking raises the mean valid share of monsoon months from 37--55\% to 43--62\% (by up to 56 percentage points in a single month). For months that stay cloudy, a radar-based estimate predicts held-out monsoon NDRE best (RMSE 0.054, against 0.060 for the point mean). The estimates are used for display and continuity only; labels and change detection use observed values.
 
