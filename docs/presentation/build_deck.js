@@ -603,7 +603,27 @@ function table(s, rows, o) {
   ]), T({ x: 7.95, y: 5.15, w: 4.78, h: 1.65, fontSize: 14, objectName: "Sensor notes" }));
   s.addNotes("Radar sees through monsoon cloud and Sentinel-3 gives daily coarse data, but on the current proxy labels neither improves the risk model, and together they make it worse. They stay available for when field labels arrive.");
 
-  // ================================================================ 20. Testing
+  // ================================================================ 20. Monsoon coverage, 2018-2026
+  s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
+  kicker(s, "05 · Results");
+  s.addText("Radar fills the monsoon gap that cloud leaves", { placeholder: "title" });
+  await framed(s, F("four_monthly_coverage_koppa.png"), { x: MX, y: TOP, w: 7.1, h: BOTTOM - TOP }, "Monthly coverage by sensor, Koppa",
+    "Share of Koppa seen each month, 2018–2026 (June–September shaded)");
+  s.addChart(pres.charts.BAR, [
+    { name: "Sentinel-2 optical", labels: TALUK, values: [42, 62, 39, 40] },
+    { name: "Sentinel-1 radar", labels: TALUK, values: [97, 97, 97, 97] }],
+    { x: 7.95, y: TOP, w: 4.78, h: 2.95, barDir: "col", chartColors: [HEX.accent4, HEX.accent5], showValue: true, dataLabelPosition: "outEnd",
+      dataLabelFormatCode: "0\"%\"", valAxisMinVal: 0, valAxisMaxVal: 110, valAxisMajorUnit: 25, valAxisLabelFormatCode: "0\"%\"",
+      showLegend: true, legendPos: "t", showTitle: true, title: "Taluk seen in a June–September month", barGapWidthPct: 50,
+      objectName: "Coverage chart", ...chartStyle({ catAxisLabelFontSize: 11, dataLabelFontSize: 10 }) });
+  s.addText(bullets([
+    "Outside the monsoon Sentinel-2 sees 98–99% of each taluk",
+    "In 5–17 of 36 monsoon months it sees under a quarter",
+    "Sentinel-3 is too coarse for gardens: 1–6% of 300 m cells are pure arecanut",
+  ]), T({ x: 7.95, y: 5.15, w: 4.78, h: 1.65, fontSize: 14, objectName: "Coverage notes" }));
+  s.addNotes("With the full 2018 to 2026 series for all four taluks, the value of radar is coverage rather than accuracy. In an average June to September month Sentinel-2 sees only 39 to 62 percent of a taluk through cloud; Sentinel-1 sees 97 percent and misses a quarter of the taluk in only one monsoon month. Sentinel-3 cannot resolve gardens: only 1 to 6 percent of its 300 metre cells are pure arecanut. The November 2026 monitors use the radar composites; the decline figures do not change.");
+
+  // ================================================================ 21. Testing
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
   kicker(s, "05 · Testing and validation");
   s.addText("Tested for correctness and reproducibility", { placeholder: "title" });
@@ -631,7 +651,7 @@ function table(s, rows, o) {
     "110,905 ha of arecanut mapped across four taluks",
     "Persistent decline +67% since 2021, in every taluk",
     "No rainfall link in 170 tests; no skill from fusion",
-    "Sentinel-1 and Sentinel-3 add no skill yet",
+    "Radar fills the monsoon gap but adds no skill yet",
     "Monthly visit lists ready for field teams",
   ]), T({ x: MX + 0.3, y: TOP + 1.1, w: 5.4, h: 2.5, fontSize: 15, objectName: "Findings" }));
   card(s, 6.78, TOP, 5.95, 3.7, "Next steps card");
