@@ -240,7 +240,31 @@ Sentinel-3 only & 0.507 & 0.56 & $-4{,}646$ & 0.470 & 0.57 & $-11{,}330$\\
 \end{tabular}
 \end{table}
 
-\paragraph{Status of the 2018--2026 radar and Sentinel-3 series.} The experiments above use 2023--2025. Seasonal Sentinel-1 composites for 2018--2026 and Sentinel-3 composites for all four taluks were still being downloaded when this report was compiled; for Koppa and Tirthahalli only Sentinel-3 SYN is built, to save download time. These series add monsoon coverage to the monitor but do not change any result in this chapter.
+\paragraph{Monsoon coverage, 2018--2026.} The experiments above use 2023--2025. The Sentinel-1 and Sentinel-3 series for January 2018 to November 2026 are now complete for all four taluks (for Koppa and Tirthahalli only Sentinel-3 SYN is built, to save download time). Their value is coverage, not accuracy (Table~\ref{tab:four_cov}, Figure~\ref{fig:four_cov}). In an average June--September month, Sentinel-2 sees only 39--62\% of a taluk through cloud, against 98--99\% in other months, and in 5 to 17 of the 36 monsoon months it sees less than a quarter. Sentinel-1 sees 97\% in monsoon months and misses a quarter of a taluk in only one of them; its few empty months are acquisition gaps, not weather. Resolution limits what the coarse sensors can add: 43--58\% of 20~m radar cells that contain arecanut are at least 80\% arecanut, but only 1--6\% of 300~m Sentinel-3 cells and none of the 1~km LST cells are. Sentinel-3 also has no SYN scenes in the 2018 dry season, and its OLCI GIFAPAR product starts in 2022. The November 2026 monitors were refreshed with the radar composites; the decline figures in Section~\ref{sec:four_decline} do not change.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Monthly coverage and cell purity by sensor, 2018--2026. Usable share: mean share of the taluk with a usable observation in a month. Monsoon months: June--September 2018--2026 (36). Pure cells: share of cells containing arecanut that are at least 80\% arecanut.}
+\label{tab:four_cov}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Sentinel-2 usable}} & \textbf{S2 months} & \textbf{S1 usable} & \multicolumn{2}{c}{\textbf{Pure cells}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){6-7}
+\textbf{Taluk} & Jun--Sep & other & $<$\textbf{25\%} & \textbf{Jun--Sep} & S1 20~m & S3 300~m\\ \midrule
+Sringeri & 42\% & 98\% & 14 & 97\% & 43\% & 1.4\%\\
+Sulya & 62\% & 99\% & 5 & 97\% & 58\% & 5.1\%\\
+Koppa & 39\% & 99\% & 17 & 97\% & 45\% & 1.1\%\\
+Tirthahalli & 40\% & 99\% & 17 & 97\% & 58\% & 5.5\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{four_monthly_coverage_koppa.png}
+\caption{Share of Koppa taluk with a usable Sentinel-2 or Sentinel-1 observation each month, 2018--2026, with gauge rainfall (June--September shaded). Sentinel-2 loses most of every monsoon; the radar does not.}
+\label{fig:four_cov}
+\end{figure}
 
 \section{Summary of the Extension}
 \begin{itemize}
@@ -248,5 +272,6 @@ Sentinel-3 only & 0.507 & 0.56 & $-4{,}646$ & 0.470 & 0.57 & $-11{,}330$\\
   \item 110{,}905~ha of arecanut are mapped; 4{,}698~ha (3.9\%) were in persistent YLD-like decline in November 2026, 67\% more than in 2021, rising in every taluk.
   \item Rainfall does not explain the decline: 0 of 170 tests pass a 5\% false-discovery rate, and the decline rose through wet and dry years.
   \item Radar, Sentinel-3 and terrain covariates do not improve the YLD-risk classifier on the present proxy labels; field-verified labels remain the limiting factor.
+  \item Sentinel-1 fills the monsoon gap: it sees 97\% of each taluk in June--September, where Sentinel-2 sees 39--62\%. Sentinel-3 is too coarse to resolve gardens (1--6\% pure cells at 300~m).
   \item The monthly monitor gives field teams a ranked, georeferenced list of gardens to inspect every month.
 \end{itemize}
