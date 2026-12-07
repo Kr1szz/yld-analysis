@@ -174,3 +174,13 @@ def test_has_band_reports_missing_lfr_bands(tmp_path):
         dst.write(np.ones((2, 2, 2), "float32"))
         dst.descriptions = ("OTCI", "n_valid_obs")
     assert msmaps.has_band(path, "OTCI") and not msmaps.has_band(path, "GIFAPAR")
+
+
+def test_limits_without_finite_values_returns_default():
+    import numpy as np
+
+    from s2yld import msmaps
+    assert msmaps.limits([np.full((2, 2), np.nan), None]) == (0.0, 1.0)
+    assert msmaps.limits([]) == (0.0, 1.0)
+    lo, hi = msmaps.limits([np.arange(100.0)])
+    assert lo < hi

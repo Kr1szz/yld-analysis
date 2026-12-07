@@ -114,8 +114,12 @@ def masked(a: np.ndarray, meta: dict, L) -> np.ndarray:
 
 
 def limits(arrays, lo=2, hi=98):
-    v = np.concatenate([a[np.isfinite(a)].ravel() for a in arrays if a is not None and np.isfinite(a).any()])
-    return (float(np.percentile(v, lo)), float(np.percentile(v, hi))) if v.size else (0.0, 1.0)
+    """Shared colour limits (percentiles of every finite value); (0, 1) when there is no finite value at all."""
+    parts = [a[np.isfinite(a)].ravel() for a in arrays if a is not None and np.isfinite(a).any()]
+    if not parts:
+        return (0.0, 1.0)
+    v = np.concatenate(parts)
+    return (float(np.percentile(v, lo)), float(np.percentile(v, hi)))
 
 
 def rgb(layers, lims, gamma=0.9):
@@ -363,11 +367,19 @@ def s3_maps(L, extent, out_dir: Path) -> list[Path]:
         frame(fig, axes, inset, lax, L, extent, [str(y) for y in arrs], im, "LST (deg C)")
         set_note(fig, S3_NOTE)
         out.append(save(fig, out_dir, "s3_map_06_lst_day_dry_3yr"))
+        d = {}
         if C.HAS_POINTS:
             from .extract import load_points
             p = load_points()
-            air = p[p.month.isin(C.DRY_MONTHS)].groupby("year")["Temp_Mean_C"].mean()
-            d = {y: (masked(a, m, L) - air.get(y, np.nan), m) for y, (a, m) in arrs.items()}
+            air = p[p.month.isin(C.DRY_MONTHS)].groupby("year")["Temp_Mean_C"].mean().dropna()
+            # years with both an LST composite and ERA5 air temperature at the points (the points cover fewer years
+            # than the composites), first / middle / last of them as in the other maps
+            both = [y for y in sorted(air.index) if composite_path("lst", int(y), "dry").exists()]
+            pick = sorted({both[0], both[len(both) // 2], both[-1]}) if both else []
+            for y in pick:
+                a, m = read(composite_path("lst", int(y), "dry"), "LST")
+                d[int(y)] = (masked(a, m, L) - air[y], m)
+        if d:
             lim = max(abs(v) for v in limits([a for a, _ in d.values()]))
             fig, axes, inset, lax = M.map_figure(len(d), f"LST minus ERA5 air temperature, Jan-Apr, {C.TALUK_NAME}",
                                                  "Daytime skin temperature (~10:00) minus the dry-season mean ERA5 2 m "
