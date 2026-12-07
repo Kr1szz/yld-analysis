@@ -266,12 +266,77 @@ Tirthahalli & 40\% & 99\% & 17 & 97\% & 58\% & 5.5\%\\
 \label{fig:four_cov}
 \end{figure}
 
+\paragraph{Sentinel-1, Sentinel-2 and Sentinel-3 compared.} The comparison stage puts the three sensors side by side on the same extent, points and folds (Table~\ref{tab:four_cmp}, Figure~\ref{fig:four_cmp}). Each sensor answers a different question. Sentinel-2 measures canopy colour, including the red-edge decline the YLD proxy is built on. Sentinel-1 radar measures canopy structure and sees through cloud. Sentinel-3 sees almost daily, but at 300~m to 1~km. Sentinel-3 SYN agrees with Sentinel-2 averaged to 300~m (NDVI $r = 0.83$--$0.91$ across the four taluks in 2024 and 2025, NDRE $0.74$--$0.89$). Radar barely correlates with NDVI or NDRE on arecanut ($|r| < 0.2$), as expected when structure is compared with greenness. In Sringeri the Jeffries--Matusita distance between at-risk and healthy points, whose maximum is 2, is 1.99 for the Sentinel-2 features, 1.42 for Sentinel-3 optical, 1.38 for Sentinel-1 and 0.56 for LST. Changing the sensor set reorders the field-visit list: the top-10\% priority pixels of the Sentinel-2 model overlap those of the other sets with a Jaccard index of only 0.17--0.43, and about 0.05 for sets without Sentinel-2. All these comparisons favour Sentinel-2, because the YLD proxy labels and the plantation weak labels are both derived from it. Only field or reference labels can give a fair test, so the extra sensors are kept as opt-in layers rather than dropped.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Sentinel-1, Sentinel-2 and Sentinel-3 compared, Sringeri. Monsoon: mean share of the taluk with a usable observation in a June--September month, 2018--2026. Pure: share of cells containing arecanut that are at least 80\% arecanut. $r$: Pearson correlation of NDVI with Sentinel-2 averaged to 300~m (2024--2025). JM: Jeffries--Matusita distance between at-risk and healthy points (maximum 2). $\Delta\kappa$: change in YLD-risk Random Forest $\kappa$ when the sensor is added to Sentinel-2. Plant.\ $\kappa$: plantation classifier against the weak labels. Sentinel-1 revisit is 6 days from 2025, with Sentinel-1C.}
+\label{tab:four_cmp}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllrrrrrr@{}}
+\toprule
+\textbf{Sensor} & \textbf{Cell} & \textbf{Revisit} & \textbf{Monsoon} & \textbf{Pure} & $\boldsymbol{r}$ & \textbf{JM} & $\boldsymbol{\Delta\kappa}$ & \textbf{Plant.\ $\boldsymbol{\kappa}$}\\ \midrule
+Sentinel-2 MSI & 10~m & 5 days & 42\% & 100\% & --- & 1.99 & --- & 0.861\\
+Sentinel-1 SAR & 20~m & 12 (6) days & 97\% & 43\% & --- & 1.38 & $-0.04$ & 0.864\\
+Sentinel-3 SYN/OLCI & 300~m & $\sim$1 day & --- & 1.4\% & 0.90 & 1.42 & $-0.03$ & 0.876\\
+Sentinel-3 LST & 1~km & $\sim$1 day & --- & 0\% & --- & 0.56 & $-0.05$ & 0.864\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{four_cmp_sensors_sringeri.jpg}\\[4pt]
+\includegraphics[width=\linewidth]{four_cmp_pixel_size_sringeri.jpg}
+\caption{Top: one extent, four sensors at their own resolution, January--April 2025, Sringeri. Bottom: pixel size over one arecanut valley (about 3$\times$3~km): a 10~m pixel is about one garden plot, a 1~km cell a whole valley.}
+\label{fig:four_cmp}
+\end{figure}
+
+\section{Further Analyses and the Output Folders}\label{sec:four_outputs}
+Every stage writes to its own folder under \texttt{outputs/} (Table~\ref{tab:four_outputs}). The folders not covered above hold the evaluation, feature, severity, garden, fieldwork and gap-fill analyses of the improvements round. All are exploratory: they use the proxy labels and do not change the published results.
+
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption{The output folders (\texttt{outputs/}) and their main result. Taluk folders sit inside each; tables, figures, maps and reports are in git, rasters are rebuilt by the pipeline.}
+\label{tab:four_outputs}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}YY@{}}
+\toprule
+\textbf{Folder} & \textbf{Contents} & \textbf{Main result}\\ \midrule
+\texttt{rainfall/} & Cleaned WRD-SMS gauge series, EDA, RF/SVR forecasts, monsoon normals & Random Forest beats seasonal-naive and persistence (12-month MAE 253~mm Sringeri, 203~mm Sulya)\\
+\texttt{sentinel2/\allowbreak <taluk>/} & Composites, 15 indices, plantation and YLD-risk maps, models, labelling sample & 110{,}905~ha of arecanut; $\kappa$ 0.86--0.93 against the weak labels\\
+\texttt{combined/} & Rainfall--satellite fusion experiment & No gain from forecasts ($\Delta\kappa = +0.009$, permutation $p = 0.35$)\\
+\texttt{monitoring/\allowbreak <taluk>/\allowbreak <month>/} & Monthly status maps, garden ranking, top-garden lists (CSV, KML) & 63{,}535 garden units; 3.6--4.1\% of arecanut in persistent decline, Nov 2026\\
+\texttt{yld\_spread/} & Monthly decline animations, onset map, decline against rainfall cells & Peak 3.9--4.5\% of arecanut; 9.2--10.9\% persistent at some time since Dec 2020\\
+\texttt{rain\_yld/} & Rainfall--decline association tests with false-discovery control & 0 of 170 tests significant at 5\% FDR\\
+\texttt{gardens/} & Segmented gardens, garden-level risk and priority bands & 7{,}508 gardens in Sringeri (median 0.82~ha)\\
+\texttt{fieldwork/} & Stratified field plans, next visits, QField package, field form & 90-visit plans in 9 priority $\times$ uncertainty strata (Sringeri, Sulya)\\
+\texttt{features/} & Drainage, soil, hotspot and time-series features & Drainage not associated with risk; 1{,}761 decline-cluster cells (Gi*, Sringeri)\\
+\texttt{evaluation/} & Variograms, CV blocking, calibration, uncertainty maps & Range 6.7~km; RF $\kappa$ 0.26 with range-sized blocks\\
+\texttt{ordinal/} & Ordinal severity models (Healthy $<$ Stressed $<$ Suspected) & Quadratic-weighted $\kappa$ 0.20 (Frank--Hall RF)\\
+\texttt{temporal/} & Label-period sensitivity runs & Labels 2018$\rightarrow$2025: RF $\kappa$ 0.12\\
+\texttt{experiments/} & Sensor and feature-set ablations with paired bootstrap & No variant improves YLD-risk $\kappa$\\
+\texttt{sentinel1/} & Radar composite inventory and maps per taluk & Dry and monsoon composites 2018--2026, four taluks\\
+\texttt{sentinel3/} & Scenes used, band mapping, composites and maps & SYN for four taluks; OTCI and LST for Sringeri and Sulya\\
+\texttt{comparison/} & Sensor comparison M1--M7, maps, monthly coverage, S2/S1 animation & Monsoon coverage 97\% (S1) against 39--62\% (S2)\\
+\texttt{gapfill/} & Monsoon recovery composites and gap-fill estimates & Monsoon valid share 37--55\% $\rightarrow$ 43--62\%; radar estimate best\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Evaluation.} The variogram of the at-risk label has a range of 5.9~km, and the largest range among the main predictors is 6.7~km. Spatial blocks of this size give Random Forest $\kappa = 0.26$, against 0.22 with the published $k$-means folds, so the published folds are not optimistic. Isotonic calibration lowers the Brier score slightly (0.234 to 0.220 for Random Forest) but does not change the within-taluk priority bands, because it preserves the ranking. The median standard deviation of the at-risk probability across models is 0.09; the uncertainty maps are used to stratify the field plan.
+
+\paragraph{Drainage, hotspots and time series.} Drainage and soil covariates (topographic wetness, height above drainage, distance to streams, clay and sand) do not differ between at-risk and healthy points (all Mann--Whitney $p > 0.1$). On a 100~m arecanut grid, Gi* finds 1{,}761 cells in decline clusters and 2{,}128 in gain clusters at a 5\% false-discovery rate in Sringeri. The 95 labelled points show no clustering (global Moran's $I = 0.05$). Harmonic and Theil--Sen NDRE trends differ between the classes ($p = 0.004$), but the labels are themselves NDRE change, so this is partly circular.
+
+\paragraph{Severity, gardens and fieldwork.} An ordinal Frank--Hall Random Forest reaches a quadratic-weighted $\kappa$ of 0.20 on the three proxy classes, but only two points are Suspected YLD; the model is ready for the 0--4 field severity scale. Segmenting the arecanut map gives 7{,}508 gardens in Sringeri (median 0.82~ha). Only 27 labelled points fall inside gardens, too few to compare garden-level and pixel-level models. The field plans draw 90 visits per taluk across nine strata of priority and uncertainty, at least 300~m apart.
+
+\paragraph{Spread and monsoon gaps.} Persistent decline peaked at 3.9--4.5\% of arecanut (May 2026 in Sringeri and Koppa) and stood at 3.6--4.1\% in November 2026. Between 9.2\% and 10.9\% of arecanut has been in persistent decline at some time since December 2020, and more than half of that area has recovered. Using every acquisition with pixel-level masking raises the mean valid share of monsoon months from 37--55\% to 43--62\% (by up to 56 percentage points in a single month). For months that stay cloudy, a radar-based estimate predicts held-out monsoon NDRE best (RMSE 0.054, against 0.060 for the point mean). The estimates are used for display and continuity only; labels and change detection use observed values.
+
 \section{Summary of the Extension}
 \begin{itemize}
   \item The pipeline transfers to new taluks through configuration alone; the plantation classifiers keep $\kappa \ge 0.86$ against the weak labels in all four.
   \item 110{,}905~ha of arecanut are mapped; 4{,}698~ha (3.9\%) were in persistent YLD-like decline in November 2026, 67\% more than in 2021, rising in every taluk.
   \item Rainfall does not explain the decline: 0 of 170 tests pass a 5\% false-discovery rate, and the decline rose through wet and dry years.
   \item Radar, Sentinel-3 and terrain covariates do not improve the YLD-risk classifier on the present proxy labels; field-verified labels remain the limiting factor.
-  \item Sentinel-1 fills the monsoon gap: it sees 97\% of each taluk in June--September, where Sentinel-2 sees 39--62\%. Sentinel-3 is too coarse to resolve gardens (1--6\% pure cells at 300~m).
+  \item Sentinel-1 fills the monsoon gap: it sees 97\% of each taluk in June--September, where Sentinel-2 sees 39--62\%. Sentinel-3 is too coarse to resolve gardens (1--6\% pure cells at 300~m). Sentinel-2 remains the only sensor that measures the red-edge decline at garden scale.
   \item The monthly monitor gives field teams a ranked, georeferenced list of gardens to inspect every month.
 \end{itemize}
