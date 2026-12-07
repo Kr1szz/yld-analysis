@@ -1,0 +1,17 @@
+map,variant,kappa_vs_s2_baseline,arecanut_area_difference_ha,top10_jaccard,pixels_changing_band,pixels_compared
+arecanut (final),s2_only,0.9423031395759953,31.5,,,
+arecanut (final),s1,0.9210353808887496,-226.5,,,
+arecanut (final),s3opt,0.8734298683841308,577.9,,,
+arecanut (final),lst,0.9272618591500421,153.1,,,
+arecanut (final),s1_lst,0.9081909376443754,-97.9,,,
+arecanut (final),all,0.865597046211345,529.6,,,
+arecanut (final),s1_only,0.2707576742519877,-9046.1,,,
+arecanut (final),s3opt_only,0.30143446118529243,-4645.5,,,
+arecanut (final),hydro,0.7079644193582304,800.0,,,
+YLD priority (RF),s1,,,0.25156326786531324,101043.0,369273.0
+YLD priority (RF),s3opt,,,0.372737072971265,85614.0,369273.0
+YLD priority (RF),lst,,,0.43331780779382084,70766.0,369273.0
+YLD priority (RF),s1_lst,,,0.16786843769765972,114203.0,369273.0
+YLD priority (RF),all,,,0.1838174007822017,115305.0,369273.0
+YLD priority (RF),s1_only,,,0.0588673835125448,148522.0,369273.0
+YLD priority (RF),s3opt_only,,,0.05182218548237675,148112.0,369273.0

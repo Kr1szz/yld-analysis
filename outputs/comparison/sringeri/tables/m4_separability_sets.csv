@@ -1,0 +1,5 @@
+class_pair,sensor,n_features,jm_set,labels
+At-risk vs Healthy,S2,53,1.9937181857621966,YLD proxy (Healthy vs At-risk)
+At-risk vs Healthy,S1,20,1.378378929894854,YLD proxy (Healthy vs At-risk)
+At-risk vs Healthy,S3 optical,19,1.4160279858100067,YLD proxy (Healthy vs At-risk)
+At-risk vs Healthy,S3 LST,8,0.5554592543742929,YLD proxy (Healthy vs At-risk)
