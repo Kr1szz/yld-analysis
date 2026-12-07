@@ -63,7 +63,7 @@ const RULE = "C9D3CC"; // hex-only uses (grid lines, table borders)
 function ensureAssets() {
   fs.mkdirSync(ASSETS, { recursive: true });
   for (const f of ["design_stages", "design_dfd0", "design_dfd1", "design_s2_layers", "design_modules",
-                   "design_usecase", "design_activity"]) {
+                   "design_usecase", "design_activity", "methodology_tikz"]) {
     const png = path.join(ASSETS, f + ".png");
     if (!fs.existsSync(png)) execFileSync("pdftoppm", ["-q", "-r", "300", "-singlefile", "-png",
       path.join(DESIGN, f + ".pdf"), path.join(ASSETS, f)]);
@@ -233,7 +233,7 @@ function table(s, rows, o) {
     line: { color: C.accent2, width: 1.5 }, objectName: "Satellite emblem circle" });
   s.addImage({ data: I.big, x: 10.55, y: 2.45, w: 1.35, h: 1.35, altText: "Satellite icon", objectName: "Satellite emblem" });
   s.addText([
-    { text: "Presented by", options: { bold: true, color: C.accent2, fontSize: 13, breakLine: true } },
+    { text: "Prepared by", options: { bold: true, color: C.accent2, fontSize: 13, breakLine: true } },
     { text: "Akash Gurusiddappa Bhagoji (1RV25MC006)   ·   Anmol Jain P (1RV25MC015)", options: { breakLine: true } },
     { text: "Gopal Krishna J S (1RV25MC033)   ·   Hemanth S (1RV25MC040)" },
   ], T({ x: MX, y: 4.5, w: 11, h: 0.95, fontSize: 15, color: C.background1, paraSpaceAfter: 3, objectName: "Team" }));
@@ -242,12 +242,11 @@ function table(s, rows, o) {
     { text: "Dr. Andhe Dharani, Professor, Department of MCA, RVCE", options: { breakLine: true } },
     { text: "Dr. Vijayalakshmi M N, Associate Professor, Department of AI & ML, CoE RVCE-BOSTON" },
   ], T({ x: MX, y: 5.5, w: 11, h: 0.95, fontSize: 15, color: C.background1, paraSpaceAfter: 3, objectName: "Guides" }));
-  s.addNotes("Introduce the team and the project: free satellite data used to map arecanut, follow Yellow Leaf Disease-like decline month by month, and test whether rainfall explains it, over Sringeri, Sulya, Koppa and Tirthahalli from 2018 to 2026. The work was done with input from ICAR-CPCRI and RRSC-South.");
 
   // ================================================================ 2. Outline
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Introduction" });
   kicker(s, "Outline");
-  s.addText("What this talk covers", { placeholder: "title" });
+  s.addText("Contents", { placeholder: "title" });
   const outline = [["01", "Problem and objectives", "Why YLD needs wide-area monitoring"],
     ["02", "Study area and data", "Four taluks; free satellite and rainfall data"],
     ["03", "System design", "Architecture, data flow, modules, use cases"],
@@ -265,7 +264,6 @@ function table(s, rows, o) {
       objectName: "Outline title " + n }));
     s.addText(sub, T({ x: x + 0.25, y: y + 1.15, w: 3.35, h: 0.65, fontSize: 14, objectName: "Outline text " + n }));
   });
-  s.addNotes("Six parts: the problem, the study area and data, the system design, the methodology, the results and the conclusion.");
 
   // ================================================================ 3. Problem
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Introduction" });
@@ -281,7 +279,6 @@ function table(s, rows, o) {
     { text: "Problem statement. ", options: { bold: true, color: C.accent3 } },
     { text: "Build a reproducible system on free data that maps arecanut gardens, follows YLD-like canopy decline month by month, separates disease from weather stress, and tells field staff which gardens to visit first." },
   ], T({ x: MX + 1.35, y: 5.2, w: CW - 1.6, h: 1.2, fontSize: 16, valign: "middle", objectName: "Problem statement" }));
-  s.addNotes("YLD is caused by a phytoplasma. Incidence in Sringeri and Koppa villages reached 87 to 96 percent, and yields fall by about half within three years. Ground scouting covers few gardens and finds the disease late, so wide-area, repeatable monitoring is needed.");
 
   // ================================================================ 4. Objectives
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Introduction" });
@@ -301,7 +298,6 @@ function table(s, rows, o) {
         objectName: "Objective title " + (i + 1) }));
       s.addText(txt, T({ x: x + 0.25, y: y + 1.12, w: 3.35, h: 0.8, fontSize: 14, objectName: "Objective text " + (i + 1) }));
     });
-  s.addNotes("The objectives grew from the initial two-taluk build: the system now covers four taluks every month since 2018, ranks gardens for field visits, tests rainfall properly and compares extra sensors.");
 
   // ================================================================ 5. Study area
   pres.addSection({ title: "Study area and data" });
@@ -325,7 +321,6 @@ function table(s, rows, o) {
    ["107 months", "Monthly composites, January 2018 to November 2026"],
    ["63,535", "Arecanut garden units followed by the monitor"]]
     .forEach(([big, lab], i) => stat(s, MX + i * 4.1, 4.75, 3.83, 1.95, big, lab, C.accent1, "Study stat " + (i + 1), 30));
-  s.addNotes("All four taluks are high-incidence YLD areas. Sringeri, Koppa and Tirthahalli are Malnad taluks; Sulya is a coastal-belt taluk at lower elevation. Koppa and Tirthahalli were added after the initial build through a taluk configuration file.");
 
   // ================================================================ 6. Data
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Study area and data" });
@@ -345,7 +340,6 @@ function table(s, rows, o) {
       s.addText(head, T({ x: x + 1.0, y, w: 4.9, h: 0.4, fontSize: 17, bold: true, color: C.text2, objectName: "Source title " + (i + 1) }));
       s.addText(txt, T({ x: x + 1.0, y: y + 0.42, w: 4.9, h: 0.55, fontSize: 14, objectName: "Source text " + (i + 1) }));
     });
-  s.addNotes("Everything is free. Sentinel data come from Microsoft Planetary Computer; rainfall from the Karnataka Water Resources Department gauges, CHIRPS and ERA5; boundaries from geoBoundaries and OpenStreetMap. The GEE export gives 100 sample points used for calibration and for the YLD proxy labels.");
 
   // ================================================================ 7. Architecture
   pres.addSection({ title: "System design" });
@@ -364,17 +358,17 @@ function table(s, rows, o) {
       s.addText(head, T({ x: 9.55, y: y + 0.17, w: 3.0, h: 0.4, fontSize: 17, bold: true, color: C.text2, objectName: "Stage title " + head }));
       s.addText(txt, T({ x: 9.17, y: y + 0.6, w: 3.4, h: 0.8, fontSize: 13, objectName: "Stage text " + head }));
     });
-  s.addNotes("The system has three stages. Rainfall and Sentinel-2 run independently; the fusion stage only receives forecasts and index histories through the dashed hand-overs, so each stage can be tested and rerun on its own. Everything ends in the outputs folder, which the QGIS plugin reads.");
 
   // ================================================================ 8. Data flow
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "System design" });
   kicker(s, "03 · System design");
   s.addText("Data flow: from imagery to field visit lists", { placeholder: "title" });
-  await framed(s, A("design_dfd0.png"), { x: MX, y: TOP, w: 7.0, h: BOTTOM - TOP }, "Level-0 data flow diagram",
+  await framed(s, A("design_dfd0.png"), { x: MX, y: TOP, w: 7.0, h: BOTTOM - TOP - 0.55 }, "Level-0 data flow diagram",
     "Level 0: the system and its external entities");
-  await framed(s, A("design_dfd1.png"), { x: 7.85, y: TOP, w: 4.88, h: BOTTOM - TOP }, "Level-1 data flow diagram",
+  await framed(s, A("design_dfd1.png"), { x: 7.85, y: TOP, w: 4.88, h: BOTTOM - TOP - 0.55 }, "Level-1 data flow diagram",
     "Level 1: six processes, six data stores");
-  s.addNotes("At level 0 the system exchanges data with satellite and weather services, boundary services, the researcher and the field surveyor, who returns labels. Level 1 shows the six processes, from extraction and compositing to cartography, and the six data stores between them.");
+  s.addText("The system draws on satellite, weather and boundary services; the researcher runs it and the field surveyor returns labels. Inside, six processes, from extraction and compositing to cartography, pass data through six stores.",
+    T({ x: MX, y: BOTTOM - 0.45, w: CW, h: 0.5, fontSize: 13, objectName: "Data flow summary" }));
 
   // ================================================================ 9. Software architecture
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "System design" });
@@ -389,75 +383,37 @@ function table(s, rows, o) {
     "Cached, resumable downloads; fixed seeds; model bundles carry data fingerprints",
     "QGIS plugin loads every product as styled layers, including monthly animations",
   ]), T({ x: 6.6, y: 4.85, w: 6.13, h: 1.95, fontSize: 14, objectName: "Architecture notes" }));
-  s.addNotes("The Sentinel-2 package is layered: acquisition modules fetch and cache data, processing builds indices, features and labels, modelling trains and evaluates, and presentation writes maps and reports. One command regenerates every output.");
 
   // ================================================================ 10. Use cases and activity
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "System design" });
   kicker(s, "03 · System design");
   s.addText("Who uses the system, and how a run proceeds", { placeholder: "title" });
-  await framed(s, A("design_usecase.png"), { x: MX, y: TOP, w: 7.4, h: BOTTOM - TOP }, "Use case diagram",
+  await framed(s, A("design_usecase.png"), { x: MX, y: TOP, w: 7.4, h: BOTTOM - TOP - 0.55 }, "Use case diagram",
     "Use cases: researcher, extension officer, field surveyor");
-  await framed(s, A("design_activity.png"), { x: 8.25, y: TOP, w: 4.48, h: BOTTOM - TOP }, "Activity diagram",
+  await framed(s, A("design_activity.png"), { x: 8.25, y: TOP, w: 4.48, h: BOTTOM - TOP - 0.55 }, "Activity diagram",
     "Activity: one pipeline run per taluk");
-  s.addNotes("The researcher runs the pipeline and reads maps and reports; the extension officer plans field visits from the monitor; the field surveyor supplies reference points and YLD labels. A run goes boundaries, imagery, ancillary data, plantation mapping, then YLD labels and models where sample points exist, and finally maps and reports.");
+  s.addText("The researcher runs the pipeline and reads the maps; the extension officer plans visits from the monitor; the field surveyor supplies points and labels. A run goes boundaries, imagery, ancillary data, plantation map, YLD labels and models, then maps and reports.",
+    T({ x: MX, y: BOTTOM - 0.45, w: CW, h: 0.5, fontSize: 13, objectName: "Use case summary" }));
 
-  // ================================================================ 11. Methodology (native flowchart)
+  // ================================================================ 11. Methodology (the reports' flowchart)
   pres.addSection({ title: "Methodology" });
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Methodology" });
   kicker(s, "04 · Methodology");
   s.addText("Three analysis tracks on shared pre-processing", { placeholder: "title" });
-  {
-    const cw = 3.8, gap = 0.37, x0 = MX + (CW - 3 * cw - 2 * gap) / 2;
-    const X = [0, 1, 2].map((c) => x0 + c * (cw + gap));
-    const y0 = 2.45, rh = 0.52, pitch = 0.69;
-    const Y = (r) => y0 + r * pitch;
-    const track = [C.accent1, C.accent5, C.accent4];
-    ["Plantation mapping", "YLD risk and decline", "Rainfall and fusion"].forEach((t, c) =>
-      s.addText(t.toUpperCase(), T({ x: X[c], y: 2.05, w: cw, h: 0.3, fontSize: 12, bold: true, color: track[c], align: "center",
-        charSpacing: 1.5, objectName: "Track title " + (c + 1) })));
-    const box = (r, c0, c1, text, kind, col, name) => {
-      const x = X[c0], wd = X[c1] + cw - X[c0], y = Y(r);
-      const o = { x, y, w: wd, h: rh, objectName: name + " box" };
-      if (kind === "input") s.addShape(pres.shapes.PARALLELOGRAM, { ...o, fill: { color: C.background2 }, line: { color: C.accent6, width: 1 } });
-      else s.addShape(pres.shapes.ROUNDED_RECTANGLE, { ...o, rectRadius: 0.06,
-        fill: { color: kind === "product" ? C.background2 : C.background1 },
-        line: { color: col, width: kind === "product" ? 2.25 : 1.25, dashType: kind === "check" ? "dash" : "solid" } });
-      s.addText(text, T({ x: x + 0.15, y, w: wd - 0.3, h: rh, fontSize: 12, align: "center", valign: "middle", objectName: name }));
-    };
-    const down = (c, r, col, xo) => s.addShape(pres.shapes.LINE, { x: xo ?? X[c] + cw / 2, y: Y(r) + rh, w: 0, h: pitch - rh,
-      line: { color: col, width: 1.25, endArrowType: "triangle" }, objectName: `Arrow c${c} r${r}` });
-    const across = (r, c, col) => s.addShape(pres.shapes.LINE, { x: X[c] + cw, y: Y(r) + rh / 2, w: gap, h: 0,
-      line: { color: col, width: 1.25, endArrowType: "triangle" }, objectName: `Arrow r${r} c${c}` });
-    box(0, 0, 0, "Sentinel-2 L2A 2018–2026, S1, S3, DEM", "input", null, "Input imagery");
-    box(0, 1, 1, "100 GEE sample points, ERA5 weather", "input", null, "Input points");
-    box(0, 2, 2, "WRD-SMS gauges, CHIRPS v3 1991–2026", "input", null, "Input rainfall");
-    box(1, 0, 1, [{ text: "Pre-processing: ", options: { bold: true } }, { text: "cloud mask, offset correction, dry-season and monthly medians, 15 indices" }], "process", C.text2, "Pre-processing");
-    box(1, 2, 2, [{ text: "Gauge cleaning, ", options: { bold: true } }, { text: "no imputation" }], "process", track[2], "Gauge cleaning");
-    box(2, 0, 0, [{ text: "Weak labels ", options: { bold: true } }, { text: "→ RF, SVM, AdaBoost" }], "process", track[0], "Weak labels");
-    box(2, 1, 1, [{ text: "Weather-adjusted NDRE ", options: { bold: true } }, { text: "→ proxy labels" }], "process", track[1], "Proxy labels");
-    box(2, 2, 2, [{ text: "Rolling forecasts ", options: { bold: true } }, { text: "(RF, RBF-SVR)" }], "process", track[2], "Rolling forecasts");
-    box(3, 0, 0, "Spatial CV over 1 km blocks", "check", track[0], "Spatial validation");
-    box(3, 1, 1, "Risk models: 15 blocks × 5 repeats", "check", track[1], "Risk classifiers");
-    box(3, 2, 2, "With vs without rainfall, same points", "check", track[2], "Paired comparison");
-    box(4, 0, 0, [{ text: "Arecanut map, ", options: { bold: true } }, { text: "confidence, acreage" }], "product", track[0], "Arecanut map");
-    box(4, 1, 1, [{ text: "Monthly decline layer, ", options: { bold: true } }, { text: "vs typical gardens" }], "process", track[1], "Decline layer");
-    box(4, 2, 2, "Rainfall vs decline tests", "check", track[2], "Association tests");
-    box(5, 0, 0, [{ text: "Risk-priority map", options: { bold: true } }], "product", track[0], "Risk-priority map");
-    box(5, 1, 1, [{ text: "Monthly monitor, ", options: { bold: true } }, { text: "visit lists" }], "product", track[1], "Monthly monitor");
-    box(5, 2, 2, "Field verification → retrain", "check", C.text2, "Field verification");
-    [0, 1, 2].forEach((c) => { for (let r = 0; r < 5; r++) down(c, r, r === 0 ? C.accent6 : track[c]); });
-    across(4, 0, track[0]); across(4, 1, track[1]); across(5, 1, track[1]);
-    // legend
-    const ly = 6.62, items = [["input", "Data input"], ["process", "Process"], ["check", "Validation / test"], ["product", "Product"]];
-    items.forEach(([k, lab], i) => {
-      const x = x0 + i * 2.2, o = { x, y: ly, w: 0.42, h: 0.22, objectName: "Legend " + lab };
-      if (k === "input") s.addShape(pres.shapes.PARALLELOGRAM, { ...o, fill: { color: C.background2 }, line: { color: C.accent6, width: 1 } });
-      else s.addShape(pres.shapes.ROUNDED_RECTANGLE, { ...o, rectRadius: 0.04, fill: { color: k === "product" ? C.background2 : C.background1 },
-        line: { color: C.text2, width: k === "product" ? 2.25 : 1.25, dashType: k === "check" ? "dash" : "solid" } });
-      s.addText(lab, T({ x: x + 0.52, y: ly - 0.02, w: 1.6, h: 0.26, fontSize: 11, color: C.accent6, valign: "middle", objectName: "Legend label " + lab }));
+  await framed(s, A("methodology_tikz.png"), { x: MX, y: TOP - 0.1, w: 5.6, h: BOTTOM - TOP + 0.2 }, "Methodology flowchart",
+    "Dashed: validation or test. Green: products.");
+  [[C.accent1, "Plantation mapping (left)", "Shared pre-processing gives cloud-free composites and 15 indices. Weak labels train RF, SVM and AdaBoost; spatial CV over 1 km blocks; output: the arecanut map and acreage."],
+   [C.accent5, "YLD risk and decline (centre)", "NDRE adjusted for month and ERA5 weather gives proxy labels and risk models (15 blocks × 5 repeats). On the arecanut mask, a monthly robust z-score gives the decline layer and the garden monitor."],
+   [C.accent4, "Rainfall and fusion (right)", "Gauges are cleaned without imputation and forecast with RF and RBF-SVR. Forecasts enter the risk models in a paired comparison, and 170 tests compare monsoon rainfall with decline."]]
+    .forEach(([col, head, txt], i) => {
+      const y = TOP - 0.1 + i * 1.5;
+      card(s, 6.55, y, 6.18, 1.38, "Track card " + (i + 1));
+      s.addShape(pres.shapes.OVAL, { x: 6.75, y: y + 0.2, w: 0.24, h: 0.24, fill: { color: col }, line: { color: col }, objectName: "Track dot " + (i + 1) });
+      s.addText(head, T({ x: 7.08, y: y + 0.11, w: 5.5, h: 0.4, fontSize: 15, bold: true, color: C.text2, objectName: "Track title " + (i + 1) }));
+      s.addText(txt, T({ x: 6.75, y: y + 0.5, w: 5.85, h: 0.85, fontSize: 12, objectName: "Track text " + (i + 1) }));
     });
-  }
-  s.addNotes("Satellite data share one pre-processing chain: cloud masking, removal of the processing-baseline offset, seasonal and monthly medians and fifteen indices. Plantation mapping trains on weak labels and is validated over 1 km blocks. The YLD track builds weather-adjusted proxy labels, a monthly decline layer on the arecanut mask, and the monitor. The rainfall track forecasts rainfall, tests fusion and runs 170 association tests. Field verification closes the loop.");
+  s.addText("Field verification of the monitor's visit lists closes the loop: confirmed labels retrain the models.",
+    T({ x: 6.55, y: TOP - 0.1 + 3 * 1.5 + 0.02, w: 6.18, h: 0.4, fontSize: 12, italic: true, color: C.accent6, objectName: "Loop note" }));
 
   // ================================================================ 12. Pre-processing
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Methodology" });
@@ -476,7 +432,6 @@ function table(s, rows, o) {
     "Matches Earth Engine composites closely (correlation 0.90–0.97)",
     "15 indices: NDVI, NDRE, CIre, MTCI, IRECI, PSRI, NDMI, MSI and more",
   ]), T({ x: 7.85, y: TOP + 0.3, w: 4.6, h: BOTTOM - TOP - 0.5, fontSize: 15, objectName: "Pre-processing notes" }));
-  s.addNotes("Before any modelling we checked the data. The key fix is the reflectance offset: products since 2022 add 1000 to every value, and ignoring it shrinks NDVI from 0.75 to 0.46. After the fix our composites agree with the Earth Engine values with correlations between 0.90 and 0.97.");
 
   // ================================================================ 13. Arecanut
   pres.addSection({ title: "Results" });
@@ -494,7 +449,6 @@ function table(s, rows, o) {
   table(s, [["Taluk", "Random Forest", "SVM", "AdaBoost"], ["Sringeri", "0.861", "0.858", "0.879"], ["Sulya", "0.855", "0.859", "0.874"],
     ["Koppa", "0.886", "0.902", "0.907"], ["Tirthahalli", "0.911", "0.899", "0.929"]],
     { x: 6.45, y: 5.1, w: 6.28, colW: [1.9, 1.6, 1.2, 1.58], rowH: 0.31, objectName: "Kappa table" });
-  s.addNotes("With no field labels, three classifiers learn from strict weak-label rules, with the rule variables kept out of the features. Arecanut is 37 percent of the four taluks, from 29 percent in Sringeri to 45 percent in Tirthahalli. Kappa against the weak labels is 0.86 to 0.93; field accuracy still has to be measured with the 300-point sample per taluk.");
 
   // ================================================================ 14. YLD risk
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -510,7 +464,6 @@ function table(s, rows, o) {
     "Tested on held-out map blocks, repeated five times",
     "The 0.80 target needs field-verified labels",
   ]), T({ x: 7.15, y: 4.05, w: 5.58, h: 2.75, fontSize: 15, objectName: "Risk notes" }));
-  s.addNotes("The YLD labels are proxies built from the same spectral signal, so kappa is 0.22 against a target of 0.80. We report it honestly. Applied to the arecanut map, the model still gives a useful field-check priority map.");
 
   // ================================================================ 15. Decline
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -528,7 +481,6 @@ function table(s, rows, o) {
   s.addText("2,816 ha (Nov 2021) → 4,698 ha (Nov 2026); up in every taluk", T({ x: 9.1, y: TOP + 1.15, w: 3.4, h: 0.95, fontSize: 14, objectName: "Decline headline label" }));
   stat(s, 8.85, 4.45, 1.86, 2.35, "12,233", "ha persistent at some time since Dec 2020", C.accent5, "Ever persistent", 24);
   stat(s, 10.87, 4.45, 1.86, 2.35, "7,536", "ha of those have recovered", C.accent1, "Recovered", 24);
-  s.addNotes("Every month, each 40 m arecanut cell's NDRE change from the same month of 2018 is compared with typical arecanut in the same taluk, which cancels taluk-wide weather. A cell is in persistent decline when it is Suspected in at least half of its clear months in a rolling 24-month window. The area rose 67 percent, in wet and dry years alike. Many cells recover, so this marks recurring decline, not irreversible spread.");
 
   // ================================================================ 16. Monitor
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -545,7 +497,6 @@ function table(s, rows, o) {
     "Top gardens are 0.5–2.0 ha with 75–100% of their area in persistent decline",
     "Visit lists with GPS points, exported as CSV, KML and a QField project",
   ]), T({ x: 7.15, y: 4.95, w: 5.58, h: 1.85, fontSize: 15, objectName: "Monitor notes" }));
-  s.addNotes("The monitor summarises the newest month for every garden unit and ranks units by the share of their area in persistent decline. Between 7.7 and 9.5 percent of arecanut is flagged. The ranked lists, with coordinates, are what we ask ICAR-CPCRI to verify in the field.");
 
   // ================================================================ 17. Rainfall
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -566,7 +517,6 @@ function table(s, rows, o) {
     { x: 6.75, y: TOP, w: 5.98, h: BOTTOM - TOP, chartColors: [...TALUK_HEX, "9CA3AF"], lineSize: 2.25, lineDataSymbol: "circle",
       lineDataSymbolSize: 6, valAxisMinVal: 0, valAxisMaxVal: 140, valAxisMajorUnit: 20, showLegend: true, legendPos: "t",
       showTitle: true, title: "June–September rainfall, % of normal (CHIRPS v3)", objectName: "Monsoon chart", ...chartStyle() });
-  s.addNotes("Random Forest beats the seasonal-naive and persistence baselines on the gauge records: 253 mm mean absolute error in Sringeri and 203 in Sulya. On the right, CHIRPS shows the 2026 monsoon was the driest since 2018, at 41 to 57 percent of the 1991 to 2017 normal.");
 
   // ================================================================ 18. Rainfall vs decline
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -583,7 +533,6 @@ function table(s, rows, o) {
       objectName: "Fusion chart", ...chartStyle() });
   s.addText("Every change is within chance. Even observed rainfall, which a forecast cannot have, gives no reliable gain.",
     T({ x: 5.3, y: 6.05, w: 7.43, h: 0.75, fontSize: 14, objectName: "Fusion note" }));
-  s.addNotes("This is the central negative result. Satellite-only and fused models were compared on identical points and folds. No variant helps, real forecasts do no better than shuffled ones, and none of the 170 association tests between monsoon rainfall and yearly decline holds up once chance findings are allowed for.");
 
   // ================================================================ 19. Sensors
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -601,7 +550,6 @@ function table(s, rows, o) {
     "Plantation mapping: extra sensors barely change agreement (at most 0.02)",
     "Alone, at 20 m to 1 km, they cannot map gardens (agreement 0.33–0.51)",
   ]), T({ x: 7.95, y: 5.15, w: 4.78, h: 1.65, fontSize: 14, objectName: "Sensor notes" }));
-  s.addNotes("Radar sees through monsoon cloud and Sentinel-3 gives daily coarse data, but on the current proxy labels neither improves the risk model, and together they make it worse. They stay available for when field labels arrive.");
 
   // ================================================================ 20. Monsoon coverage, 2018-2026
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -621,7 +569,6 @@ function table(s, rows, o) {
     "In 5–17 of 36 monsoon months it sees under a quarter",
     "Sentinel-3 is too coarse for gardens: 1–6% of 300 m cells are pure arecanut",
   ]), T({ x: 7.95, y: 5.15, w: 4.78, h: 1.65, fontSize: 14, objectName: "Coverage notes" }));
-  s.addNotes("With the full 2018 to 2026 series for all four taluks, the value of radar is coverage rather than accuracy. In an average June to September month Sentinel-2 sees only 39 to 62 percent of a taluk through cloud; Sentinel-1 sees 97 percent and misses a quarter of the taluk in only one monsoon month. Sentinel-3 cannot resolve gardens: only 1 to 6 percent of its 300 metre cells are pure arecanut. The November 2026 monitors use the radar composites; the decline figures do not change.");
 
   // ================================================================ 21. Testing
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Results" });
@@ -637,7 +584,6 @@ function table(s, rows, o) {
     "Every comparison uses the same points and splits, with a shuffled-rainfall control",
     "Continuous integration runs the plugin in real QGIS; downloads are resumable and retried",
   ]), T({ x: MX + 1.4, y: 4.9, w: CW - 1.7, h: 1.75, fontSize: 15, valign: "middle", objectName: "Validation notes" }));
-  s.addNotes("Testing covers unit, integration and system levels with 305 automated tests, and an output-hash fixture proves that published defaults reproduce exactly. The cross-validation fix matters: when repeats could duplicate partitions, a single lucky split suggested rainfall helped; with distinct repeats the gain disappeared.");
 
   // ================================================================ 21. Conclusion
   pres.addSection({ title: "Conclusion" });
@@ -665,7 +611,6 @@ function table(s, rows, o) {
   ]), T({ x: 7.08, y: TOP + 1.1, w: 5.4, h: 2.5, fontSize: 15, objectName: "Next steps" }));
   s.addText("Free satellite data can map arecanut and show where to look for YLD; field-verified labels are the key to measuring how well it works.",
     T({ x: MX, y: 6.0, w: CW, h: 0.75, fontSize: 17, italic: true, bold: true, color: C.accent3, valign: "middle", objectName: "Closing statement" }));
-  s.addNotes("The system works end to end on free data and is open about its uncertainty. The single most valuable next step is field-verified labels; the tooling to collect and use them already exists.");
 
   // ================================================================ 22. References
   s = pres.addSlide({ masterName: "RVCE_CONTENT", sectionTitle: "Conclusion" });
@@ -682,12 +627,11 @@ function table(s, rows, o) {
     "Benjamini and Hochberg, Controlling the false discovery rate, J. R. Stat. Soc. B 57, 1995",
     "Rousseeuw and Croux, Alternatives to the median absolute deviation, JASA 88, 1993",
   ]), T({ x: MX, y: TOP, w: CW, h: BOTTOM - TOP, fontSize: 15, objectName: "References list" }));
-  s.addNotes("Full references are in the project report.");
 
-  // ================================================================ 23. Thank you + QR (last slide)
+  // ================================================================ 23. Acknowledgements + QR (last slide)
   s = pres.addSlide({ masterName: "RVCE_CLOSING", sectionTitle: "Conclusion" });
-  s.addText("Thank you", { placeholder: "title" });
-  s.addText("Acknowledgements", { placeholder: "body" });
+  s.addText("Acknowledgements", { placeholder: "title" });
+  s.addText("Guidance, domain advice and facilities", { placeholder: "body" });
   // as in the project report's acknowledgement
   const ack = [
     ["Dr. Andhe Dharani", "Professor, Department of MCA, RVCE (internal guide)"],
@@ -712,7 +656,6 @@ function table(s, rows, o) {
   s.addText("Maps, tables, reports and code on GitHub", T({ x: 8.7, y: 5.55, w: 4.2, h: 0.3, fontSize: 13, color: C.background2, align: "center", objectName: "QR sub-caption" }));
   s.addText("github.com/Kr1szz/yld-analysis/tree/main/outputs", T({ x: 8.5, y: 5.9, w: 4.6, h: 0.3, fontSize: 12, color: C.accent2,
     align: "center", hyperlink: { url: OUTPUTS_URL }, objectName: "QR link" }));
-  s.addNotes("Thank the guides, the Department and the domain experts from ICAR-CPCRI, RRSC-South and the Department of Horticulture. The QR code opens the outputs folder of the project repository on GitHub: maps, tables, reports and code.");
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

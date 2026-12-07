@@ -65,7 +65,7 @@ Open *YLD Toolkit → Load YLD outputs…*:
 | Add monthly NDVI / NDRE / YLD-decline layers | Adds the monthly rasters for the Temporal Controller (section 5.4). Off by default: there are about a hundred months per taluk. |
 | Replace an existing group for the taluk | Running the tool again replaces the group instead of adding a second copy. |
 
-The tool adds a group named **YLD - \<Taluk\>** with the sub-groups below, top to bottom. Only the main layer of each
+The tool adds a group named **YLD - &lt;Taluk&gt;** with the sub-groups below, top to bottom. Only the main layer of each
 group is switched on, and the log prints the arecanut acreage.
 
 ![The layer panel after loading Sringeri](img/layer_panel.png)
@@ -148,12 +148,12 @@ project matches the published results:
 
 The monthly monitor ranks garden units by the share of their area that has been in persistent decline.
 
-1. Open the **Monitoring** group and switch on *Monitor \<newest month\>: % persistent decline per garden*. Darker
+1. Open the **Monitoring** group and switch on *Monitor &lt;newest month&gt;: % persistent decline per garden*. Darker
    red means more of the garden is in persistent decline.
 
    ![Monitor, Sringeri, November 2026](img/map_monitor.png)
 
-2. Switch on *Monitor \<month\>: top gardens*. Open its attribute table (F6) and sort by the decline share. Each row
+2. Switch on *Monitor &lt;month&gt;: top gardens*. Open its attribute table (F6) and sort by the decline share. Each row
    has the garden's centre coordinates.
 3. Right-click the layer → *Export → Save Features As…* to write a KML (Google Earth, phones) or GPX (handheld GPS).
    The same lists are in `outputs/monitoring/<taluk>/<month>/tables/` as CSV. The stratified field plan and the
@@ -219,7 +219,7 @@ but at 300 m to 1 km.
 | Revisit | 5 days, needs clear sky | 6 days (12 days in 2022-2025, with Sentinel-1A alone), any weather | about daily, needs clear sky |
 | What it measures | Reflectance: greenness, chlorophyll, red edge, moisture | Backscatter: VV, VH, VH/VV, radar vegetation index | Reflectance, chlorophyll index (OTCI), surface temperature |
 | QGIS group | *Sentinel-2 imagery*, *Vegetation indices* | *Sentinel-1* | *Sentinel-3* |
-| Main layer | *FCC B8-B4-B3, \<year\> (Jan-Apr)* | *SAR FCC VV/VH/VH-VV, \<year\> (Jun-Sep)* | *S3 FCC Oa17/Oa08/Oa06, \<year\> (Jan-Apr, 300 m)* |
+| Main layer | *FCC B8-B4-B3, &lt;year&gt; (Jan-Apr)* | *SAR FCC VV/VH/VH-VV, &lt;year&gt; (Jun-Sep)* | *S3 FCC Oa17/Oa08/Oa06, &lt;year&gt; (Jan-Apr, 300 m)* |
 
 The same Sringeri extent in 2025, each sensor at its own resolution:
 
@@ -333,7 +333,7 @@ histories and adds the predictions as graded points. The model was trained on Sr
 
 | Problem | What to do |
 |---|---|
-| "No outputs found for \<taluk\>; run the pipeline first." | The repository folder is wrong, or nothing has been produced for that taluk. Check that the folder contains `pipeline/run_pipeline.py` and `outputs/`. |
+| "No outputs found for &lt;taluk&gt;; run the pipeline first." | The repository folder is wrong, or nothing has been produced for that taluk. Check that the folder contains `pipeline/run_pipeline.py` and `outputs/`. |
 | Point layers and tables load but rasters are missing | GeoTIFFs are not kept in git. Run *Run merged pipeline* with stage **sentinel** (steps `all`, or `imagery,ancillary,plantation,train,maps`) for the taluk. |
 | No *Monitoring* group | The monitor has not been run for that taluk. From `sentinel2/`: `.venv/bin/python scripts/monitor.py --aoi <taluk> --month <YYYY-MM>`. |
 | No *Sentinel-1* or *Sentinel-3* layers | These are opt-in steps: add `s1` or `s3` to the Sentinel-2 steps. |
