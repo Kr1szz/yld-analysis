@@ -109,3 +109,7 @@ docs/rvce-report/
 
 # research papers (local only, not tracked)
 docs/paper/
+
+# Local tool settings and CI config (not tracked)
+.claude/
+.github/
